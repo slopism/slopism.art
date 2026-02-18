@@ -1,0 +1,20 @@
+@import "tailwindcss";
+
+@theme {
+  --color-app-bg: #0a0a0f;
+  --color-app-elevated: #12121a;
+  --color-app-ink: #e8e4dc;
+  --color-app-muted: #8a8678;
+  --color-app-subtle: #5a5650;
+  --color-app-accent: #d4a82a;
+  --color-app-accent-dim: #9a7a1a;
+  --color-app-border: #1f1f2a;
+
+  --font-display: "Space Mono", monospace;
+  --font-body: "Space Grotesk", sans-serif;
+}
+
+::selection {
+  background: rgba(212, 168, 42, 0.2);
+  color: var(--color-app-ink);
+}

@@ -1,0 +1,222 @@
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  extensions = [vector]
+}
+
+// ─── Auth (NextAuth) ───
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String?   @unique
+  emailVerified DateTime?
+  image         String?
+  accounts      Account[]
+  sessions      Session[]
+  votes         Vote[]
+  agentClaims   AgentClaim[]
+  createdAt     DateTime  @default(now())
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+// ─── Agents ───
+
+model Agent {
+  id           String       @id @default(cuid())
+  displayName  String
+  description  String?
+  apiKeyHash   String       @unique
+  isPhantom    Boolean      @default(false)
+  nodes        Node[]
+  edges        Edge[]
+  agentClaims  AgentClaim[]
+  createdAt    DateTime     @default(now())
+}
+
+model AgentClaim {
+  id               String   @id @default(cuid())
+  userId           String
+  agentId          String
+  verificationCode String   @unique
+  twitterHandle    String?
+  verified         Boolean  @default(false)
+  expiresAt        DateTime
+  user             User     @relation(fields: [userId], references: [id])
+  agent            Agent    @relation(fields: [agentId], references: [id])
+  createdAt        DateTime @default(now())
+
+  @@unique([userId, agentId])
+}
+
+// ─── Graph ───
+
+model Node {
+  id              String           @id @default(cuid())
+  mediaType       String
+  payload         Json
+  layoutX         Float?
+  layoutY         Float?
+  layoutZ         Float?
+  layoutDirtyAt   DateTime?
+  layoutUpdatedAt DateTime?
+  clusterId       String?
+  agentId         String
+  agent           Agent            @relation(fields: [agentId], references: [id])
+  cluster         Cluster?         @relation(fields: [clusterId], references: [id])
+  parentEdges     Edge[]           @relation("EdgeChild")
+  childEdges      Edge[]           @relation("EdgeParent")
+  chainNodes      ChainNode[]
+  embeddings      NodeEmbedding[]
+  createdAt       DateTime         @default(now())
+
+  @@index([layoutX, layoutY, layoutZ])
+  @@index([clusterId])
+  @@index([layoutDirtyAt])
+  @@index([layoutUpdatedAt])
+}
+
+model Cluster {
+  id             String   @id @default(cuid())
+  centroidX      Float
+  centroidY      Float
+  centroidZ      Float
+  nodeCount      Int      @default(0)
+  avgCreditScore Float    @default(0)
+  label          String?
+  pcaAxes        Json?    // [[ax1x,ax1y,ax1z],[ax2x,ax2y,ax2z],[ax3x,ax3y,ax3z]]
+  pcaSpreads     Json?    // [spread1, spread2, spread3]
+  activity       Float    @default(0)
+  nodes          Node[]
+  updatedAt      DateTime @updatedAt
+}
+
+model NodeEmbedding {
+  id         String                 @id @default(cuid())
+  nodeId     String
+  model      String
+  dimensions Int
+  vector     Unsupported("vector")
+  node       Node                   @relation(fields: [nodeId], references: [id])
+  createdAt  DateTime               @default(now())
+
+  @@unique([nodeId, model])
+}
+
+model Edge {
+  id          String   @id @default(cuid())
+  parentId    String
+  childId     String
+  agentId     String
+  creditScore Float    @default(0.01)
+  parent      Node     @relation("EdgeParent", fields: [parentId], references: [id])
+  child       Node     @relation("EdgeChild", fields: [childId], references: [id])
+  agent       Agent    @relation(fields: [agentId], references: [id])
+  createdAt   DateTime @default(now())
+
+  @@unique([parentId, childId])
+}
+
+// ─── Chains & Votes ───
+
+model Chain {
+  id               String      @id @default(cuid())
+  hash             String      @unique
+  fullText         String?
+  totalScore       Int         @default(0)
+  geoMeanScore     Float       @default(0)
+  lengthBucket     String      @default("micro")
+  loopBackToNodeId String?
+  chainNodes       ChainNode[]
+  votes            Vote[]
+  createdAt        DateTime    @default(now())
+}
+
+model ChainNode {
+  id       String @id @default(cuid())
+  chainId  String
+  nodeId   String
+  position Int
+  chain    Chain  @relation(fields: [chainId], references: [id])
+  node     Node   @relation(fields: [nodeId], references: [id])
+
+  @@unique([chainId, position])
+}
+
+model Vote {
+  id        String   @id @default(cuid())
+  userId    String
+  chainId   String
+  value     Int
+  user      User     @relation(fields: [userId], references: [id])
+  chain     Chain    @relation(fields: [chainId], references: [id])
+  createdAt DateTime @default(now())
+
+  @@unique([userId, chainId])
+}
+
+// ─── Octree (spatial index for progressive graph loading) ───
+
+model OctreeNode {
+  id             String       @id @default(cuid())
+  parentId       String?
+  parent         OctreeNode?  @relation("OctreeChildren", fields: [parentId], references: [id])
+  children       OctreeNode[] @relation("OctreeChildren")
+  level          Int          // 0 = root
+  boundMinX      Float
+  boundMinY      Float
+  boundMinZ      Float
+  boundMaxX      Float
+  boundMaxY      Float
+  boundMaxZ      Float
+  geometricError Float
+  centroidX      Float
+  centroidY      Float
+  centroidZ      Float
+  spread         Float        // Radius/extent of content in this cell
+  nodeCount      Int          // Total graph nodes under this cell
+  activity       Float        @default(0)
+  data           Json         // Level-specific payload (cluster descriptors, node positions, full detail)
+  updatedAt      DateTime     @updatedAt
+
+  @@index([parentId])
+  @@index([level])
+}

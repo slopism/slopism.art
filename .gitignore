@@ -1,3 +1,26 @@
 social
 copilot/temporal/CLAUDE.md
 context/social
+
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+.next/
+.turbo/
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# Prisma
+packages/db/src/generated/
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
