@@ -80,6 +80,8 @@ Domain-specific rules (Prisma access patterns, React Query, Express layers, serv
 feat|fix|refactor|style|docs|chore|seed: <message>
 ```
 
+Keep it simple. Short conventional prefix + brief description. No Co-Authored-By, no body, no fuzz.
+
 ## Key references
 
 | What | Where |

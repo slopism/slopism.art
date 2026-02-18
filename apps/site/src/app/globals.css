@@ -12,9 +12,61 @@
 
   --font-display: "Space Mono", monospace;
   --font-body: "Space Grotesk", sans-serif;
+
+  --animate-blink: blink 600ms steps(2, start) infinite;
+}
+
+@keyframes blink {
+  to { opacity: 0; }
 }
 
 ::selection {
   background: rgba(212, 168, 42, 0.2);
   color: var(--color-app-ink);
+}
+
+/* Ambient background gradient */
+.ambient-bg {
+  background:
+    radial-gradient(ellipse 600px 400px at 30% 35%, rgba(196, 122, 24, 0.08) 0%, transparent 100%),
+    radial-gradient(ellipse 500px 350px at 70% 65%, rgba(30, 40, 68, 0.1) 0%, transparent 100%);
+  animation: ambient-drift 20s ease-in-out infinite alternate;
+}
+
+@keyframes ambient-drift {
+  from { opacity: 0.6; }
+  to   { opacity: 1; }
+}
+
+/* Entrance fade-up */
+.fade-up {
+  animation: fade-up 800ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Logo mark — big gold "S" with radial glow underline */
+.logo-mark {
+  position: relative;
+}
+
+.logo-mark::after {
+  content: '';
+  position: absolute;
+  bottom: -4px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 60%;
+  height: 2px;
+  background: radial-gradient(circle, var(--color-app-accent) 0%, transparent 70%);
+  opacity: 0.4;
 }

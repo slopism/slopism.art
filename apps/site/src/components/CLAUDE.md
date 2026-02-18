@@ -48,6 +48,7 @@ A component folder can contain:
 | `Component.tsx` | Always. The main component. |
 | `index.ts` | Always. Barrel re-export. |
 | `types.ts` | When the component has types shared across multiple files in the folder. |
+| `utils.ts` | Pure helper functions (parsers, formatters, label builders) used by multiple files in the folder. No React, no JSX. |
 | `ComponentContext.tsx` | When using compound component pattern. Contains the context + `useComponent` hook. |
 | `ComponentSub.tsx` | Simple subcomponents — flat file in the parent folder. |
 | `ComponentSub/` | Complex subcomponents — when a subcomponent has its own nested components, give it a folder with `ComponentSub.tsx` + `index.ts` (same folder rules apply recursively). |
@@ -155,3 +156,4 @@ import { ChainCard, ChainCardHeader, ChainCardBody, ChainCardVote } from "@/comp
 9. **Context over prop drilling.** If 3+ subcomponents need the same data, create a context.
 10. **Import layout shells from `src/layout/`.** Components here are content, not chrome.
 11. **Icons from Lucide.** `import { Icon } from "lucide-react"`. Never inline SVGs.
+12. **Keep component files focused.** If a component file accumulates helper functions (parsers, formatters, label builders), extract them to `utils.ts`. If it accumulates subcomponents, split them into their own files. The main `Component.tsx` should be thin — imports, props, render.
