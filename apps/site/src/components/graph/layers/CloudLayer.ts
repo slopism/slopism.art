@@ -28,10 +28,10 @@ function gaussSample(rng: () => number): number {
   return Math.sqrt(-2 * Math.log(u1 || 0.001)) * Math.cos(2 * Math.PI * u2);
 }
 
-const CLOUD_PARTICLES_PER_NODE = 15;
-const CLOUD_JITTER = 5.0;
-const PARTICLE_SIZE = 40;
-const PARTICLE_OPACITY = 0.005;
+const CLOUD_PARTICLES_PER_NODE = 25;
+const CLOUD_JITTER = 4.5;
+const PARTICLE_SIZE = 45;
+const PARTICLE_OPACITY = 0.016;
 
 export class CloudLayer {
   private points: THREE.Points | null = null;
@@ -78,7 +78,7 @@ export class CloudLayer {
       map: this.texture,
       transparent: true,
       opacity: PARTICLE_OPACITY,
-      blending: THREE.AdditiveBlending,
+      blending: THREE.NormalBlending,
       depthWrite: false,
     });
 

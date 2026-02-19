@@ -41,7 +41,7 @@ export class GraphRenderer {
       premultipliedAlpha: false,
     });
     this.renderer.setSize(width, height);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
     this.renderer.setClearColor(0x000000, 0);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.0;
@@ -98,6 +98,10 @@ export class GraphRenderer {
   setOctreeData(cells: OctreeCell[]): void {
     if (!this.cloudLayer) return;
     this.cloudLayer.updateFromOctree(cells);
+  }
+
+  getCameraPosition(): { x: number; y: number; z: number } {
+    return this.cameraController?.getPosition() ?? { x: 0, y: 5, z: 35 };
   }
 
   highlightChain(nodeIds: string[]): void {

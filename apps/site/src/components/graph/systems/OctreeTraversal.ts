@@ -8,13 +8,11 @@ export type TraversalResult = {
 };
 
 /**
- * Phase 1 octree traversal: renders the root cell and its immediate children.
+ * Octree traversal with screen-space error refinement.
  *
- * Takes the loaded octree cells and camera distance to decide which cells
- * to render vs which children to request. Uses screen-space error:
- *   screenError = geometricError / distance * screenFactor
- *
- * Full LOD traversal (recursive refinement, LRU eviction) comes in Phase 2.
+ * Recursively descends the octree, refining cells that are too coarse
+ * for the current camera distance. Cells that pass the SSE test are
+ * rendered; cells that fail request their children.
  */
 export class OctreeTraversal {
   /** Screen-space error threshold — refine if above this. */
@@ -33,7 +31,7 @@ export class OctreeTraversal {
 
   /**
    * Given loaded cells and camera position, determine what to render and fetch.
-   * Phase 1: only root + immediate children. No recursive descent yet.
+   * Recursively descends cells that exceed the SSE threshold.
    */
   traverse(
     cells: Map<string, OctreeCell>,
@@ -44,7 +42,7 @@ export class OctreeTraversal {
     const renderCells: OctreeCell[] = [];
     const fetchIds: string[] = [];
 
-    // Find root (the cell with no parent — i.e., not referenced as a child)
+    // Find root (cell not referenced as anyone's child)
     const childIdSet = new Set<string>();
     for (const cell of cells.values()) {
       for (const cid of cell.childIds) {
@@ -61,40 +59,50 @@ export class OctreeTraversal {
     }
 
     if (!root) {
-      // No root found — render all loaded cells
       renderCells.push(...cells.values());
       return { renderCells, fetchIds };
     }
 
-    // Check if root needs refinement
-    const dist = this.distanceTo(root, cameraX, cameraY, cameraZ);
-    const sse = (root.geometricError / Math.max(dist, 0.1)) * this.screenFactor;
-
-    if (sse > this.sseThr && root.childIds.length > 0) {
-      // Root is too coarse — try to render children instead
-      const allChildrenLoaded = root.childIds.every((id) => cells.has(id));
-
-      if (allChildrenLoaded) {
-        // Render children, not root
-        for (const cid of root.childIds) {
-          const child = cells.get(cid)!;
-          renderCells.push(child);
-        }
-      } else {
-        // Still waiting for children — render root, request missing children
-        renderCells.push(root);
-        for (const cid of root.childIds) {
-          if (!cells.has(cid)) {
-            fetchIds.push(cid);
-          }
-        }
-      }
-    } else {
-      // Root is fine at this distance
-      renderCells.push(root);
-    }
+    this.visitCell(root, cells, cameraX, cameraY, cameraZ, renderCells, fetchIds);
 
     return { renderCells, fetchIds };
+  }
+
+  private visitCell(
+    cell: OctreeCell,
+    cells: Map<string, OctreeCell>,
+    cx: number,
+    cy: number,
+    cz: number,
+    renderCells: OctreeCell[],
+    fetchIds: string[],
+  ): void {
+    const dist = this.distanceTo(cell, cx, cy, cz);
+    const sse = (cell.geometricError / Math.max(dist, 0.1)) * this.screenFactor;
+
+    if (sse <= this.sseThr || cell.childIds.length === 0) {
+      // Cell is fine at this distance or is a leaf — render it
+      renderCells.push(cell);
+      return;
+    }
+
+    // Cell needs refinement — check if children are loaded
+    const allLoaded = cell.childIds.every((id) => cells.has(id));
+
+    if (allLoaded) {
+      // Recurse into children
+      for (const cid of cell.childIds) {
+        this.visitCell(cells.get(cid)!, cells, cx, cy, cz, renderCells, fetchIds);
+      }
+    } else {
+      // Render this cell while children load
+      renderCells.push(cell);
+      for (const cid of cell.childIds) {
+        if (!cells.has(cid)) {
+          fetchIds.push(cid);
+        }
+      }
+    }
   }
 
   private distanceTo(

@@ -7,6 +7,11 @@ import { useGraphData } from "../hooks/useGraphData";
 import { OctreeTraversal } from "../systems/OctreeTraversal";
 import type { OctreeCell } from "../types";
 
+/** How often to re-check camera for traversal (ms). */
+const TRAVERSAL_INTERVAL = 500;
+/** Minimum camera movement to trigger re-traversal. */
+const CAMERA_MOVE_THRESHOLD = 5;
+
 /**
  * Thin React wrapper for the Three.js graph renderer.
  * Renders a <div ref/>, mounts renderer on mount, disposes on unmount.
@@ -19,8 +24,36 @@ export function GraphPanel() {
   const traversalRef = useRef<OctreeTraversal | null>(null);
   const fetchingRef = useRef<Set<string>>(new Set());
   const usingOctreeRef = useRef(false);
+  const lastCamRef = useRef({ x: 0, y: 0, z: 0 });
+  const traversalTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const { root, isLoading, fetchChild } = useGraphData();
+
+  const runTraversal = useCallback(() => {
+    const renderer = rendererRef.current;
+    const traversal = traversalRef.current;
+    if (!renderer || !traversal) return;
+
+    const cam = renderer.getCameraPosition();
+    const dx = cam.x - lastCamRef.current.x;
+    const dy = cam.y - lastCamRef.current.y;
+    const dz = cam.z - lastCamRef.current.z;
+    const dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+
+    if (dist < CAMERA_MOVE_THRESHOLD && cellCacheRef.current.size > 1) return;
+    lastCamRef.current = cam;
+
+    const result = traversal.traverse(
+      cellCacheRef.current,
+      cam.x, cam.y, cam.z,
+    );
+
+    renderer.setOctreeData(result.renderCells);
+
+    if (result.fetchIds.length > 0) {
+      loadChildren(result.fetchIds);
+    }
+  }, []);
 
   // Fetch children and update the renderer when they arrive
   const loadChildren = useCallback(
@@ -41,26 +74,13 @@ export function GraphPanel() {
       }
 
       // Re-run traversal with updated cells
-      const renderer = rendererRef.current;
-      const traversal = traversalRef.current;
-      if (!renderer || !traversal) return;
-
-      const result = traversal.traverse(
-        cellCacheRef.current,
-        0, 10, 100, // default camera position
-      );
-
-      renderer.setOctreeData(result.renderCells);
-
-      // Fetch any newly needed children
-      if (result.fetchIds.length > 0) {
-        loadChildren(result.fetchIds);
-      }
+      lastCamRef.current = { x: 0, y: 0, z: 0 }; // force re-traversal
+      runTraversal();
     },
-    [fetchChild],
+    [fetchChild, runTraversal],
   );
 
-  // When root data arrives, run traversal
+  // When root data arrives, set up traversal
   useEffect(() => {
     const renderer = rendererRef.current;
     if (!renderer || !root) return;
@@ -74,17 +94,20 @@ export function GraphPanel() {
     const traversal = new OctreeTraversal(container.clientHeight, 60);
     traversalRef.current = traversal;
 
-    const result = traversal.traverse(
-      cellCacheRef.current,
-      0, 10, 100,
-    );
+    // Run initial traversal
+    lastCamRef.current = { x: 0, y: 0, z: 0 };
+    runTraversal();
 
-    renderer.setOctreeData(result.renderCells);
+    // Set up periodic re-traversal on camera movement
+    traversalTimerRef.current = setInterval(runTraversal, TRAVERSAL_INTERVAL);
 
-    if (result.fetchIds.length > 0) {
-      loadChildren(result.fetchIds);
-    }
-  }, [root, loadChildren]);
+    return () => {
+      if (traversalTimerRef.current) {
+        clearInterval(traversalTimerRef.current);
+        traversalTimerRef.current = null;
+      }
+    };
+  }, [root, runTraversal]);
 
   // Mount renderer
   useEffect(() => {
@@ -110,6 +133,10 @@ export function GraphPanel() {
 
     return () => {
       window.removeEventListener("resize", handleResize);
+      if (traversalTimerRef.current) {
+        clearInterval(traversalTimerRef.current);
+        traversalTimerRef.current = null;
+      }
       renderer.dispose();
       rendererRef.current = null;
       traversalRef.current = null;
