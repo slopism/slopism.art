@@ -6,10 +6,33 @@ import { createSoftParticleTexture } from "../utils/softParticleTexture";
 /**
  * Layer 1: The dark amorphous cloud (the slop).
  *
- * Soft particle accumulation — thousands of large, nearly-transparent
- * point sprites overlapping into an opaque organic shape.
- * ONE draw call via THREE.Points + BufferGeometry.
+ * Soft particle accumulation — each graph node spawns ~20 cloud particles
+ * around it. Thousands of large, nearly-transparent point sprites overlap
+ * into an opaque organic shape. ONE draw call via THREE.Points.
  */
+
+/** Seeded PRNG for deterministic cloud generation */
+function mulberry32(seed: number) {
+  return () => {
+    seed |= 0;
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function gaussSample(rng: () => number): number {
+  const u1 = rng();
+  const u2 = rng();
+  return Math.sqrt(-2 * Math.log(u1 || 0.001)) * Math.cos(2 * Math.PI * u2);
+}
+
+const CLOUD_PARTICLES_PER_NODE = 20;
+const CLOUD_JITTER = 3.5;
+const PARTICLE_SIZE = 35;
+const PARTICLE_OPACITY = 0.018;
+
 export class CloudLayer {
   private points: THREE.Points | null = null;
   private geometry: THREE.BufferGeometry | null = null;
@@ -21,18 +44,19 @@ export class CloudLayer {
   update(nodes: GraphNode[]): void {
     this.dispose();
 
-    const count = nodes.length;
-    const positions = new Float32Array(count * 3);
-    const sizes = new Float32Array(count);
+    const rng = mulberry32(1337);
+    const totalParticles = nodes.length * CLOUD_PARTICLES_PER_NODE;
+    const positions = new Float32Array(totalParticles * 3);
 
-    for (let i = 0; i < count; i++) {
-      positions[i * 3] = nodes[i].x;
-      positions[i * 3 + 1] = nodes[i].y;
-      positions[i * 3 + 2] = nodes[i].z;
-
-      // Sparser regions → slightly larger particles, dense → slightly smaller
-      const density = nodes[i].localDensity;
-      sizes[i] = 8 + (1 - density) * 12;
+    let idx = 0;
+    for (const node of nodes) {
+      for (let p = 0; p < CLOUD_PARTICLES_PER_NODE; p++) {
+        const jitter = CLOUD_JITTER * (0.5 + node.localDensity * 0.5);
+        positions[idx * 3] = node.x + gaussSample(rng) * jitter;
+        positions[idx * 3 + 1] = node.y + gaussSample(rng) * jitter;
+        positions[idx * 3 + 2] = node.z + gaussSample(rng) * jitter;
+        idx++;
+      }
     }
 
     this.geometry = new THREE.BufferGeometry();
@@ -40,19 +64,16 @@ export class CloudLayer {
       "position",
       new THREE.BufferAttribute(positions, 3),
     );
-    this.geometry.setAttribute("size", new THREE.BufferAttribute(sizes, 1));
 
     this.texture = createSoftParticleTexture(128);
 
-    const color = new THREE.Color(COLORS.cloudTeal);
-
     this.material = new THREE.PointsMaterial({
-      color,
-      size: 12,
+      color: new THREE.Color(COLORS.cloudTeal),
+      size: PARTICLE_SIZE,
       sizeAttenuation: true,
       map: this.texture,
       transparent: true,
-      opacity: 0.04,
+      opacity: PARTICLE_OPACITY,
       blending: THREE.NormalBlending,
       depthWrite: false,
     });
@@ -64,7 +85,7 @@ export class CloudLayer {
 
   setVisibility(opacity: number): void {
     if (this.material) {
-      this.material.opacity = opacity * 0.04;
+      this.material.opacity = opacity * PARTICLE_OPACITY;
     }
   }
 

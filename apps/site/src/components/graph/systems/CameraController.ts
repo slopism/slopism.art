@@ -10,17 +10,17 @@ export class CameraController {
   private controls: OrbitControls;
 
   constructor(domElement: HTMLElement, aspect: number) {
-    this.camera = new THREE.PerspectiveCamera(60, aspect, 0.1, 1000);
-    this.camera.position.set(0, 0, 50);
+    this.camera = new THREE.PerspectiveCamera(60, aspect, 0.1, 5000);
+    this.camera.position.set(0, 10, 100);
 
     this.controls = new OrbitControls(this.camera, domElement);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.08;
-    this.controls.minDistance = 5;
-    this.controls.maxDistance = 200;
+    this.controls.minDistance = 10;
+    this.controls.maxDistance = 500;
     this.controls.enablePan = true;
     this.controls.autoRotate = true;
-    this.controls.autoRotateSpeed = 0.3;
+    this.controls.autoRotateSpeed = 0.15;
   }
 
   update(): void {

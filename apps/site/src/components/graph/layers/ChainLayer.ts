@@ -52,7 +52,7 @@ export class ChainLayer {
 
     this.nodeMaterial = new THREE.PointsMaterial({
       color: new THREE.Color(COLORS.gold),
-      size: 3,
+      size: 5,
       sizeAttenuation: true,
       transparent: false,
       depthWrite: true,
@@ -89,7 +89,7 @@ export class ChainLayer {
       transparent: true,
       opacity: 1.0,
     });
-    const pulseGeo = new THREE.SphereGeometry(0.4, 12, 12);
+    const pulseGeo = new THREE.SphereGeometry(0.8, 12, 12);
     this.pulse = new THREE.Mesh(pulseGeo, this.pulseMaterial);
     this.pulse.renderOrder = 11;
     this.scene.add(this.pulse);

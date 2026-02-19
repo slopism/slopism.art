@@ -64,17 +64,17 @@ const AGENT_NAMES = [
 export function generateMockGraph(seed = 42): MockGraphData {
   const rng = mulberry32(seed);
 
-  const numClusters = 5;
-  const nodesPerCluster = [25, 22, 20, 18, 15];
-  const clusterSpread = [3, 2.5, 2, 2.5, 1.8];
+  const numClusters = 8;
+  const nodesPerCluster = [400, 350, 320, 300, 280, 250, 220, 180];
+  const clusterSpread = [8, 7, 6.5, 7.5, 6, 5.5, 6, 5];
 
-  // Generate cluster centers
+  // Generate cluster centers — spread across a larger volume
   const clusterCenters: Array<{ x: number; y: number; z: number }> = [];
   for (let i = 0; i < numClusters; i++) {
     clusterCenters.push({
-      x: (rng() - 0.5) * 30,
-      y: (rng() - 0.5) * 30,
-      z: (rng() - 0.5) * 30,
+      x: (rng() - 0.5) * 50,
+      y: (rng() - 0.5) * 50,
+      z: (rng() - 0.5) * 40,
     });
   }
 
@@ -118,18 +118,12 @@ export function generateMockGraph(seed = 42): MockGraphData {
     nodesByCluster.set(clusterId, clusterNodes);
   }
 
-  // Compute local density (number of nearby nodes within radius)
-  const densityRadius = 4;
-  for (const node of nodes) {
-    let count = 0;
-    for (const other of nodes) {
-      if (other.id === node.id) continue;
-      const dx = node.x - other.x;
-      const dy = node.y - other.y;
-      const dz = node.z - other.z;
-      if (dx * dx + dy * dy + dz * dz < densityRadius * densityRadius) count++;
+  // Compute local density — use same-cluster count ratio (O(n) per cluster)
+  for (const [, clusterNodes] of nodesByCluster) {
+    const maxInCluster = clusterNodes.length;
+    for (const node of clusterNodes) {
+      node.localDensity = Math.min(1, maxInCluster / 400);
     }
-    node.localDensity = count / nodes.length;
   }
 
   // Generate intra-cluster edges (nearest neighbors)
