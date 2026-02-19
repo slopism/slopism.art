@@ -4,9 +4,9 @@ import { CloudLayer } from "./layers/CloudLayer";
 import { EdgeLayer } from "./layers/EdgeLayer";
 import { NodeLayer } from "./layers/NodeLayer";
 import { ChainLayer } from "./layers/ChainLayer";
+import { LabelLayer } from "./layers/LabelLayer";
 import { PostProcessing } from "./systems/PostProcessing";
 import { CameraController } from "./systems/CameraController";
-import { COLORS } from "./utils/colors";
 
 /**
  * Core graph renderer. Plain class, NOT React.
@@ -23,6 +23,7 @@ export class GraphRenderer {
   private edgeLayer: EdgeLayer | null = null;
   private nodeLayer: NodeLayer | null = null;
   private chainLayer: ChainLayer | null = null;
+  private labelLayer: LabelLayer | null = null;
   private animationId: number | null = null;
   private clock = new THREE.Clock();
   private container: HTMLElement;
@@ -56,11 +57,12 @@ export class GraphRenderer {
       width / height,
     );
 
-    // Layers (render order: cloud 0, edges 1, nodes 2, chain 9-11)
+    // Layers (render order: cloud 0, edges 1, nodes 2, chain 9-11, labels 12)
     this.cloudLayer = new CloudLayer(this.scene);
     this.edgeLayer = new EdgeLayer(this.scene);
     this.nodeLayer = new NodeLayer(this.scene);
     this.chainLayer = new ChainLayer(this.scene);
+    this.labelLayer = new LabelLayer(this.scene);
 
     // Post-processing
     this.postProcessing = new PostProcessing(
@@ -85,6 +87,7 @@ export class GraphRenderer {
     this.cloudLayer.update(data.nodes);
     this.edgeLayer.update(data.edges, nodeMap);
     this.nodeLayer.update(data.nodes);
+    this.labelLayer?.update(data.clusters);
 
     if (data.chains.length > 0) {
       this.chainLayer.update(data.chains[0].nodeIds, nodeMap);
@@ -135,6 +138,8 @@ export class GraphRenderer {
     this.nodeLayer = null;
     this.chainLayer?.dispose();
     this.chainLayer = null;
+    this.labelLayer?.dispose();
+    this.labelLayer = null;
     this.postProcessing?.dispose();
     this.postProcessing = null;
     this.cameraController?.dispose();
