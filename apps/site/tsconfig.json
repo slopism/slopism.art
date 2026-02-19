@@ -6,6 +6,7 @@
     "moduleResolution": "bundler",
     "allowJs": true,
     "incremental": true,
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "plugins": [
       {
         "name": "next"
