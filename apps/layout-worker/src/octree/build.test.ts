@@ -6,7 +6,7 @@ import {
   computeSpread,
   computeGeometricError,
 } from "./build.js";
-import type { OctreeInput } from "./build.js";
+import type { OctreeInput, OctreeCell } from "./build.js";
 
 describe("buildOctree", () => {
   it("creates a leaf for small point sets", () => {
@@ -18,8 +18,8 @@ describe("buildOctree", () => {
 
     expect(tree.children).toBeNull();
     expect(tree.nodeCount).toBe(2);
-    expect(tree.nodeIds).toContain("a");
-    expect(tree.nodeIds).toContain("b");
+    expect(tree.positions.map((p) => p.id)).toContain("a");
+    expect(tree.positions.map((p) => p.id)).toContain("b");
   });
 
   it("subdivides dense cells", () => {
@@ -48,7 +48,7 @@ describe("buildOctree", () => {
     expect(tree.centroid.y).toBeCloseTo(0);
   });
 
-  it("preserves all node IDs across leaves", () => {
+  it("preserves all positions across all cells (additive LOD)", () => {
     const n = 3000;
     const points: OctreeInput[] = Array.from({ length: n }, (_, i) => ({
       id: `n${i}`,
@@ -57,22 +57,62 @@ describe("buildOctree", () => {
       z: Math.random() * 100,
       clusterId: null,
     }));
-    const tree = buildOctree(points, { maxPerLeaf: 500 });
+    const tree = buildOctree(points, { maxPerLeaf: 500, sampleBudget: 200 });
 
-    // Collect all nodeIds from leaves
+    // Collect all position IDs from ALL cells (not just leaves)
     const allIds = new Set<string>();
-    function collectIds(cell: typeof tree): void {
-      if (cell.nodeIds.length > 0) {
-        for (const id of cell.nodeIds) allIds.add(id);
-      }
+    function collectIds(cell: OctreeCell): void {
+      for (const p of cell.positions) allIds.add(p.id);
       if (cell.children) {
         for (const child of cell.children) collectIds(child);
       }
     }
     collectIds(tree);
 
+    // Union of all cells = full dataset, no duplicates
     expect(allIds.size).toBe(n);
     expect(tree.nodeCount).toBe(n);
+  });
+
+  it("internal cells have sampled positions (additive)", () => {
+    const n = 5000;
+    const points: OctreeInput[] = Array.from({ length: n }, (_, i) => ({
+      id: `n${i}`,
+      x: Math.random() * 100,
+      y: Math.random() * 100,
+      z: Math.random() * 100,
+      clusterId: null,
+    }));
+    const tree = buildOctree(points, { maxPerLeaf: 500, sampleBudget: 200 });
+
+    // Root is internal (5000 > 500), should have sampled positions
+    expect(tree.children).not.toBeNull();
+    expect(tree.positions.length).toBeGreaterThan(0);
+    expect(tree.positions.length).toBeLessThanOrEqual(200);
+  });
+
+  it("no duplicate IDs across cells", () => {
+    const n = 3000;
+    const points: OctreeInput[] = Array.from({ length: n }, (_, i) => ({
+      id: `n${i}`,
+      x: Math.random() * 100,
+      y: Math.random() * 100,
+      z: Math.random() * 100,
+      clusterId: null,
+    }));
+    const tree = buildOctree(points, { maxPerLeaf: 500, sampleBudget: 200 });
+
+    const allIds: string[] = [];
+    function collectIds(cell: OctreeCell): void {
+      for (const p of cell.positions) allIds.push(p.id);
+      if (cell.children) {
+        for (const child of cell.children) collectIds(child);
+      }
+    }
+    collectIds(tree);
+
+    const uniqueIds = new Set(allIds);
+    expect(uniqueIds.size).toBe(allIds.length);
   });
 
   it("handles empty input", () => {
@@ -93,14 +133,14 @@ describe("buildOctree", () => {
     const tree = buildOctree(points, { maxPerLeaf: 100, maxDepth: 3 });
 
     // Should not go deeper than 3 levels
-    function maxLevel(cell: typeof tree): number {
+    function maxLevel(cell: OctreeCell): number {
       if (!cell.children) return cell.level;
       return Math.max(...cell.children.map(maxLevel));
     }
     expect(maxLevel(tree)).toBeLessThanOrEqual(3);
   });
 
-  it("leaf cells have at most maxPerLeaf nodes", () => {
+  it("leaf cells have at most maxPerLeaf positions", () => {
     const points: OctreeInput[] = Array.from({ length: 8000 }, (_, i) => ({
       id: `n${i}`,
       x: Math.random() * 100,
@@ -108,13 +148,13 @@ describe("buildOctree", () => {
       z: Math.random() * 100,
       clusterId: null,
     }));
-    const tree = buildOctree(points, { maxPerLeaf: 1000, maxDepth: 8 });
+    const tree = buildOctree(points, { maxPerLeaf: 1000, maxDepth: 8, sampleBudget: 200 });
 
-    function checkLeaves(cell: typeof tree): void {
+    function checkLeaves(cell: OctreeCell): void {
       if (!cell.children || cell.children.length === 0) {
         // Leaf — should have at most maxPerLeaf unless at maxDepth
         if (cell.level < 8) {
-          expect(cell.nodeIds.length).toBeLessThanOrEqual(1000);
+          expect(cell.positions.length).toBeLessThanOrEqual(1000);
         }
       } else {
         for (const child of cell.children) checkLeaves(child);

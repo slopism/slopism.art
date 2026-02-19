@@ -1,8 +1,12 @@
 /**
- * Adaptive-depth octree builder. Pure math — no DB, no side effects.
+ * Adaptive-depth octree builder with additive LOD (Potree-style).
  *
- * Subdivides cells with > maxPerLeaf nodes. Each cell stores:
- * bounds, centroid, spread, nodeCount, geometricError, data payload.
+ * Each point exists in exactly ONE cell. Internal cells sample a budget
+ * of well-distributed points; remaining points are passed to children.
+ * Rendering is additive: all loaded levels are shown simultaneously.
+ * Union of all cells = full dataset without duplicates.
+ *
+ * Pure math — no DB, no side effects.
  */
 
 export interface OctreeInput {
@@ -11,6 +15,13 @@ export interface OctreeInput {
   y: number;
   z: number;
   clusterId: string | null;
+}
+
+export interface OctreePosition {
+  id: string;
+  x: number;
+  y: number;
+  z: number;
 }
 
 export interface Bounds {
@@ -23,16 +34,21 @@ export interface Bounds {
 }
 
 export interface OctreeCell {
-  /** Unique cell ID (path-based, e.g. "0", "0-3", "0-3-7") */
+  /** Unique cell ID (path-based, e.g. "root", "root-3", "root-3-7") */
   cellId: string;
   level: number;
   bounds: Bounds;
   centroid: { x: number; y: number; z: number };
   spread: number;
+  /** Total nodes in this cell's subtree (including children). */
   nodeCount: number;
   geometricError: number;
-  /** Graph node IDs in this cell (only for leaf cells) */
-  nodeIds: string[];
+  /**
+   * Positions owned by THIS cell (additive LOD).
+   * Internal cells: sampled subset. Leaf cells: all remaining points.
+   * Union of all cells' positions = full dataset.
+   */
+  positions: OctreePosition[];
   /** Child cells (null for leaf cells) */
   children: OctreeCell[] | null;
   /** Average activity placeholder */
@@ -42,6 +58,8 @@ export interface OctreeCell {
 export interface BuildOptions {
   maxPerLeaf: number;
   maxDepth?: number;
+  /** Points sampled per internal cell for additive LOD. Default 500. */
+  sampleBudget?: number;
 }
 
 function emptyCell(cellId: string, level: number): OctreeCell {
@@ -53,15 +71,18 @@ function emptyCell(cellId: string, level: number): OctreeCell {
     spread: 0,
     nodeCount: 0,
     geometricError: 0,
-    nodeIds: [],
+    positions: [],
     children: null,
     activity: 0,
   };
 }
 
 /**
- * Build an adaptive-depth octree from a set of positioned nodes.
- * Cells with more than maxPerLeaf nodes are subdivided into 8 children.
+ * Build an adaptive-depth octree with additive point sampling.
+ *
+ * Each internal cell keeps a budget of well-distributed points.
+ * Remaining points are passed to children. Leaf cells store everything
+ * that's left. The union of all cells = the full input set.
  */
 export function buildOctree(
   points: OctreeInput[],
@@ -92,11 +113,14 @@ function subdivide(
   options: BuildOptions,
 ): OctreeCell {
   const maxDepth = options.maxDepth ?? 10;
+  const sampleBudget = options.sampleBudget ?? 500;
+
+  // Compute stats from ALL points (before sampling)
   const centroid = computeCentroid(points);
   const spread = computeSpread(points, centroid);
   const geometricError = computeGeometricError(bounds);
 
-  // Leaf: under threshold or max depth reached
+  // Leaf: under threshold or max depth reached — keep ALL points
   if (points.length <= options.maxPerLeaf || level >= maxDepth) {
     return {
       cellId,
@@ -106,20 +130,26 @@ function subdivide(
       spread,
       nodeCount: points.length,
       geometricError,
-      nodeIds: points.map((p) => p.id),
+      positions: points.map(toPosition),
       children: null,
       activity: 0,
     };
   }
 
-  // Subdivide into 8 octants
+  // Sample a budget of well-distributed points for THIS cell.
+  // Uses grid-based sampling: divide the cell into a grid, pick one
+  // point per occupied grid cell. Gives even spatial coverage.
+  const budget = Math.min(sampleBudget, points.length);
+  const { sampled, remaining } = gridSample(points, bounds, budget);
+
+  // Subdivide remaining points into 8 octants
   const midX = (bounds.minX + bounds.maxX) / 2;
   const midY = (bounds.minY + bounds.maxY) / 2;
   const midZ = (bounds.minZ + bounds.maxZ) / 2;
 
   const octants: OctreeInput[][] = Array.from({ length: 8 }, () => []);
 
-  for (const p of points) {
+  for (const p of remaining) {
     const idx =
       (p.x >= midX ? 1 : 0) |
       (p.y >= midY ? 2 : 0) |
@@ -146,10 +176,72 @@ function subdivide(
     spread,
     nodeCount: points.length,
     geometricError,
-    nodeIds: [],
+    positions: sampled.map(toPosition),
     children: children.length > 0 ? children : null,
     activity: 0,
   };
+}
+
+function toPosition(p: OctreeInput): OctreePosition {
+  return { id: p.id, x: p.x, y: p.y, z: p.z };
+}
+
+/**
+ * Grid-based spatial sampling.
+ *
+ * Divides the bounding volume into a grid with ~budget cells.
+ * Picks one point closest to each occupied grid cell's center.
+ * Returns sampled points and remaining (non-sampled) points.
+ *
+ * This gives even spatial coverage — important for the cloud to
+ * look uniform at coarse zoom levels.
+ */
+function gridSample(
+  points: OctreeInput[],
+  bounds: Bounds,
+  budget: number,
+): { sampled: OctreeInput[]; remaining: OctreeInput[] } {
+  // Compute grid resolution: cube root of budget gives ~budget cells
+  const gridRes = Math.max(2, Math.ceil(Math.cbrt(budget)));
+  const dx = (bounds.maxX - bounds.minX) / gridRes;
+  const dy = (bounds.maxY - bounds.minY) / gridRes;
+  const dz = (bounds.maxZ - bounds.minZ) / gridRes;
+
+  // Map each point to a grid cell. Keep the one closest to cell center.
+  const cellMap = new Map<number, { point: OctreeInput; dist2: number }>();
+
+  for (const p of points) {
+    const gx = Math.min(gridRes - 1, Math.floor((p.x - bounds.minX) / dx));
+    const gy = Math.min(gridRes - 1, Math.floor((p.y - bounds.minY) / dy));
+    const gz = Math.min(gridRes - 1, Math.floor((p.z - bounds.minZ) / dz));
+    const key = gx + gy * gridRes + gz * gridRes * gridRes;
+
+    // Distance to cell center
+    const cx = bounds.minX + (gx + 0.5) * dx;
+    const cy = bounds.minY + (gy + 0.5) * dy;
+    const cz = bounds.minZ + (gz + 0.5) * dz;
+    const dist2 = (p.x - cx) ** 2 + (p.y - cy) ** 2 + (p.z - cz) ** 2;
+
+    const existing = cellMap.get(key);
+    if (!existing || dist2 < existing.dist2) {
+      cellMap.set(key, { point: p, dist2 });
+    }
+  }
+
+  // Collect sampled IDs for fast lookup
+  const sampledIds = new Set<string>();
+  const sampled: OctreeInput[] = [];
+
+  for (const entry of cellMap.values()) {
+    sampledIds.add(entry.point.id);
+    sampled.push(entry.point);
+    if (sampled.length >= budget) break;
+  }
+
+  // Everything not sampled goes to children
+  const remaining = points.filter((p) => !sampledIds.has(p.id));
+
+  return { sampled, remaining };
 }
 
 export function computeBounds(points: OctreeInput[]): Bounds {

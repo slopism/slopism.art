@@ -41,9 +41,18 @@ export type MockGraphData = {
   chains: GraphChain[];
 };
 
-/** A single octree cell rendered as a cloud region. */
+/** Position data stored in each octree cell (additive LOD). */
+export type OctreeCellPosition = {
+  id: string;
+  x: number;
+  y: number;
+  z: number;
+};
+
+/** A single octree cell with additive LOD positions. */
 export type OctreeCell = {
   id: string;
+  level: number;
   centroid: { x: number; y: number; z: number };
   spread: number;
   nodeCount: number;
@@ -57,5 +66,6 @@ export type OctreeCell = {
   };
   geometricError: number;
   childIds: string[];
-  data: unknown;
+  /** Each cell owns a set of positions (additive LOD, no duplicates across cells). */
+  positions: OctreeCellPosition[];
 };

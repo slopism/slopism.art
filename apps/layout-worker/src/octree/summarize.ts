@@ -30,13 +30,21 @@ function propagateNode(cell: OctreeCell): void {
     propagateNode(child);
   }
 
-  // Aggregate from children
-  let totalNodes = 0;
+  // Aggregate from children + this cell's own positions (additive LOD)
+  const ownCount = cell.positions.length;
+  let totalNodes = ownCount;
   let weightedX = 0;
   let weightedY = 0;
   let weightedZ = 0;
   let maxSpread = 0;
   let weightedActivity = 0;
+
+  // Include own positions in centroid calculation
+  for (const p of cell.positions) {
+    weightedX += p.x;
+    weightedY += p.y;
+    weightedZ += p.z;
+  }
 
   for (const child of cell.children) {
     totalNodes += child.nodeCount;
@@ -75,12 +83,20 @@ export function propagatePath(path: OctreeCell[]): void {
     const cell = path[i];
     if (!cell.children || cell.children.length === 0) continue;
 
-    let totalNodes = 0;
+    // Include own positions (additive LOD)
+    const ownCount = cell.positions.length;
+    let totalNodes = ownCount;
     let weightedX = 0;
     let weightedY = 0;
     let weightedZ = 0;
     let maxSpread = 0;
     let weightedActivity = 0;
+
+    for (const p of cell.positions) {
+      weightedX += p.x;
+      weightedY += p.y;
+      weightedZ += p.z;
+    }
 
     for (const child of cell.children) {
       totalNodes += child.nodeCount;

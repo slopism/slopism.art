@@ -23,7 +23,8 @@ import type { ClusterData } from "./services/cluster.service.js";
 
 const DBSCAN_EPS = 50;
 const DBSCAN_MIN_PTS = 3;
-const OCTREE_MAX_PER_LEAF = 1000;
+const OCTREE_MAX_PER_LEAF = 200;
+const OCTREE_SAMPLE_BUDGET = 200;
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -130,7 +131,7 @@ async function runOctreeMaintenance(): Promise<void> {
 
   // 5. Build/update octree from all positioned nodes
   const allNodes = await fetchAllPositionedNodes();
-  const tree = buildOctree(toOctreeInput(allNodes), { maxPerLeaf: OCTREE_MAX_PER_LEAF });
+  const tree = buildOctree(toOctreeInput(allNodes), { maxPerLeaf: OCTREE_MAX_PER_LEAF, sampleBudget: OCTREE_SAMPLE_BUDGET });
   propagateSummaries(tree);
 
   // 6. Write octree nodes to DB
@@ -158,7 +159,7 @@ async function fastSettleAndBuildOctree(): Promise<boolean> {
   const allNodes = await fetchAllPositionedNodes();
   console.log(`Building octree from ${allNodes.length} positioned nodes`);
 
-  const tree = buildOctree(toOctreeInput(allNodes), { maxPerLeaf: OCTREE_MAX_PER_LEAF });
+  const tree = buildOctree(toOctreeInput(allNodes), { maxPerLeaf: OCTREE_MAX_PER_LEAF, sampleBudget: OCTREE_SAMPLE_BUDGET });
   propagateSummaries(tree);
 
   await writeOctreeNodes(tree);

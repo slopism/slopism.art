@@ -1,11 +1,15 @@
 /**
  * Incremental octree update. Pure math — no DB, no side effects.
  *
- * Given a set of nodes whose positions changed, finds the affected leaves,
+ * Given a set of nodes whose positions changed, finds the affected cells,
  * updates them, and propagates summaries up. Only touches affected branches.
+ *
+ * With additive LOD, each point lives in exactly one cell. The update
+ * removes a point from its current cell and inserts it into the correct
+ * leaf (or an ancestor if it was a sampled point at a higher level).
  */
 
-import type { OctreeCell, OctreeInput, BuildOptions } from "./build.js";
+import type { OctreeCell, OctreeInput, OctreePosition, BuildOptions } from "./build.js";
 import { buildOctree, computeCentroid, computeSpread } from "./build.js";
 import { propagatePath } from "./summarize.js";
 
@@ -21,7 +25,7 @@ export interface NodeUpdate {
  * Incrementally update the octree with changed node positions.
  *
  * Strategy:
- * 1. Remove updated nodes from their current leaves
+ * 1. Remove updated nodes from their current cells (any level)
  * 2. Re-insert them into correct leaves based on new positions
  * 3. Propagate summaries up affected branches
  *
@@ -34,21 +38,20 @@ export function updateOctree(
   options: BuildOptions,
 ): Set<string> {
   const affectedCells = new Set<string>();
-  const updateMap = new Map(updates.map((u) => [u.id, u]));
 
-  // For each update, find and modify the affected leaf
+  // For each update, find and modify the affected cell
   for (const update of updates) {
-    const path = findLeafPath(root, update.id);
+    const path = findCellWithPosition(root, update.id);
 
     if (path) {
-      // Remove from current leaf
-      const leaf = path[path.length - 1];
-      leaf.nodeIds = leaf.nodeIds.filter((id) => id !== update.id);
-      affectedCells.add(leaf.cellId);
+      // Remove from current cell
+      const cell = path[path.length - 1];
+      cell.positions = cell.positions.filter((p) => p.id !== update.id);
+      affectedCells.add(cell.cellId);
 
       // Mark all ancestors as affected
-      for (const cell of path) {
-        affectedCells.add(cell.cellId);
+      for (const c of path) {
+        affectedCells.add(c.cellId);
       }
     }
 
@@ -56,11 +59,16 @@ export function updateOctree(
     const insertPath = findLeafByPosition(root, update.x, update.y, update.z);
     if (insertPath) {
       const targetLeaf = insertPath[insertPath.length - 1];
-      targetLeaf.nodeIds.push(update.id);
+      targetLeaf.positions.push({
+        id: update.id,
+        x: update.x,
+        y: update.y,
+        z: update.z,
+      });
       affectedCells.add(targetLeaf.cellId);
 
-      for (const cell of insertPath) {
-        affectedCells.add(cell.cellId);
+      for (const c of insertPath) {
+        affectedCells.add(c.cellId);
       }
     }
   }
@@ -69,7 +77,7 @@ export function updateOctree(
   rebuildOverflowLeaves(root, allPoints, options, affectedCells);
 
   // Recalculate leaf summaries for affected leaves
-  recalcLeafSummaries(root, allPoints, updateMap, affectedCells);
+  recalcLeafSummaries(root, affectedCells);
 
   // Propagate summaries up all affected branches
   const affectedPaths = collectAffectedPaths(root, affectedCells);
@@ -80,18 +88,18 @@ export function updateOctree(
   return affectedCells;
 }
 
-/** Find path from root to the leaf containing the given node ID. */
-function findLeafPath(
+/** Find path from root to the cell containing a position with the given ID. */
+function findCellWithPosition(
   cell: OctreeCell,
   nodeId: string,
 ): OctreeCell[] | null {
-  if (cell.nodeIds.includes(nodeId)) {
+  if (cell.positions.some((p) => p.id === nodeId)) {
     return [cell];
   }
 
   if (cell.children) {
     for (const child of cell.children) {
-      const path = findLeafPath(child, nodeId);
+      const path = findCellWithPosition(child, nodeId);
       if (path) return [cell, ...path];
     }
   }
@@ -145,13 +153,16 @@ function rebuildOverflowLeaves(
   }
 
   // Leaf: check if overflow
-  if (cell.nodeIds.length <= options.maxPerLeaf) return;
+  if (cell.positions.length <= options.maxPerLeaf) return;
 
-  // Get the actual point data for nodes in this leaf
-  const pointMap = new Map(allPoints.map((p) => [p.id, p]));
-  const leafPoints = cell.nodeIds
-    .map((id) => pointMap.get(id))
-    .filter((p): p is OctreeInput => p !== undefined);
+  // Convert positions to OctreeInput for rebuild
+  const leafPoints: OctreeInput[] = cell.positions.map((p) => ({
+    id: p.id,
+    x: p.x,
+    y: p.y,
+    z: p.z,
+    clusterId: null,
+  }));
 
   if (leafPoints.length <= options.maxPerLeaf) return;
 
@@ -160,7 +171,7 @@ function rebuildOverflowLeaves(
 
   // Graft the subtree's children onto this cell
   cell.children = subtree.children;
-  cell.nodeIds = subtree.nodeIds;
+  cell.positions = subtree.positions;
   cell.centroid = subtree.centroid;
   cell.spread = subtree.spread;
   cell.nodeCount = subtree.nodeCount;
@@ -171,44 +182,34 @@ function rebuildOverflowLeaves(
 /** Recalculate centroid/spread for affected leaf cells. */
 function recalcLeafSummaries(
   cell: OctreeCell,
-  allPoints: OctreeInput[],
-  updateMap: Map<string, NodeUpdate>,
   affectedCells: Set<string>,
 ): void {
   if (!affectedCells.has(cell.cellId)) return;
 
   if (cell.children) {
     for (const child of cell.children) {
-      recalcLeafSummaries(child, allPoints, updateMap, affectedCells);
+      recalcLeafSummaries(child, affectedCells);
     }
     return;
   }
 
-  // Leaf: recalculate from actual positions
-  if (cell.nodeIds.length === 0) {
+  // Leaf: recalculate from positions
+  if (cell.positions.length === 0) {
     cell.nodeCount = 0;
     return;
   }
 
-  const pointMap = new Map(allPoints.map((p) => [p.id, p]));
-  const leafPoints: OctreeInput[] = [];
+  const points: OctreeInput[] = cell.positions.map((p) => ({
+    id: p.id,
+    x: p.x,
+    y: p.y,
+    z: p.z,
+    clusterId: null,
+  }));
 
-  for (const id of cell.nodeIds) {
-    const update = updateMap.get(id);
-    if (update) {
-      leafPoints.push(update);
-    } else {
-      const existing = pointMap.get(id);
-      if (existing) leafPoints.push(existing);
-    }
-  }
-
-  if (leafPoints.length > 0) {
-    cell.centroid = computeCentroid(leafPoints);
-    cell.spread = computeSpread(leafPoints, cell.centroid);
-  }
-
-  cell.nodeCount = cell.nodeIds.length;
+  cell.centroid = computeCentroid(points);
+  cell.spread = computeSpread(points, cell.centroid);
+  cell.nodeCount = cell.positions.length;
 }
 
 /** Collect unique root-to-leaf paths that pass through affected cells. */

@@ -25,7 +25,7 @@ function makeLeaf(
     spread: 5,
     nodeCount,
     geometricError: 8.66,
-    nodeIds: [],
+    positions: [],
     children: null,
     activity,
   };
@@ -44,7 +44,7 @@ describe("propagateSummaries", () => {
       spread: 0,
       nodeCount: 0,
       geometricError: 0,
-      nodeIds: [],
+      positions: [],
       children: [child1, child2],
       activity: 0,
     };
@@ -107,7 +107,7 @@ describe("propagatePath", () => {
       spread: 0,
       nodeCount: 0,
       geometricError: 0,
-      nodeIds: [],
+      positions: [],
       children: [child1, child2],
       activity: 0,
     };

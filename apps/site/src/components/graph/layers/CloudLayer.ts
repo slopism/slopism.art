@@ -1,121 +1,139 @@
 import * as THREE from "three";
-import type { GraphNode, OctreeCell } from "../types";
+import type { GraphNode, OctreeCellPosition } from "../types";
 import { COLORS } from "../utils/colors";
 import { createSoftParticleTexture } from "../utils/softParticleTexture";
-import { mulberry32, gaussianSample } from "../utils/prng";
 
 /**
  * Layer 1: The dark amorphous cloud (the slop).
  *
- * Soft particle accumulation — each graph node spawns ~25 cloud particles
- * around it. Thousands of large, nearly-transparent point sprites overlap
- * into an opaque organic shape. ONE draw call via THREE.Points.
+ * Each real position IS a cloud particle — rendered as a large, soft,
+ * low-opacity point sprite. Overlapping sprites create the amorphous
+ * cloud effect. No jitter, no RNG, no gaussian sampling.
+ *
+ * This means the cloud exactly follows the data topology. When you
+ * zoom in, the cloud resolves into the actual node positions.
+ *
+ * Pre-allocates a max-sized buffer. Updates are a simple memcpy.
+ * ONE draw call via THREE.Points.
  */
 
-const CLOUD_PARTICLES_PER_NODE = 25;
-const CLOUD_JITTER = 4.5;
-const PARTICLE_SIZE = 45;
-const PARTICLE_OPACITY = 0.016;
+const MAX_CLOUD_PARTICLES = 120_000;
+const BASE_PARTICLE_SIZE = 45;
+const BASE_OPACITY = 0.018;
 
 export class CloudLayer {
   private points: THREE.Points | null = null;
   private geometry: THREE.BufferGeometry | null = null;
   private material: THREE.PointsMaterial | null = null;
   private texture: THREE.Texture | null = null;
+  private positionAttr: THREE.BufferAttribute | null = null;
+  private baseOpacity = BASE_OPACITY;
+  private lastExtent = 0;
 
   constructor(private scene: THREE.Scene) {}
 
+  /** Update cloud from GraphNode array (used by setData for mock). */
   update(nodes: GraphNode[]): void {
-    this.dispose();
+    if (nodes.length === 0) {
+      if (this.geometry) this.geometry.setDrawRange(0, 0);
+      return;
+    }
+    if (!this.geometry) this.initGeometry();
 
-    const rng = mulberry32(1337);
-    const totalParticles = nodes.length * CLOUD_PARTICLES_PER_NODE;
-    const positions = new Float32Array(totalParticles * 3);
+    const buf = (this.positionAttr!.array as Float32Array);
+    const count = Math.min(nodes.length, MAX_CLOUD_PARTICLES);
 
-    let idx = 0;
-    for (const node of nodes) {
-      for (let p = 0; p < CLOUD_PARTICLES_PER_NODE; p++) {
-        const jitter = CLOUD_JITTER * (0.5 + node.localDensity * 0.5);
-        positions[idx * 3] = node.x + gaussianSample(rng) * jitter;
-        positions[idx * 3 + 1] = node.y + gaussianSample(rng) * jitter;
-        positions[idx * 3 + 2] = node.z + gaussianSample(rng) * jitter;
-        idx++;
-      }
+    for (let i = 0; i < count; i++) {
+      buf[i * 3] = nodes[i].x;
+      buf[i * 3 + 1] = nodes[i].y;
+      buf[i * 3 + 2] = nodes[i].z;
     }
 
-    this.buildPoints(positions);
+    this.positionAttr!.needsUpdate = true;
+    this.geometry!.setDrawRange(0, count);
+    this.updateSize(nodes as unknown as { x: number; y: number; z: number }[], count);
   }
 
-  private buildPoints(positions: Float32Array): void {
+  /** Direct path for octree positions — just copy xyz, zero computation. */
+  updateFromPositions(positions: OctreeCellPosition[]): void {
+    if (positions.length === 0) {
+      if (this.geometry) this.geometry.setDrawRange(0, 0);
+      return;
+    }
+    if (!this.geometry) this.initGeometry();
+
+    const buf = (this.positionAttr!.array as Float32Array);
+    const count = Math.min(positions.length, MAX_CLOUD_PARTICLES);
+
+    for (let i = 0; i < count; i++) {
+      buf[i * 3] = positions[i].x;
+      buf[i * 3 + 1] = positions[i].y;
+      buf[i * 3 + 2] = positions[i].z;
+    }
+
+    this.positionAttr!.needsUpdate = true;
+    this.geometry!.setDrawRange(0, count);
+    this.updateSize(positions, count);
+  }
+
+  /** Recompute particle size when data extent changes. */
+  private updateSize(points: { x: number; y: number; z: number }[], count: number): void {
+    let minX = Infinity, maxX = -Infinity;
+    let minY = Infinity, maxY = -Infinity;
+    let minZ = Infinity, maxZ = -Infinity;
+    for (let i = 0; i < count; i++) {
+      const p = points[i];
+      if (p.x < minX) minX = p.x;
+      if (p.x > maxX) maxX = p.x;
+      if (p.y < minY) minY = p.y;
+      if (p.y > maxY) maxY = p.y;
+      if (p.z < minZ) minZ = p.z;
+      if (p.z > maxZ) maxZ = p.z;
+    }
+    const extent = Math.max(maxX - minX, maxY - minY, maxZ - minZ, 1);
+
+    if (this.material && Math.abs(extent - this.lastExtent) > this.lastExtent * 0.2) {
+      const scaleFactor = Math.max(1, extent / 80);
+      this.material.size = BASE_PARTICLE_SIZE * scaleFactor;
+      this.lastExtent = extent;
+    }
+    if (this.lastExtent === 0) this.lastExtent = extent;
+
+    this.geometry!.computeBoundingSphere();
+  }
+
+  /** Create GPU objects once. Buffer is max-sized, draw range controls visibility. */
+  private initGeometry(): void {
+    const buf = new Float32Array(MAX_CLOUD_PARTICLES * 3);
+    this.positionAttr = new THREE.BufferAttribute(buf, 3);
+    this.positionAttr.setUsage(THREE.DynamicDrawUsage);
+
     this.geometry = new THREE.BufferGeometry();
-    this.geometry.setAttribute(
-      "position",
-      new THREE.BufferAttribute(positions, 3),
-    );
+    this.geometry.setAttribute("position", this.positionAttr);
+    this.geometry.setDrawRange(0, 0);
 
     this.texture = createSoftParticleTexture(128);
+    this.baseOpacity = BASE_OPACITY;
 
     this.material = new THREE.PointsMaterial({
       color: new THREE.Color(COLORS.cloudTeal),
-      size: PARTICLE_SIZE,
+      size: BASE_PARTICLE_SIZE,
       sizeAttenuation: true,
       map: this.texture,
       transparent: true,
-      opacity: PARTICLE_OPACITY,
+      opacity: BASE_OPACITY,
       blending: THREE.NormalBlending,
       depthWrite: false,
     });
-
-    this.geometry.computeBoundingSphere();
 
     this.points = new THREE.Points(this.geometry, this.material);
     this.points.renderOrder = 0;
     this.scene.add(this.points);
   }
 
-  /**
-   * Generate cloud particles from octree cells.
-   * Each cell's centroid + spread defines a Gaussian cloud region.
-   * Particle count scales with nodeCount.
-   */
-  updateFromOctree(cells: OctreeCell[]): void {
-    this.dispose();
-
-    const rng = mulberry32(1337);
-    const particlesPerNode = CLOUD_PARTICLES_PER_NODE;
-
-    // Calculate total particles across all cells
-    let totalParticles = 0;
-    for (const cell of cells) {
-      totalParticles += cell.nodeCount * particlesPerNode;
-    }
-
-    // Cap at a reasonable maximum
-    const maxParticles = 200_000;
-    const scale = totalParticles > maxParticles ? maxParticles / totalParticles : 1;
-    const actualTotal = Math.min(totalParticles, maxParticles);
-
-    const positions = new Float32Array(actualTotal * 3);
-    let idx = 0;
-
-    for (const cell of cells) {
-      const count = Math.round(cell.nodeCount * particlesPerNode * scale);
-      const spread = Math.max(cell.spread, 1);
-
-      for (let p = 0; p < count && idx < actualTotal; p++) {
-        positions[idx * 3] = cell.centroid.x + gaussianSample(rng) * spread;
-        positions[idx * 3 + 1] = cell.centroid.y + gaussianSample(rng) * spread;
-        positions[idx * 3 + 2] = cell.centroid.z + gaussianSample(rng) * spread;
-        idx++;
-      }
-    }
-
-    this.buildPoints(positions.subarray(0, idx * 3));
-  }
-
   setVisibility(opacity: number): void {
     if (this.material) {
-      this.material.opacity = opacity * PARTICLE_OPACITY;
+      this.material.opacity = opacity * this.baseOpacity;
     }
   }
 
@@ -126,9 +144,10 @@ export class CloudLayer {
     }
     this.geometry?.dispose();
     this.geometry = null;
+    this.positionAttr = null;
     this.material?.dispose();
     this.material = null;
-    // Texture is cached/shared — don't dispose it here
     this.texture = null;
+    this.lastExtent = 0;
   }
 }

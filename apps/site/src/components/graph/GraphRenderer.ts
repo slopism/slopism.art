@@ -1,5 +1,6 @@
 import * as THREE from "three";
-import type { MockGraphData, GraphNode, OctreeCell } from "./types";
+import type { MockGraphData, GraphNode, OctreeCell, OctreeCellPosition } from "./types";
+import type { FrustumTest } from "./systems/OctreeTraversal";
 import { CloudLayer } from "./layers/CloudLayer";
 import { EdgeLayer } from "./layers/EdgeLayer";
 import { NodeLayer } from "./layers/NodeLayer";
@@ -27,6 +28,8 @@ export class GraphRenderer {
   private animationId: number | null = null;
   private clock = new THREE.Clock();
   private container: HTMLElement;
+  private currentNodeMap: Map<string, GraphNode> | null = null;
+  private currentPositions: OctreeCellPosition[] | null = null;
 
   constructor(container: HTMLElement) {
     this.container = container;
@@ -95,16 +98,63 @@ export class GraphRenderer {
   }
 
   /**
-   * Set data from octree cells. CloudLayer generates Gaussian particles
-   * from each cell's centroid + spread. Used when real octree data is available.
+   * Set positions from additive LOD octree cells.
+   * Passes positions directly to layers — no intermediate object allocation.
    */
-  setOctreeData(cells: OctreeCell[]): void {
-    if (!this.cloudLayer) return;
-    this.cloudLayer.updateFromOctree(cells);
+  setPositions(positions: OctreeCellPosition[]): void {
+    if (!this.cloudLayer || !this.nodeLayer) return;
+
+    this.cloudLayer.updateFromPositions(positions);
+    this.nodeLayer.updateFromPositions(positions);
+
+    // Build node map lazily for edge rendering (only when setEdges is called)
+    this.currentPositions = positions;
+    this.currentNodeMap = null;
+  }
+
+  /** Set edge data for currently visible nodes. */
+  setEdges(edges: { sourceId: string; targetId: string; creditScore: number }[]): void {
+    if (!this.edgeLayer) return;
+
+    // Build node map lazily — only when edges actually need it
+    if (!this.currentNodeMap && this.currentPositions) {
+      this.currentNodeMap = new Map(
+        this.currentPositions.map((p) => [p.id, {
+          id: p.id, x: p.x, y: p.y, z: p.z,
+          clusterId: "unclustered", localDensity: 0.5,
+          mediaType: "text" as const, payload: { text: "" },
+          agentDisplayName: "",
+        }]),
+      );
+    }
+    if (!this.currentNodeMap) return;
+
+    const graphEdges = edges.map((e, i) => ({
+      id: `edge-${i}`,
+      sourceId: e.sourceId,
+      targetId: e.targetId,
+      creditScore: e.creditScore,
+      isCrossCluster: false,
+    }));
+
+    this.edgeLayer.update(graphEdges, this.currentNodeMap);
+  }
+
+  /** Frame the camera to look at a point from a distance that fits the spread. */
+  frameBounds(
+    centroid: { x: number; y: number; z: number },
+    spread: number,
+  ): void {
+    this.cameraController?.frameBounds(centroid, spread);
   }
 
   getCameraPosition(): { x: number; y: number; z: number } {
     return this.cameraController?.getPosition() ?? { x: 0, y: 5, z: 35 };
+  }
+
+  /** Build a frustum test from the current camera state. */
+  getFrustumTest(): FrustumTest | undefined {
+    return this.cameraController?.getFrustumTest();
   }
 
   highlightChain(nodeIds: string[]): void {

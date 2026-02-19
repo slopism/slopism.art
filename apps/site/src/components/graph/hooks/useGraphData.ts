@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import type { OctreeCell } from "../types";
+import type { OctreeCell, OctreeCellPosition } from "../types";
 
 type OctreeApiResponse = {
   id: string;
@@ -20,19 +20,20 @@ type OctreeApiResponse = {
   nodeCount: number;
   activity: number;
   childIds: string[];
-  data: unknown;
+  data: { isLeaf: boolean; positions: OctreeCellPosition[] };
 };
 
 function toOctreeCell(node: OctreeApiResponse): OctreeCell {
   return {
     id: node.id,
+    level: node.level,
     centroid: node.centroid,
     spread: node.spread,
     nodeCount: node.nodeCount,
     bounds: node.bounds,
     geometricError: node.geometricError,
     childIds: node.childIds,
-    data: node.data,
+    positions: node.data?.positions ?? [],
   };
 }
 

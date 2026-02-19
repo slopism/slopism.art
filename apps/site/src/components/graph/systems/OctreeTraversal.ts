@@ -1,18 +1,31 @@
 import type { OctreeCell } from "../types";
 
 export type TraversalResult = {
-  /** Cells ready to render (have data). */
+  /** Cells that the traversal visited (for diagnostics). */
   renderCells: OctreeCell[];
   /** Child IDs that need fetching for further refinement. */
   fetchIds: string[];
 };
 
 /**
- * Octree traversal with screen-space error refinement.
+ * Bounds test function — returns true if the bounding box is at least
+ * partially inside the camera's view frustum.
+ */
+export type FrustumTest = (bounds: {
+  minX: number; minY: number; minZ: number;
+  maxX: number; maxY: number; maxZ: number;
+}) => boolean;
+
+/**
+ * Octree traversal with screen-space error refinement and frustum culling.
  *
- * Recursively descends the octree, refining cells that are too coarse
- * for the current camera distance. Cells that pass the SSE test are
- * rendered; cells that fail request their children.
+ * Only refines cells that are:
+ * 1. Inside the camera's view frustum (frustum culling)
+ * 2. Too coarse for the current camera distance (SSE test)
+ *
+ * Cells outside the frustum are NOT fetched — their positions are still
+ * rendered by the GPU (it does its own frustum culling), but we don't
+ * spend network/CPU on loading their children.
  */
 export class OctreeTraversal {
   /** Screen-space error threshold — refine if above this. */
@@ -23,7 +36,7 @@ export class OctreeTraversal {
   private cachedRootId: string | null = null;
   private lastCacheSize = 0;
 
-  constructor(canvasHeight: number, fovY: number, sseThr = 16) {
+  constructor(canvasHeight: number, fovY: number, sseThr = 300) {
     this.sseThr = sseThr;
     this.screenFactor = canvasHeight / (2 * Math.tan((fovY * Math.PI) / 360));
   }
@@ -33,14 +46,15 @@ export class OctreeTraversal {
   }
 
   /**
-   * Given loaded cells and camera position, determine what to render and fetch.
-   * Recursively descends cells that exceed the SSE threshold.
+   * Given loaded cells, camera position, and frustum test, determine
+   * which children to fetch. Only cells inside the frustum are refined.
    */
   traverse(
     cells: Map<string, OctreeCell>,
     cameraX: number,
     cameraY: number,
     cameraZ: number,
+    frustumTest?: FrustumTest,
   ): TraversalResult {
     const renderCells: OctreeCell[] = [];
     const fetchIds: string[] = [];
@@ -73,7 +87,7 @@ export class OctreeTraversal {
       return { renderCells, fetchIds };
     }
 
-    this.visitCell(root, cells, cameraX, cameraY, cameraZ, renderCells, fetchIds);
+    this.visitCell(root, cells, cameraX, cameraY, cameraZ, frustumTest, renderCells, fetchIds);
 
     return { renderCells, fetchIds };
   }
@@ -84,14 +98,23 @@ export class OctreeTraversal {
     cx: number,
     cy: number,
     cz: number,
+    frustumTest: FrustumTest | undefined,
     renderCells: OctreeCell[],
     fetchIds: string[],
   ): void {
+    // Frustum culling: skip refinement for cells outside the view.
+    // Root is always refined (it contains the whole scene).
+    // Already-loaded positions are rendered regardless (GPU handles culling).
+    if (frustumTest && cell.level > 0 && !frustumTest(cell.bounds)) {
+      renderCells.push(cell);
+      return;
+    }
+
     const dist = this.distanceTo(cell, cx, cy, cz);
     const sse = (cell.geometricError / Math.max(dist, 0.1)) * this.screenFactor;
 
     if (sse <= this.sseThr || cell.childIds.length === 0) {
-      // Cell is fine at this distance or is a leaf — render it
+      // Cell is fine at this distance or is a leaf
       renderCells.push(cell);
       return;
     }
@@ -102,7 +125,7 @@ export class OctreeTraversal {
     if (allLoaded) {
       // Recurse into children
       for (const cid of cell.childIds) {
-        this.visitCell(cells.get(cid)!, cells, cx, cy, cz, renderCells, fetchIds);
+        this.visitCell(cells.get(cid)!, cells, cx, cy, cz, frustumTest, renderCells, fetchIds);
       }
     } else {
       // Render this cell while children load

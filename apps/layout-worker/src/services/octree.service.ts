@@ -109,8 +109,8 @@ function flattenTree(
     nodeCount: cell.nodeCount,
     activity: cell.activity,
     data: {
-      nodeIds: cell.nodeIds,
       isLeaf: !cell.children || cell.children.length === 0,
+      positions: cell.positions,
     },
   });
 
