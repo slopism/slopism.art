@@ -1,13 +1,14 @@
 import * as THREE from "three";
 import type { GraphNode } from "../types";
 import { COLORS } from "../utils/colors";
+import { createSoftParticleTexture } from "../utils/softParticleTexture";
 
 /**
  * Layer 4: The golden chain (the signal).
  *
  * SEPARATE system on top of everything. The only bright element.
- * Gold nodes (bright, full opacity) + gold edges (spline connecting them)
- * + traveling pulse.
+ * Gold nodes (round soft particles) + gold edges (spline)
+ * + traveling pulse sphere.
  *
  * Bloom threshold is set so only this layer blooms.
  */
@@ -15,6 +16,7 @@ export class ChainLayer {
   private nodePoints: THREE.Points | null = null;
   private nodeGeometry: THREE.BufferGeometry | null = null;
   private nodeMaterial: THREE.PointsMaterial | null = null;
+  private nodeTexture: THREE.Texture | null = null;
   private edgeLine: THREE.Line | null = null;
   private edgeGeometry: THREE.BufferGeometry | null = null;
   private edgeMaterial: THREE.LineBasicMaterial | null = null;
@@ -34,7 +36,7 @@ export class ChainLayer {
 
     if (chainNodes.length === 0) return;
 
-    // Gold node points
+    // Gold node points — round particles via texture
     const count = chainNodes.length;
     const positions = new Float32Array(count * 3);
     for (let i = 0; i < count; i++) {
@@ -50,35 +52,50 @@ export class ChainLayer {
       new THREE.BufferAttribute(positions, 3),
     );
 
+    this.nodeTexture = createSoftParticleTexture(64);
+
     this.nodeMaterial = new THREE.PointsMaterial({
       color: new THREE.Color(COLORS.gold),
-      size: 5,
+      size: 2,
       sizeAttenuation: true,
-      transparent: false,
-      depthWrite: true,
+      map: this.nodeTexture,
+      transparent: true,
+      opacity: 1.0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
     });
 
     this.nodePoints = new THREE.Points(this.nodeGeometry, this.nodeMaterial);
     this.nodePoints.renderOrder = 10;
     this.scene.add(this.nodePoints);
 
-    // Gold edge spline
+    // Gold edge — straight line segments between chain nodes
     if (chainNodes.length >= 2) {
-      const curvePoints = chainNodes.map(
-        (n) => new THREE.Vector3(n.x, n.y, n.z),
-      );
-      const curve = new THREE.CatmullRomCurve3(curvePoints, false, "catmullrom", 0.5);
-      const linePoints = curve.getPoints(chainNodes.length * 10);
+      const linePositions = new Float32Array((chainNodes.length - 1) * 6);
+      for (let i = 0; i < chainNodes.length - 1; i++) {
+        linePositions[i * 6] = chainNodes[i].x;
+        linePositions[i * 6 + 1] = chainNodes[i].y;
+        linePositions[i * 6 + 2] = chainNodes[i].z;
+        linePositions[i * 6 + 3] = chainNodes[i + 1].x;
+        linePositions[i * 6 + 4] = chainNodes[i + 1].y;
+        linePositions[i * 6 + 5] = chainNodes[i + 1].z;
+      }
 
-      this.edgeGeometry = new THREE.BufferGeometry().setFromPoints(linePoints);
+      this.edgeGeometry = new THREE.BufferGeometry();
+      this.edgeGeometry.setAttribute(
+        "position",
+        new THREE.BufferAttribute(linePositions, 3),
+      );
       this.edgeMaterial = new THREE.LineBasicMaterial({
         color: new THREE.Color(COLORS.gold),
-        linewidth: 2,
         transparent: true,
         opacity: 0.9,
       });
 
-      this.edgeLine = new THREE.Line(this.edgeGeometry, this.edgeMaterial);
+      this.edgeLine = new THREE.LineSegments(
+        this.edgeGeometry,
+        this.edgeMaterial,
+      );
       this.edgeLine.renderOrder = 9;
       this.scene.add(this.edgeLine);
     }
@@ -89,7 +106,7 @@ export class ChainLayer {
       transparent: true,
       opacity: 1.0,
     });
-    const pulseGeo = new THREE.SphereGeometry(0.8, 12, 12);
+    const pulseGeo = new THREE.SphereGeometry(0.3, 8, 8);
     this.pulse = new THREE.Mesh(pulseGeo, this.pulseMaterial);
     this.pulse.renderOrder = 11;
     this.scene.add(this.pulse);
@@ -101,7 +118,7 @@ export class ChainLayer {
     if (!this.pulse || !this.chainPositions || this.chainPositions.length < 6)
       return;
 
-    const traversalTime = 4; // seconds for full traversal
+    const traversalTime = 12;
     this.pulseProgress =
       (this.pulseProgress + deltaSeconds / traversalTime) % 1;
 
@@ -123,9 +140,10 @@ export class ChainLayer {
 
     this.pulse.position.set(x, y, z);
 
-    // Pulsing glow
     if (this.pulseMaterial) {
-      this.pulseMaterial.opacity = 0.6 + Math.sin(this.pulseProgress * Math.PI * 2) * 0.4;
+      // Gentle glow pulsing — like a firefly moving through
+      this.pulseMaterial.opacity =
+        0.7 + Math.sin(this.pulseProgress * Math.PI * 4) * 0.3;
     }
   }
 
@@ -147,6 +165,8 @@ export class ChainLayer {
     this.nodeGeometry = null;
     this.nodeMaterial?.dispose();
     this.nodeMaterial = null;
+    this.nodeTexture?.dispose();
+    this.nodeTexture = null;
     this.edgeGeometry?.dispose();
     this.edgeGeometry = null;
     this.edgeMaterial?.dispose();

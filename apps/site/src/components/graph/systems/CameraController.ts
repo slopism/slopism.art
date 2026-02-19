@@ -11,7 +11,7 @@ export class CameraController {
 
   constructor(domElement: HTMLElement, aspect: number) {
     this.camera = new THREE.PerspectiveCamera(60, aspect, 0.1, 5000);
-    this.camera.position.set(0, 10, 100);
+    this.camera.position.set(0, 5, 80);
 
     this.controls = new OrbitControls(this.camera, domElement);
     this.controls.enableDamping = true;

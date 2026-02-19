@@ -1,6 +1,8 @@
 import * as THREE from "three";
-import type { MockGraphData, GraphNode } from "./types";
+import type { MockGraphData, GraphNode, OctreeCell } from "./types";
 import { CloudLayer } from "./layers/CloudLayer";
+import { EdgeLayer } from "./layers/EdgeLayer";
+import { NodeLayer } from "./layers/NodeLayer";
 import { ChainLayer } from "./layers/ChainLayer";
 import { PostProcessing } from "./systems/PostProcessing";
 import { CameraController } from "./systems/CameraController";
@@ -18,6 +20,8 @@ export class GraphRenderer {
   private cameraController: CameraController | null = null;
   private postProcessing: PostProcessing | null = null;
   private cloudLayer: CloudLayer | null = null;
+  private edgeLayer: EdgeLayer | null = null;
+  private nodeLayer: NodeLayer | null = null;
   private chainLayer: ChainLayer | null = null;
   private animationId: number | null = null;
   private clock = new THREE.Clock();
@@ -33,11 +37,12 @@ export class GraphRenderer {
     // WebGL renderer
     this.renderer = new THREE.WebGLRenderer({
       antialias: true,
-      alpha: false,
+      alpha: true,
+      premultipliedAlpha: false,
     });
     this.renderer.setSize(width, height);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    this.renderer.setClearColor(new THREE.Color(COLORS.bg), 1);
+    this.renderer.setClearColor(0x000000, 0);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.0;
     this.container.appendChild(this.renderer.domElement);
@@ -51,8 +56,10 @@ export class GraphRenderer {
       width / height,
     );
 
-    // Layers
+    // Layers (render order: cloud 0, edges 1, nodes 2, chain 9-11)
     this.cloudLayer = new CloudLayer(this.scene);
+    this.edgeLayer = new EdgeLayer(this.scene);
+    this.nodeLayer = new NodeLayer(this.scene);
     this.chainLayer = new ChainLayer(this.scene);
 
     // Post-processing
@@ -68,17 +75,29 @@ export class GraphRenderer {
   }
 
   setData(data: MockGraphData): void {
-    if (!this.cloudLayer || !this.chainLayer) return;
-
-    this.cloudLayer.update(data.nodes);
+    if (!this.cloudLayer || !this.edgeLayer || !this.nodeLayer || !this.chainLayer)
+      return;
 
     const nodeMap = new Map<string, GraphNode>(
       data.nodes.map((n) => [n.id, n]),
     );
 
+    this.cloudLayer.update(data.nodes);
+    this.edgeLayer.update(data.edges, nodeMap);
+    this.nodeLayer.update(data.nodes);
+
     if (data.chains.length > 0) {
       this.chainLayer.update(data.chains[0].nodeIds, nodeMap);
     }
+  }
+
+  /**
+   * Set data from octree cells. CloudLayer generates Gaussian particles
+   * from each cell's centroid + spread. Used when real octree data is available.
+   */
+  setOctreeData(cells: OctreeCell[]): void {
+    if (!this.cloudLayer) return;
+    this.cloudLayer.updateFromOctree(cells);
   }
 
   highlightChain(nodeIds: string[]): void {
@@ -106,6 +125,10 @@ export class GraphRenderer {
 
     this.cloudLayer?.dispose();
     this.cloudLayer = null;
+    this.edgeLayer?.dispose();
+    this.edgeLayer = null;
+    this.nodeLayer?.dispose();
+    this.nodeLayer = null;
     this.chainLayer?.dispose();
     this.chainLayer = null;
     this.postProcessing?.dispose();

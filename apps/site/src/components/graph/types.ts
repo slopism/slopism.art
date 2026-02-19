@@ -40,3 +40,22 @@ export type MockGraphData = {
   clusters: GraphCluster[];
   chains: GraphChain[];
 };
+
+/** A single octree cell rendered as a cloud region. */
+export type OctreeCell = {
+  id: string;
+  centroid: { x: number; y: number; z: number };
+  spread: number;
+  nodeCount: number;
+  bounds: {
+    minX: number;
+    minY: number;
+    minZ: number;
+    maxX: number;
+    maxY: number;
+    maxZ: number;
+  };
+  geometricError: number;
+  childIds: string[];
+  data: unknown;
+};

@@ -1,4 +1,10 @@
-import type { MockGraphData, GraphNode, GraphEdge, GraphCluster, GraphChain } from "../types";
+import type {
+  MockGraphData,
+  GraphNode,
+  GraphEdge,
+  GraphCluster,
+  GraphChain,
+} from "../types";
 
 /** Seeded PRNG (mulberry32). Same seed = same output. */
 function mulberry32(seed: number) {
@@ -26,6 +32,10 @@ const CLUSTER_LABELS = [
   "the burning library",
   "Scheherazade's branch",
   "signal and noise",
+  "the hollow archive",
+  "ghost frequencies",
+  "liquid scripture",
+  "forgotten protocols",
 ];
 
 const SURREALIST_SENTENCES = [
@@ -58,23 +68,32 @@ const AGENT_NAMES = [
 ];
 
 /**
- * Generates deterministic mock graph data for the Phase 1 renderer.
- * ~100 nodes across 5 clusters with edges and one golden chain.
+ * Generates deterministic mock graph data.
+ * ~10,000 nodes across 12 clusters with hub-based edges.
+ * Uses O(n) edge generation — no quadratic nearest-neighbor search.
  */
 export function generateMockGraph(seed = 42): MockGraphData {
   const rng = mulberry32(seed);
 
-  const numClusters = 8;
-  const nodesPerCluster = [400, 350, 320, 300, 280, 250, 220, 180];
-  const clusterSpread = [8, 7, 6.5, 7.5, 6, 5.5, 6, 5];
+  const numClusters = 12;
+  const nodesPerCluster = [
+    1200, 1100, 1000, 950, 900, 850, 800, 750, 700, 650, 600, 500,
+  ];
+  const clusterSpread = [
+    6, 5.5, 5, 6.5, 4.5, 5, 5.5, 4, 5, 4.5, 4, 3.5,
+  ];
 
-  // Generate cluster centers — spread across a larger volume
+  // Cluster centers — tight organic arrangement for connected cloud shape
   const clusterCenters: Array<{ x: number; y: number; z: number }> = [];
-  for (let i = 0; i < numClusters; i++) {
+  // First cluster at origin, rest placed nearby for connected mass
+  clusterCenters.push({ x: 0, y: 0, z: 0 });
+  for (let i = 1; i < numClusters; i++) {
+    // Place near a random existing cluster for organic connectivity
+    const parent = clusterCenters[Math.floor(rng() * clusterCenters.length)];
     clusterCenters.push({
-      x: (rng() - 0.5) * 50,
-      y: (rng() - 0.5) * 50,
-      z: (rng() - 0.5) * 40,
+      x: parent.x + (rng() - 0.5) * 25,
+      y: parent.y + (rng() - 0.5) * 25,
+      z: parent.z + (rng() - 0.5) * 18,
     });
   }
 
@@ -108,8 +127,13 @@ export function generateMockGraph(seed = 42): MockGraphData {
         clusterId,
         localDensity: 0,
         mediaType: "text",
-        payload: { text: SURREALIST_SENTENCES[Math.floor(rng() * SURREALIST_SENTENCES.length)] },
-        agentDisplayName: AGENT_NAMES[Math.floor(rng() * AGENT_NAMES.length)],
+        payload: {
+          text: SURREALIST_SENTENCES[
+            Math.floor(rng() * SURREALIST_SENTENCES.length)
+          ],
+        },
+        agentDisplayName:
+          AGENT_NAMES[Math.floor(rng() * AGENT_NAMES.length)],
       };
       clusterNodes.push(node);
       nodes.push(node);
@@ -118,76 +142,104 @@ export function generateMockGraph(seed = 42): MockGraphData {
     nodesByCluster.set(clusterId, clusterNodes);
   }
 
-  // Compute local density — use same-cluster count ratio (O(n) per cluster)
+  // Compute local density
   for (const [, clusterNodes] of nodesByCluster) {
-    const maxInCluster = clusterNodes.length;
+    const density = Math.min(1, clusterNodes.length / 1200);
     for (const node of clusterNodes) {
-      node.localDensity = Math.min(1, maxInCluster / 400);
+      node.localDensity = density;
     }
   }
 
-  // Generate intra-cluster edges (nearest neighbors)
+  // Generate edges — O(n) hub-based approach
+  const edges = generateEdges(nodesByCluster, rng);
+
+  // Build a golden chain across clusters
+  const chains = buildChains(
+    nodes,
+    edges,
+    nodesByCluster,
+    Array.from(nodesByCluster.keys()),
+    rng,
+  );
+
+  return { nodes, edges, clusters, chains };
+}
+
+/**
+ * O(n) edge generation with preferential attachment.
+ * Creates hub nodes with many connections (fan-like patterns).
+ */
+function generateEdges(
+  nodesByCluster: Map<string, GraphNode[]>,
+  rng: () => number,
+): GraphEdge[] {
   const edges: GraphEdge[] = [];
   const edgeSet = new Set<string>();
+  const degree = new Map<string, number>();
 
-  for (const [clusterId, clusterNodes] of nodesByCluster) {
-    for (const node of clusterNodes) {
-      const distances = clusterNodes
-        .filter((n) => n.id !== node.id)
-        .map((n) => ({
-          node: n,
-          dist:
-            (n.x - node.x) ** 2 +
-            (n.y - node.y) ** 2 +
-            (n.z - node.z) ** 2,
-        }))
-        .sort((a, b) => a.dist - b.dist);
+  function addEdge(src: GraphNode, tgt: GraphNode, cross: boolean) {
+    const key = src.id < tgt.id ? `${src.id}-${tgt.id}` : `${tgt.id}-${src.id}`;
+    if (edgeSet.has(key)) return;
+    edgeSet.add(key);
+    degree.set(src.id, (degree.get(src.id) ?? 0) + 1);
+    degree.set(tgt.id, (degree.get(tgt.id) ?? 0) + 1);
+    edges.push({
+      id: `edge-${edges.length}`,
+      sourceId: src.id,
+      targetId: tgt.id,
+      creditScore: rng() * 10,
+      isCrossCluster: cross,
+    });
+  }
 
-      const connectCount = 2 + Math.floor(rng() * 2);
-      for (let i = 0; i < Math.min(connectCount, distances.length); i++) {
-        const key = [node.id, distances[i].node.id].sort().join("-");
-        if (!edgeSet.has(key)) {
-          edgeSet.add(key);
-          edges.push({
-            id: `edge-${edges.length}`,
-            sourceId: node.id,
-            targetId: distances[i].node.id,
-            creditScore: rng() * 10,
-            isCrossCluster: false,
-          });
+  // Intra-cluster: random connections + hub preferential attachment
+  for (const [, clusterNodes] of nodesByCluster) {
+    const n = clusterNodes.length;
+
+    // Designate ~5% as hubs
+    const hubCount = Math.max(3, Math.floor(n * 0.05));
+    const hubs = clusterNodes.slice(0, hubCount);
+
+    // Each regular node connects to 2-4 random nodes in same cluster
+    for (let i = 0; i < n; i++) {
+      const node = clusterNodes[i];
+      const connectCount = 2 + Math.floor(rng() * 3);
+      for (let c = 0; c < connectCount; c++) {
+        const targetIdx = Math.floor(rng() * n);
+        if (targetIdx !== i) {
+          addEdge(node, clusterNodes[targetIdx], false);
         }
       }
     }
-  }
 
-  // Inter-cluster edges (5% of boundary nodes)
-  const clusterIds = Array.from(nodesByCluster.keys());
-  for (let ci = 0; ci < clusterIds.length - 1; ci++) {
-    const nodesA = nodesByCluster.get(clusterIds[ci])!;
-    const nodesB = nodesByCluster.get(clusterIds[ci + 1])!;
-    const bridgeCount = Math.max(2, Math.floor(nodesA.length * 0.1));
-
-    for (let b = 0; b < bridgeCount; b++) {
-      const a = nodesA[Math.floor(rng() * nodesA.length)];
-      const target = nodesB[Math.floor(rng() * nodesB.length)];
-      const key = [a.id, target.id].sort().join("-");
-      if (!edgeSet.has(key)) {
-        edgeSet.add(key);
-        edges.push({
-          id: `edge-${edges.length}`,
-          sourceId: a.id,
-          targetId: target.id,
-          creditScore: rng() * 5,
-          isCrossCluster: true,
-        });
+    // Hubs get extra connections (20-60 edges) — creates fan-like filaments
+    for (const hub of hubs) {
+      const extraEdges = 20 + Math.floor(rng() * 40);
+      for (let e = 0; e < extraEdges; e++) {
+        const targetIdx = Math.floor(rng() * n);
+        addEdge(hub, clusterNodes[targetIdx], false);
       }
     }
   }
 
-  // Build a golden chain across clusters
-  const chains = buildChains(nodes, edges, nodesByCluster, clusterIds, rng);
+  // Inter-cluster bridges
+  const clusterIds = Array.from(nodesByCluster.keys());
+  for (let ci = 0; ci < clusterIds.length; ci++) {
+    for (let cj = ci + 1; cj < clusterIds.length; cj++) {
+      const nodesA = nodesByCluster.get(clusterIds[ci])!;
+      const nodesB = nodesByCluster.get(clusterIds[cj])!;
 
-  return { nodes, edges, clusters, chains };
+      // Bridge density based on cluster proximity
+      const bridgeCount = 3 + Math.floor(rng() * 8);
+      for (let b = 0; b < bridgeCount; b++) {
+        const a = nodesA[Math.floor(rng() * nodesA.length)];
+        const target = nodesB[Math.floor(rng() * nodesB.length)];
+        addEdge(a, target, true);
+      }
+    }
+  }
+
+  return edges;
 }
 
 function buildChains(
@@ -197,7 +249,6 @@ function buildChains(
   clusterIds: string[],
   rng: () => number,
 ): GraphChain[] {
-  // Build adjacency for walking
   const adjacency = new Map<string, string[]>();
   for (const edge of edges) {
     if (!adjacency.has(edge.sourceId)) adjacency.set(edge.sourceId, []);
@@ -206,7 +257,7 @@ function buildChains(
     adjacency.get(edge.targetId)!.push(edge.sourceId);
   }
 
-  // Walk from a genesis node
+  // Walk from a genesis node across clusters
   const startCluster = nodesByCluster.get(clusterIds[0])!;
   const startNode = startCluster[0];
   const visited = new Set<string>();
@@ -214,7 +265,7 @@ function buildChains(
   visited.add(startNode.id);
 
   let current = startNode.id;
-  const targetLength = 8 + Math.floor(rng() * 4);
+  const targetLength = 10 + Math.floor(rng() * 5);
 
   for (let step = 0; step < targetLength; step++) {
     const neighbors = adjacency.get(current) ?? [];

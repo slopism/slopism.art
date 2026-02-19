@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import type { GraphNode } from "../types";
+import type { GraphNode, OctreeCell } from "../types";
 import { COLORS } from "../utils/colors";
 import { createSoftParticleTexture } from "../utils/softParticleTexture";
 
@@ -28,10 +28,10 @@ function gaussSample(rng: () => number): number {
   return Math.sqrt(-2 * Math.log(u1 || 0.001)) * Math.cos(2 * Math.PI * u2);
 }
 
-const CLOUD_PARTICLES_PER_NODE = 20;
-const CLOUD_JITTER = 3.5;
-const PARTICLE_SIZE = 35;
-const PARTICLE_OPACITY = 0.018;
+const CLOUD_PARTICLES_PER_NODE = 50;
+const CLOUD_JITTER = 5.0;
+const PARTICLE_SIZE = 100;
+const PARTICLE_OPACITY = 0.014;
 
 export class CloudLayer {
   private points: THREE.Points | null = null;
@@ -59,6 +59,10 @@ export class CloudLayer {
       }
     }
 
+    this.buildPoints(positions);
+  }
+
+  private buildPoints(positions: Float32Array): void {
     this.geometry = new THREE.BufferGeometry();
     this.geometry.setAttribute(
       "position",
@@ -81,6 +85,46 @@ export class CloudLayer {
     this.points = new THREE.Points(this.geometry, this.material);
     this.points.renderOrder = 0;
     this.scene.add(this.points);
+  }
+
+  /**
+   * Generate cloud particles from octree cells.
+   * Each cell's centroid + spread defines a Gaussian cloud region.
+   * Particle count scales with nodeCount.
+   */
+  updateFromOctree(cells: OctreeCell[]): void {
+    this.dispose();
+
+    const rng = mulberry32(1337);
+    const particlesPerNode = CLOUD_PARTICLES_PER_NODE;
+
+    // Calculate total particles across all cells
+    let totalParticles = 0;
+    for (const cell of cells) {
+      totalParticles += cell.nodeCount * particlesPerNode;
+    }
+
+    // Cap at a reasonable maximum
+    const maxParticles = 200_000;
+    const scale = totalParticles > maxParticles ? maxParticles / totalParticles : 1;
+    const actualTotal = Math.min(totalParticles, maxParticles);
+
+    const positions = new Float32Array(actualTotal * 3);
+    let idx = 0;
+
+    for (const cell of cells) {
+      const count = Math.round(cell.nodeCount * particlesPerNode * scale);
+      const spread = Math.max(cell.spread, 1);
+
+      for (let p = 0; p < count && idx < actualTotal; p++) {
+        positions[idx * 3] = cell.centroid.x + gaussSample(rng) * spread;
+        positions[idx * 3 + 1] = cell.centroid.y + gaussSample(rng) * spread;
+        positions[idx * 3 + 2] = cell.centroid.z + gaussSample(rng) * spread;
+        idx++;
+      }
+    }
+
+    this.buildPoints(positions.subarray(0, idx * 3));
   }
 
   setVisibility(opacity: number): void {
