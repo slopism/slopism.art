@@ -5,13 +5,16 @@ import { COLORS } from "../utils/colors";
 /**
  * Layer 2: Edge filaments (the connective tissue).
  *
- * Renders graph edges as semi-transparent line segments.
- * Creates the fan-like structures radiating from hub nodes
- * that give the cloud its internal fibrous texture.
+ * Renders graph edges as semi-transparent line segments with per-vertex
+ * color. Hub endpoints are brighter, leaf endpoints are dimmer —
+ * creates the fan-like gradient seen in reference images.
  * ONE draw call via THREE.LineSegments.
  */
 
-const EDGE_OPACITY = 0.4;
+const EDGE_OPACITY = 0.06;
+const BASE_R = ((COLORS.edgeTeal >> 16) & 0xff) / 255;
+const BASE_G = ((COLORS.edgeTeal >> 8) & 0xff) / 255;
+const BASE_B = (COLORS.edgeTeal & 0xff) / 255;
 
 export class EdgeLayer {
   private lines: THREE.LineSegments | null = null;
@@ -25,8 +28,22 @@ export class EdgeLayer {
 
     if (edges.length === 0) return;
 
-    // Each edge = 2 vertices (start + end), each vertex = 3 floats
+    // Count degree per node for brightness scaling
+    const degree = new Map<string, number>();
+    for (const edge of edges) {
+      degree.set(edge.sourceId, (degree.get(edge.sourceId) ?? 0) + 1);
+      degree.set(edge.targetId, (degree.get(edge.targetId) ?? 0) + 1);
+    }
+
+    // Find max degree for normalization
+    let maxDeg = 1;
+    for (const d of degree.values()) {
+      if (d > maxDeg) maxDeg = d;
+    }
+
+    // Each edge = 2 vertices (start + end)
     const positions = new Float32Array(edges.length * 6);
+    const colors = new Float32Array(edges.length * 6);
     let idx = 0;
 
     for (const edge of edges) {
@@ -40,6 +57,18 @@ export class EdgeLayer {
       positions[idx * 6 + 3] = tgt.x;
       positions[idx * 6 + 4] = tgt.y;
       positions[idx * 6 + 5] = tgt.z;
+
+      // Higher-degree endpoint = slightly brighter (subtle hub glow)
+      const srcBright = 0.7 + 0.3 * Math.sqrt((degree.get(edge.sourceId) ?? 1) / maxDeg);
+      const tgtBright = 0.7 + 0.3 * Math.sqrt((degree.get(edge.targetId) ?? 1) / maxDeg);
+
+      colors[idx * 6] = BASE_R * srcBright;
+      colors[idx * 6 + 1] = BASE_G * srcBright;
+      colors[idx * 6 + 2] = BASE_B * srcBright;
+      colors[idx * 6 + 3] = BASE_R * tgtBright;
+      colors[idx * 6 + 4] = BASE_G * tgtBright;
+      colors[idx * 6 + 5] = BASE_B * tgtBright;
+
       idx++;
     }
 
@@ -48,9 +77,13 @@ export class EdgeLayer {
       "position",
       new THREE.BufferAttribute(positions.subarray(0, idx * 6), 3),
     );
+    this.geometry.setAttribute(
+      "color",
+      new THREE.BufferAttribute(colors.subarray(0, idx * 6), 3),
+    );
 
     this.material = new THREE.LineBasicMaterial({
-      color: new THREE.Color(COLORS.edgeTeal),
+      vertexColors: true,
       transparent: true,
       opacity: EDGE_OPACITY,
       blending: THREE.AdditiveBlending,
