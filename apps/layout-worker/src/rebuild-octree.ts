@@ -48,6 +48,8 @@ async function main() {
   let cellCount = 0;
   let internalPositions = 0;
   let leafPositions = 0;
+  let totalBoundary = 0;
+  let totalInterior = 0;
   const levelCounts = new Map<number, { cells: number; positions: number }>();
   function countCells(cell: typeof tree): void {
     cellCount++;
@@ -55,6 +57,10 @@ async function main() {
     entry.cells++;
     entry.positions += cell.positions.length;
     levelCounts.set(cell.level, entry);
+    for (const pos of cell.positions) {
+      if (pos.isBoundary) totalBoundary++;
+      else totalInterior++;
+    }
     if (cell.children) {
       internalPositions += cell.positions.length;
       for (const child of cell.children) countCells(child);
@@ -69,6 +75,8 @@ async function main() {
   console.log(`  Total internal positions: ${internalPositions}`);
   console.log(`  Total leaf positions: ${leafPositions}`);
   console.log(`  Sum: ${internalPositions + leafPositions} (should equal ${nodes.length})`);
+  console.log(`  Boundary: ${totalBoundary} (${((totalBoundary / (totalBoundary + totalInterior)) * 100).toFixed(1)}%)`);
+  console.log(`  Interior: ${totalInterior}`);
   console.log(`\n  Level distribution:`);
   for (const [level, data] of [...levelCounts.entries()].sort((a, b) => a[0] - b[0])) {
     console.log(`    Level ${level}: ${data.cells} cells, ${data.positions} positions`);

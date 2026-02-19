@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type { GraphNode, OctreeCellPosition } from "../types";
 import { COLORS } from "../utils/colors";
-import { createSoftParticleTexture } from "../utils/softParticleTexture";
+import { createSolidParticleTexture } from "../utils/solidParticleTexture";
 
 /**
  * Layer 1: The dark amorphous cloud (the slop).
@@ -18,8 +18,8 @@ import { createSoftParticleTexture } from "../utils/softParticleTexture";
  */
 
 const MAX_CLOUD_PARTICLES = 120_000;
-const BASE_PARTICLE_SIZE = 70;
-const BASE_OPACITY = 0.03;
+const BASE_PARTICLE_SIZE = 45;
+const BASE_OPACITY = 0.4;
 
 export class CloudLayer {
   private points: THREE.Points | null = null;
@@ -112,7 +112,7 @@ export class CloudLayer {
     this.geometry.setAttribute("position", this.positionAttr);
     this.geometry.setDrawRange(0, 0);
 
-    this.texture = createSoftParticleTexture(128);
+    this.texture = createSolidParticleTexture(128);
     this.baseOpacity = BASE_OPACITY;
 
     this.material = new THREE.PointsMaterial({

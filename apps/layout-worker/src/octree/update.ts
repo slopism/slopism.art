@@ -64,6 +64,7 @@ export function updateOctree(
         x: update.x,
         y: update.y,
         z: update.z,
+        isBoundary: false,
       });
       affectedCells.add(targetLeaf.cellId);
 

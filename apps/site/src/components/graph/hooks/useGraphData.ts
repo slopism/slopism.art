@@ -20,7 +20,7 @@ type OctreeApiResponse = {
   nodeCount: number;
   activity: number;
   childIds: string[];
-  data: { isLeaf: boolean; positions: OctreeCellPosition[] };
+  data: { isLeaf: boolean; positions: Array<Omit<OctreeCellPosition, "isBoundary"> & { isBoundary?: boolean }> };
 };
 
 function toOctreeCell(node: OctreeApiResponse): OctreeCell {
@@ -33,7 +33,10 @@ function toOctreeCell(node: OctreeApiResponse): OctreeCell {
     bounds: node.bounds,
     geometricError: node.geometricError,
     childIds: node.childIds,
-    positions: node.data?.positions ?? [],
+    positions: (node.data?.positions ?? []).map((p) => ({
+      ...p,
+      isBoundary: p.isBoundary ?? false,
+    })),
   };
 }
 

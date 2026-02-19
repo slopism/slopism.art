@@ -4,6 +4,7 @@ import type { FrustumTest } from "./systems/OctreeTraversal";
 import { CloudLayer } from "./layers/CloudLayer";
 import { EdgeLayer } from "./layers/EdgeLayer";
 import { NodeLayer } from "./layers/NodeLayer";
+import { ImpostorLayer } from "./layers/ImpostorLayer";
 import { ChainLayer } from "./layers/ChainLayer";
 import { LabelLayer } from "./layers/LabelLayer";
 import { PostProcessing } from "./systems/PostProcessing";
@@ -21,6 +22,7 @@ export class GraphRenderer {
   private cameraController: CameraController | null = null;
   private postProcessing: PostProcessing | null = null;
   private cloudLayer: CloudLayer | null = null;
+  private impostorLayer: ImpostorLayer | null = null;
   private edgeLayer: EdgeLayer | null = null;
   private nodeLayer: NodeLayer | null = null;
   private chainLayer: ChainLayer | null = null;
@@ -60,8 +62,9 @@ export class GraphRenderer {
       width / height,
     );
 
-    // Layers (render order: cloud 0, edges 1, nodes 2, chain 9-11, labels 12)
+    // Layers (render order: impostor 0, edges 1, nodes 2, chain 9-11, labels 12)
     this.cloudLayer = new CloudLayer(this.scene);
+    this.impostorLayer = new ImpostorLayer(this.scene);
     this.edgeLayer = new EdgeLayer(this.scene);
     this.nodeLayer = new NodeLayer(this.scene);
     this.chainLayer = new ChainLayer(this.scene);
@@ -99,13 +102,18 @@ export class GraphRenderer {
 
   /**
    * Set positions from additive LOD octree cells.
-   * Passes positions directly to layers — no intermediate object allocation.
+   * ALL positions → CloudLayer (dense mass).
+   * Boundary-only positions → NodeLayer (contour dots).
    */
   setPositions(positions: OctreeCellPosition[]): void {
-    if (!this.cloudLayer || !this.nodeLayer) return;
+    if (!this.nodeLayer || !this.impostorLayer) return;
 
-    this.cloudLayer.updateFromPositions(positions);
-    this.nodeLayer.updateFromPositions(positions);
+    // Impostor wireframe creates the fibrous dark mass
+    this.impostorLayer.updateFromPositions(positions);
+
+    // Boundary dots trace cluster contours with bright sparkle
+    const boundary = positions.filter((p) => p.isBoundary);
+    this.nodeLayer.updateFromPositions(boundary.length > 0 ? boundary : positions);
 
     // Build node map lazily for edge rendering (only when setEdges is called)
     this.currentPositions = positions;
@@ -187,6 +195,8 @@ export class GraphRenderer {
 
     this.cloudLayer?.dispose();
     this.cloudLayer = null;
+    this.impostorLayer?.dispose();
+    this.impostorLayer = null;
     this.edgeLayer?.dispose();
     this.edgeLayer = null;
     this.nodeLayer?.dispose();

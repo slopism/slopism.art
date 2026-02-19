@@ -2,7 +2,7 @@
 
 export const COLORS = {
   bg: 0x0a0a0f,
-  cloudTeal: 0x152530,
+  cloudTeal: 0x0a1218,
   gold: 0xd4a82a,
   goldDim: 0x9a7a1a,
   edgeTeal: 0x091418,

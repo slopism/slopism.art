@@ -9,6 +9,8 @@
  * Pure math — no DB, no side effects.
  */
 
+import { detectBoundary } from "./boundary";
+
 export interface OctreeInput {
   id: string;
   x: number;
@@ -22,6 +24,7 @@ export interface OctreePosition {
   x: number;
   y: number;
   z: number;
+  isBoundary: boolean;
 }
 
 export interface Bounds {
@@ -122,6 +125,12 @@ function subdivide(
 
   // Leaf: under threshold or max depth reached — keep ALL points
   if (points.length <= options.maxPerLeaf || level >= maxDepth) {
+    const positions = points.map(toPosition);
+    const cellDiag = computeGeometricError(bounds) * 2;
+    const flags = detectBoundary(positions, cellDiag);
+    for (let i = 0; i < positions.length; i++) {
+      positions[i].isBoundary = flags[i];
+    }
     return {
       cellId,
       level,
@@ -130,7 +139,7 @@ function subdivide(
       spread,
       nodeCount: points.length,
       geometricError,
-      positions: points.map(toPosition),
+      positions,
       children: null,
       activity: 0,
     };
@@ -168,6 +177,13 @@ function subdivide(
     );
   }
 
+  const sampledPositions = sampled.map(toPosition);
+  const cellDiag = computeGeometricError(bounds) * 2;
+  const flags = detectBoundary(sampledPositions, cellDiag);
+  for (let i = 0; i < sampledPositions.length; i++) {
+    sampledPositions[i].isBoundary = flags[i];
+  }
+
   return {
     cellId,
     level,
@@ -176,14 +192,14 @@ function subdivide(
     spread,
     nodeCount: points.length,
     geometricError,
-    positions: sampled.map(toPosition),
+    positions: sampledPositions,
     children: children.length > 0 ? children : null,
     activity: 0,
   };
 }
 
 function toPosition(p: OctreeInput): OctreePosition {
-  return { id: p.id, x: p.x, y: p.y, z: p.z };
+  return { id: p.id, x: p.x, y: p.y, z: p.z, isBoundary: false };
 }
 
 /**

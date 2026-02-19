@@ -47,6 +47,7 @@ export type OctreeCellPosition = {
   x: number;
   y: number;
   z: number;
+  isBoundary: boolean;
 };
 
 /** A single octree cell with additive LOD positions. */
