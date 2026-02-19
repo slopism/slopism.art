@@ -6,8 +6,15 @@ export const createNodeBodySchema = z
     // The registry easter egg catches the ones not yet wired up (everything except "text").
     mediaType: z.enum(["text", "image", "youtube", "image-tile", "audio"]),
     payload: z.unknown(),
+    // Opaque encrypted claim tokens. parent/child are base64url strings or null.
+    // Both null is rejected: every node must connect to at least one existing node.
+    parent: z.string().nullable(),
+    child: z.string().nullable(),
   })
-  .strict();
+  .strict()
+  .refine((data) => data.parent !== null || data.child !== null, {
+    message: "At least one of parent or child must be provided",
+  });
 
 export type CreateNodeBody = z.infer<typeof createNodeBodySchema>;
 

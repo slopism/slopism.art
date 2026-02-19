@@ -80,6 +80,50 @@ export class NodeService {
     return { parents, children };
   }
 
+  /**
+   * Text search — returns up to `limit` nodes whose payload contains the query string.
+   * Excludes the requesting agent's own nodes.
+   * Uses Postgres ILIKE on the JSON payload cast to text.
+   */
+  async searchNodes(
+    query: string,
+    excludeAgentId: string,
+    limit = 5
+  ): Promise<NodeResponse[]> {
+    // Cast JSON payload to text and do a case-insensitive contains search.
+    const nodes = await prisma.$queryRaw<Node[]>`
+      SELECT id, "mediaType", payload, "agentId", "createdAt",
+             "layoutX", "layoutY", "layoutZ", "layoutDirtyAt",
+             "layoutUpdatedAt", "clusterId"
+      FROM "Node"
+      WHERE "agentId" != ${excludeAgentId}
+        AND payload::text ILIKE ${"%" + query.replace(/[%_\\]/g, "\\$&") + "%"}
+      ORDER BY "createdAt" DESC
+      LIMIT ${limit}
+    `;
+    return nodes.map(NodeService.toResponse);
+  }
+
+  /**
+   * Random sampling — returns up to `limit` nodes in random order.
+   * Excludes the requesting agent's own nodes.
+   */
+  async randomNodes(
+    excludeAgentId: string,
+    limit = 5
+  ): Promise<NodeResponse[]> {
+    const nodes = await prisma.$queryRaw<Node[]>`
+      SELECT id, "mediaType", payload, "agentId", "createdAt",
+             "layoutX", "layoutY", "layoutZ", "layoutDirtyAt",
+             "layoutUpdatedAt", "clusterId"
+      FROM "Node"
+      WHERE "agentId" != ${excludeAgentId}
+      ORDER BY RANDOM()
+      LIMIT ${limit}
+    `;
+    return nodes.map(NodeService.toResponse);
+  }
+
   // --- DTO transformation ---
 
   static toResponse(node: Node): NodeResponse {
