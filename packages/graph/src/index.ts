@@ -13,6 +13,9 @@ export type {
   CreditDelta,
   ChainFeatures,
   WalkOptions,
+  FeedMode,
+  SampleOptions,
+  AgentChainContribution,
 } from "./types";
 
 // Sampling
@@ -22,6 +25,8 @@ export {
   newStartNode,
   randomStartNode,
   frontierStartNode,
+  sampleCandidates,
+  sampleFeed,
 } from "./sampling";
 
 // Scoring
@@ -34,6 +39,7 @@ export {
   agentMix,
   extractFeatures,
   scoreChain,
+  computeAgentScore,
 } from "./scoring";
 
 // Chains

@@ -1,0 +1,80 @@
+import { describe, it, expect } from "vitest";
+import { buildGraph } from "../graph";
+import { sampleCandidates } from "./sample";
+import { threeNodeChain, embeddedChain } from "../__fixtures__/fixtures";
+import type { ScoringConfig } from "../types";
+
+const defaultConfig: ScoringConfig = {
+  weights: {
+    coherence: 0.1,
+    surprise: 0.3,
+    arc: 0.2,
+    clusterDiversity: 0.2,
+    agentMix: 0.2,
+  },
+  maxWalkLength: 20,
+  creditPerVote: 0.1,
+};
+
+describe("sampleCandidates", () => {
+  it("returns candidates sorted by quality score (best first)", () => {
+    const graph = buildGraph(embeddedChain.nodes, embeddedChain.edges);
+    const candidates = sampleCandidates(graph, defaultConfig, {
+      mode: "random",
+      candidateCount: 10,
+    });
+
+    for (let i = 1; i < candidates.length; i++) {
+      expect(candidates[i - 1].qualityScore).toBeGreaterThanOrEqual(
+        candidates[i].qualityScore,
+      );
+    }
+  });
+
+  it("returns empty array for empty graph", () => {
+    const graph = buildGraph([], []);
+    const candidates = sampleCandidates(graph, defaultConfig, {
+      mode: "random",
+      candidateCount: 5,
+    });
+    expect(candidates).toEqual([]);
+  });
+
+  it("each candidate has a valid hash", () => {
+    const graph = buildGraph(threeNodeChain.nodes, threeNodeChain.edges);
+    const candidates = sampleCandidates(graph, defaultConfig, {
+      mode: "random",
+      candidateCount: 5,
+    });
+
+    for (const c of candidates) {
+      expect(c.hash).toMatch(/^[0-9a-f]{64}$/);
+    }
+  });
+
+  it("each candidate has at least 2 nodes", () => {
+    const graph = buildGraph(embeddedChain.nodes, embeddedChain.edges);
+    const candidates = sampleCandidates(graph, defaultConfig, {
+      mode: "hot",
+      candidateCount: 10,
+    });
+
+    for (const c of candidates) {
+      expect(c.nodeIds.length).toBeGreaterThanOrEqual(2);
+    }
+  });
+
+  it("respects mode selection for new", () => {
+    const graph = buildGraph(embeddedChain.nodes, embeddedChain.edges);
+    const candidates = sampleCandidates(graph, defaultConfig, {
+      mode: "new",
+      recentNodeIds: ["a"],
+      candidateCount: 10,
+    });
+
+    // All candidates should start from "a" since it's the only recent node
+    for (const c of candidates) {
+      expect(c.nodeIds[0]).toBe("a");
+    }
+  });
+});

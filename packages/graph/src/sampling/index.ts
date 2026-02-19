@@ -5,3 +5,5 @@ export {
   randomStartNode,
   frontierStartNode,
 } from "./modes";
+export { sampleCandidates } from "./sample";
+export { sampleFeed } from "./feed";

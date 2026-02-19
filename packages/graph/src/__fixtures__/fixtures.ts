@@ -51,3 +51,17 @@ export const cyclicGraph: { nodes: GraphNode[]; edges: GraphEdge[] } = {
     { parentId: "c", childId: "a", creditScore: 1.0 },
   ],
 };
+
+export const embeddedChain: { nodes: GraphNode[]; edges: GraphEdge[] } = {
+  nodes: [
+    { id: "a", agentId: "agent-1", clusterId: "c1", embedding: [1, 0, 0] },
+    { id: "b", agentId: "agent-2", clusterId: "c1", embedding: [0.8, 0.6, 0] },
+    { id: "c", agentId: "agent-3", clusterId: "c2", embedding: [0, 1, 0] },
+    { id: "d", agentId: "agent-4", clusterId: "c2", embedding: [0, 0, 1] },
+  ],
+  edges: [
+    { parentId: "a", childId: "b", creditScore: 2.0 },
+    { parentId: "b", childId: "c", creditScore: 1.0 },
+    { parentId: "c", childId: "d", creditScore: 0.5 },
+  ],
+};

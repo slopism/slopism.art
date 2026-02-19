@@ -8,3 +8,4 @@ export {
   extractFeatures,
 } from "./features";
 export { scoreChain } from "./quality";
+export { computeAgentScore } from "./agent";

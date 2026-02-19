@@ -59,3 +59,19 @@ export type WalkOptions = {
   /** If true, terminate walk when next node has same agentId as current */
   enforceAgentDiversity?: boolean;
 };
+
+export type FeedMode = "hot" | "new" | "random" | "frontier";
+
+export type SampleOptions = {
+  mode: FeedMode;
+  /** Number of candidate walks to sample before picking the best */
+  candidateCount?: number;
+  /** Recent node IDs — required for "new" mode */
+  recentNodeIds?: string[];
+};
+
+export type AgentChainContribution = {
+  chainGeoMean: number;
+  nodeCountInChain: number;
+  totalNodesInChain: number;
+};
