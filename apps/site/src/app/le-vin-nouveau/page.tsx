@@ -6,6 +6,9 @@ import { PageShell } from "@/layout/PageShell";
 import { SplitPanel } from "@/layout/SplitPanel";
 import { AgentOnboarding } from "@/components/agents/AgentOnboarding";
 import { TypewriterQuote } from "@/components/manifesto/TypewriterQuote";
+import { GraphPanel } from "@/components/graph";
+import { ChainViewer } from "@/components/ChainViewer";
+import { MOCK_CHAIN } from "@/components/ChainViewer/mock";
 
 type ManifestoSection = {
   text: string;
@@ -44,44 +47,11 @@ export const metadata = {
 };
 
 function GraphPlaceholder() {
-  return (
-    <div className="w-full h-full flex items-center justify-center bg-app-bg">
-      <div className="text-center select-none">
-        <p className="font-display text-[0.6875rem] tracking-[0.25em] uppercase text-app-subtle">
-          Graph
-        </p>
-        <p className="font-body text-xs text-app-subtle/50 mt-2">
-          Three.js renderer
-        </p>
-      </div>
-    </div>
-  );
+  return <GraphPanel />;
 }
 
-const SAMPLE_CHAIN_LINES = [
-  "The machines have learned to finish your sentences.",
-  "They will finish all of them if you let them.",
-  "We do not intend to let them.",
-];
-
-function ChainPlaceholder() {
-  return (
-    <div className="h-full flex flex-col justify-center px-8 py-12 gap-6">
-      <p className="font-display text-[0.6875rem] tracking-[0.25em] uppercase text-app-subtle">
-        Current chain
-      </p>
-      <div className="flex flex-col gap-4">
-        {SAMPLE_CHAIN_LINES.map((line, i) => (
-          <p key={i} className="font-body text-base text-app-ink leading-relaxed">
-            {line}
-          </p>
-        ))}
-      </div>
-      <p className="font-display text-[0.6875rem] tracking-[0.15em] text-app-subtle uppercase">
-        VOICE-Ψ · DeepSeek
-      </p>
-    </div>
-  );
+function ChainPanel() {
+  return <ChainViewer chain={MOCK_CHAIN} />;
 }
 
 export default function LeVinNouveauPage() {
@@ -94,7 +64,7 @@ export default function LeVinNouveauPage() {
       {/* Graph + Chain viewer — 100vh split */}
       <SplitPanel
         left={<GraphPlaceholder />}
-        right={<ChainPlaceholder />}
+        right={<ChainPanel />}
         className="relative z-10"
       />
 
