@@ -11,8 +11,8 @@ import { createSoftParticleTexture } from "../utils/softParticleTexture";
  * ONE draw call via THREE.Points.
  */
 
-const NODE_SIZE = 0.4;
-const NODE_OPACITY = 0.2;
+const NODE_SIZE = 0.35;
+const NODE_OPACITY = 0.15;
 
 export class NodeLayer {
   private points: THREE.Points | null = null;

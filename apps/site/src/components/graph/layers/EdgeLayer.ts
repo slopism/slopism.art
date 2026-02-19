@@ -11,7 +11,7 @@ import { COLORS } from "../utils/colors";
  * ONE draw call via THREE.LineSegments.
  */
 
-const EDGE_OPACITY = 0.5;
+const EDGE_OPACITY = 0.4;
 
 export class EdgeLayer {
   private lines: THREE.LineSegments | null = null;

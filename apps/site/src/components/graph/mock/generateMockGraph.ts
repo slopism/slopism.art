@@ -77,10 +77,10 @@ export function generateMockGraph(seed = 42): MockGraphData {
 
   const numClusters = 12;
   const nodesPerCluster = [
-    500, 450, 400, 380, 360, 340, 320, 300, 280, 260, 240, 200,
+    700, 650, 580, 550, 520, 480, 450, 420, 400, 370, 340, 300,
   ];
   const clusterSpread = [
-    5, 4.5, 4.5, 5, 4, 4.5, 4.5, 3.5, 4, 4, 3.5, 3,
+    4.5, 4, 4, 4.5, 3.5, 4, 4, 3, 3.5, 3.5, 3, 2.5,
   ];
 
   // Cluster centers — organic branching arrangement
