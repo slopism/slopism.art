@@ -77,23 +77,26 @@ export function generateMockGraph(seed = 42): MockGraphData {
 
   const numClusters = 12;
   const nodesPerCluster = [
-    1200, 1100, 1000, 950, 900, 850, 800, 750, 700, 650, 600, 500,
+    500, 450, 400, 380, 360, 340, 320, 300, 280, 260, 240, 200,
   ];
   const clusterSpread = [
-    6, 5.5, 5, 6.5, 4.5, 5, 5.5, 4, 5, 4.5, 4, 3.5,
+    5, 4.5, 4.5, 5, 4, 4.5, 4.5, 3.5, 4, 4, 3.5, 3,
   ];
 
-  // Cluster centers — tight organic arrangement for connected cloud shape
+  // Cluster centers — organic branching arrangement
   const clusterCenters: Array<{ x: number; y: number; z: number }> = [];
-  // First cluster at origin, rest placed nearby for connected mass
+  // First cluster at origin, rest branch outward with enough spacing for structure
   clusterCenters.push({ x: 0, y: 0, z: 0 });
   for (let i = 1; i < numClusters; i++) {
-    // Place near a random existing cluster for organic connectivity
+    // Place near a random existing cluster but with enough distance for separation
     const parent = clusterCenters[Math.floor(rng() * clusterCenters.length)];
+    const angle = rng() * Math.PI * 2;
+    const elevation = (rng() - 0.5) * Math.PI;
+    const distance = 10 + rng() * 8; // 10-18 units apart
     clusterCenters.push({
-      x: parent.x + (rng() - 0.5) * 25,
-      y: parent.y + (rng() - 0.5) * 25,
-      z: parent.z + (rng() - 0.5) * 18,
+      x: parent.x + Math.cos(angle) * Math.cos(elevation) * distance,
+      y: parent.y + Math.sin(angle) * Math.cos(elevation) * distance,
+      z: parent.z + Math.sin(elevation) * distance * 0.6,
     });
   }
 
@@ -212,9 +215,9 @@ function generateEdges(
       }
     }
 
-    // Hubs get extra connections (20-60 edges) — creates fan-like filaments
+    // Hubs get extra connections (30-80 edges) — creates fan-like filaments
     for (const hub of hubs) {
-      const extraEdges = 20 + Math.floor(rng() * 40);
+      const extraEdges = 30 + Math.floor(rng() * 50);
       for (let e = 0; e < extraEdges; e++) {
         const targetIdx = Math.floor(rng() * n);
         addEdge(hub, clusterNodes[targetIdx], false);

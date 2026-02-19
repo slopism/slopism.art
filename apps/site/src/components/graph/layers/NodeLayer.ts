@@ -11,8 +11,8 @@ import { createSoftParticleTexture } from "../utils/softParticleTexture";
  * ONE draw call via THREE.Points.
  */
 
-const NODE_SIZE = 0.6;
-const NODE_OPACITY = 0.1;
+const NODE_SIZE = 0.4;
+const NODE_OPACITY = 0.2;
 
 export class NodeLayer {
   private points: THREE.Points | null = null;
@@ -49,7 +49,7 @@ export class NodeLayer {
       map: this.texture,
       transparent: true,
       opacity: NODE_OPACITY,
-      blending: THREE.NormalBlending,
+      blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
 

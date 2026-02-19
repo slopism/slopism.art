@@ -11,7 +11,7 @@ import { COLORS } from "../utils/colors";
  * ONE draw call via THREE.LineSegments.
  */
 
-const EDGE_OPACITY = 0.25;
+const EDGE_OPACITY = 0.5;
 
 export class EdgeLayer {
   private lines: THREE.LineSegments | null = null;
@@ -53,6 +53,7 @@ export class EdgeLayer {
       color: new THREE.Color(COLORS.edgeTeal),
       transparent: true,
       opacity: EDGE_OPACITY,
+      blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
 
