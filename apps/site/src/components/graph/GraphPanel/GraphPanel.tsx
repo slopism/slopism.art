@@ -58,6 +58,7 @@ export function GraphPanel() {
   const traversalRef = useRef<OctreeTraversal | null>(null);
   const fetchingRef = useRef<Set<string>>(new Set());
   const usingOctreeRef = useRef(false);
+  const massBuiltRef = useRef(false);
   const lastCamRef = useRef({ x: 0, y: 0, z: 0 });
   const traversalTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const renderDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -120,7 +121,7 @@ export function GraphPanel() {
   const runTraversal = useCallback(() => {
     const renderer = rendererRef.current;
     const traversal = traversalRef.current;
-    if (!renderer || !traversal) return;
+    if (!renderer || !traversal || massBuiltRef.current) return;
 
     const cam = renderer.getCameraPosition();
     const dx = cam.x - lastCamRef.current.x;
@@ -180,14 +181,32 @@ export function GraphPanel() {
         lastCamRef.current = { x: 0, y: 0, z: 0 };
       }
 
-      // When all fetches complete, run a final traversal + render
+      // When all fetches complete, check if L1 is fully loaded
       if (fetchingRef.current.size === 0 && addedAny) {
+        // Check if all root children are cached → stop traversal
+        const rootCell = cellCacheRef.current.values().next().value;
+        if (rootCell && rootCell.level === 0) {
+          const allL1Loaded = rootCell.childIds.every(
+            (id: string) => cellCacheRef.current.has(id),
+          );
+          if (allL1Loaded) {
+            massBuiltRef.current = true;
+            if (traversalTimerRef.current) {
+              clearInterval(traversalTimerRef.current);
+              traversalTimerRef.current = null;
+            }
+            // Set ALL cached cells as visible (root + L1) for the final push
+            visibleCellsRef.current = Array.from(cellCacheRef.current.values());
+            visibleVersionRef.current++;
+          }
+        }
+
         if (renderDebounceRef.current) {
           clearTimeout(renderDebounceRef.current);
         }
-        // Small delay to let any remaining batches settle
+        // Final push to build the fan mass
         renderDebounceRef.current = setTimeout(() => {
-          runTraversal();
+          if (!massBuiltRef.current) runTraversal();
           pushPositionsToRenderer();
           renderDebounceRef.current = null;
         }, IDLE_DEBOUNCE_MS);

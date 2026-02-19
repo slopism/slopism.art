@@ -99,6 +99,16 @@ Bloom is the critical effect. Threshold set so only the gold chain blooms — ev
 RenderPass → UnrealBloomPass → BokehPass (optional, close zoom) → OutputPass
 ```
 
+## Scale constraint — 100M+ nodes
+
+The graph will have **100 million+ nodes**. This is the most important constraint. Every rendering decision must account for this:
+
+- **The octree is the LOD system.** 100M nodes get compressed to ~1000 representative positions via octree sampling. The renderer NEVER sees the full dataset.
+- **The impostor layer fakes the mass.** It receives ~1000 positions and must create a dark, fibrous, hair-strand-like texture that looks like the reference image. The visual is an impostor — the graph is fake, only the chain and a few dots are real data.
+- **ALL visual computation must happen on the GPU.** CPU-side geometry generation (kNN graphs, fan curves, etc.) does NOT scale. Use vertex/fragment shaders with DataTextures. Static geometry (planes), dynamic positioning via shaders.
+- **No O(n²) algorithms.** No brute-force kNN, no pairwise distance computation. Grid spatial hash (O(n)) at most, but prefer pure shader approaches.
+- **The texture must look like ordered hair strands** — directional, coherent fan structures radiating from hub points. NOT random noise, NOT fuzzy blobs. Reference: `context/graph-references/zoom-out-ex-1.jpg`.
+
 ## Performance patterns
 
 - **ONE draw call per layer.** `THREE.Points` with `BufferGeometry`. 100k particles trivial.

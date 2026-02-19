@@ -3,7 +3,8 @@ import type { MockGraphData, GraphNode, OctreeCell, OctreeCellPosition } from ".
 import type { FrustumTest } from "./systems/OctreeTraversal";
 import { EdgeLayer } from "./layers/EdgeLayer";
 import { NodeLayer } from "./layers/NodeLayer";
-import { ImpostorLayer } from "./layers/ImpostorLayer";
+import { FanMassLayer } from "./layers/FanMassLayer";
+import { BoundaryDotsLayer } from "./layers/BoundaryDotsLayer";
 import { ChainLayer } from "./layers/ChainLayer";
 import { LabelLayer } from "./layers/LabelLayer";
 import { PostProcessing } from "./systems/PostProcessing";
@@ -20,7 +21,8 @@ export class GraphRenderer {
   private scene: THREE.Scene | null = null;
   private cameraController: CameraController | null = null;
   private postProcessing: PostProcessing | null = null;
-  private impostorLayer: ImpostorLayer | null = null;
+  private fanMassLayer: FanMassLayer | null = null;
+  private boundaryDotsLayer: BoundaryDotsLayer | null = null;
   private edgeLayer: EdgeLayer | null = null;
   private nodeLayer: NodeLayer | null = null;
   private chainLayer: ChainLayer | null = null;
@@ -60,8 +62,9 @@ export class GraphRenderer {
       width / height,
     );
 
-    // Layers (render order: impostor 0, edges 1, nodes 2, chain 9-11, labels 12)
-    this.impostorLayer = new ImpostorLayer(this.scene);
+    // Layers (render order: fan mass 0, edges 1, dots 2, chain 9-11, labels 12)
+    this.fanMassLayer = new FanMassLayer(this.scene);
+    this.boundaryDotsLayer = new BoundaryDotsLayer(this.scene);
     this.edgeLayer = new EdgeLayer(this.scene);
     this.nodeLayer = new NodeLayer(this.scene);
     this.chainLayer = new ChainLayer(this.scene);
@@ -97,18 +100,21 @@ export class GraphRenderer {
   }
 
   /**
-   * Set positions from additive LOD octree cells.
-   * ALL positions → ImpostorLayer (fibrous wireframe mass).
-   * Boundary-only positions → NodeLayer (contour dots).
+   * Set positions from octree cells.
+   * Builds fan mass (dark fibrous lines) + boundary dots (bright silhouette).
+   * Both layers build once and ignore subsequent calls.
    */
   setPositions(positions: OctreeCellPosition[]): void {
-    if (!this.nodeLayer || !this.impostorLayer) return;
+    if (!this.fanMassLayer || !this.boundaryDotsLayer) return;
 
-    // Impostor wireframe creates the fibrous dark mass
-    this.impostorLayer.updateFromPositions(positions);
+    // Fan mass creates the fibrous dark mass (builds once, ignores subsequent calls)
+    this.fanMassLayer.buildFromPositions(positions);
 
-    // All positions as small constellation dots
-    this.nodeLayer.updateFromPositions(positions);
+    // Boundary dots on the silhouette (builds once after fan mass provides kNN data)
+    const knn = this.fanMassLayer.getKnnResult();
+    if (knn) {
+      this.boundaryDotsLayer.buildFromPositions(positions, knn.degrees, 10);
+    }
 
     // Build node map lazily for edge rendering (only when setEdges is called)
     this.currentPositions = positions;
@@ -188,8 +194,10 @@ export class GraphRenderer {
       this.animationId = null;
     }
 
-    this.impostorLayer?.dispose();
-    this.impostorLayer = null;
+    this.fanMassLayer?.dispose();
+    this.fanMassLayer = null;
+    this.boundaryDotsLayer?.dispose();
+    this.boundaryDotsLayer = null;
     this.edgeLayer?.dispose();
     this.edgeLayer = null;
     this.nodeLayer?.dispose();
@@ -224,8 +232,8 @@ export class GraphRenderer {
     const delta = this.clock.getDelta();
 
     this.cameraController?.update();
-    this.impostorLayer?.animate(delta);
-    this.nodeLayer?.animate(delta);
+    this.fanMassLayer?.animate(delta);
+    this.boundaryDotsLayer?.animate(delta);
     this.chainLayer?.animate(delta);
     this.postProcessing?.render();
   };
