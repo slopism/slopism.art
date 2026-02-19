@@ -6,17 +6,15 @@ import type { OctreeCell } from "../octree/build.js";
  * Clears existing rows and writes the full tree.
  */
 export async function writeOctreeNodes(root: OctreeCell): Promise<void> {
-  const rows = flattenTree(root, null);
+  const rows: OctreeNodeRow[] = [];
+  flattenTree(root, null, rows);
 
   if (rows.length === 0) return;
 
-  // Delete all existing octree nodes and recreate
-  await prisma.$transaction([
-    prisma.octreeNode.deleteMany(),
-    ...rows.map((row) =>
-      prisma.octreeNode.create({ data: row }),
-    ),
-  ]);
+  // Delete all existing octree nodes, then bulk insert
+  await prisma.octreeNode.deleteMany();
+  // createMany is much faster than individual creates (single INSERT statement)
+  await prisma.octreeNode.createMany({ data: rows });
 }
 
 /**
@@ -27,7 +25,8 @@ export async function updateOctreeNodes(
   root: OctreeCell,
   affectedCells: Set<string>,
 ): Promise<void> {
-  const allRows = flattenTree(root, null);
+  const allRows: OctreeNodeRow[] = [];
+  flattenTree(root, null, allRows);
   const affected = allRows.filter((r) =>
     affectedCells.has(cellIdFromDbId(r.id)),
   );
@@ -84,11 +83,12 @@ interface OctreeNodeRow {
   data: object;
 }
 
+/** Recursively flatten octree into rows array (mutating, avoids spread overhead). */
 function flattenTree(
   cell: OctreeCell,
   parentId: string | null,
-): OctreeNodeRow[] {
-  const rows: OctreeNodeRow[] = [];
+  rows: OctreeNodeRow[],
+): void {
   const dbId = dbIdFromCellId(cell.cellId);
 
   rows.push({
@@ -116,11 +116,9 @@ function flattenTree(
 
   if (cell.children) {
     for (const child of cell.children) {
-      rows.push(...flattenTree(child, dbId));
+      flattenTree(child, dbId, rows);
     }
   }
-
-  return rows;
 }
 
 /**

@@ -97,10 +97,11 @@ async function runOctreeMaintenance(): Promise<void> {
   const clusterLabels = dbscan(points, DBSCAN_EPS, DBSCAN_MIN_PTS);
 
   // 3. Compute cluster data
+  const pointMap = new Map(points.map((p) => [p.id, p]));
   const clusterPoints = new Map<number, typeof points>();
   for (const [nodeId, clusterId] of clusterLabels) {
     if (clusterId === -1) continue;
-    const point = points.find((p) => p.id === nodeId);
+    const point = pointMap.get(nodeId);
     if (!point) continue;
     const existing = clusterPoints.get(clusterId) ?? [];
     existing.push(point);
