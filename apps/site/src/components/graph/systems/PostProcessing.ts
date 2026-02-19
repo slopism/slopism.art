@@ -26,9 +26,9 @@ export class PostProcessing {
         renderer.domElement.width,
         renderer.domElement.height,
       ),
-      1.2, // strength — subtle glow on gold chain
-      0.4, // radius — tight bloom spread
-      0.85, // threshold — only bright gold exceeds this
+      0.3, // strength — minimal glow, only on gold chain
+      0.1, // radius — very tight, no blurring of clusters
+      1.8, // threshold — only bright gold exceeds this
     );
     this.composer.addPass(bloomPass);
 

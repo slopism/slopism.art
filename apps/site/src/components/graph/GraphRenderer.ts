@@ -152,6 +152,11 @@ export class GraphRenderer {
     return this.cameraController?.getPosition() ?? { x: 0, y: 5, z: 35 };
   }
 
+  /** Get the orbit pivot point. */
+  getOrbitTarget(): { x: number; y: number; z: number } {
+    return this.cameraController?.getTarget() ?? { x: 0, y: 0, z: 0 };
+  }
+
   /** Build a frustum test from the current camera state. */
   getFrustumTest(): FrustumTest | undefined {
     return this.cameraController?.getFrustumTest();

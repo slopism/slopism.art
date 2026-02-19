@@ -45,12 +45,11 @@ async function fetchEdges(
 /**
  * Thin React wrapper for the Three.js graph renderer.
  *
- * Additive LOD: all loaded octree cells contribute positions simultaneously.
- * The traversal decides which children to fetch — parents are never removed.
- * When new cells arrive, their positions get ADDED to the visible set.
- *
- * During active loading, updates are heavily debounced (2s) to avoid
- * thrashing. Once loading settles, a final fast update fires.
+ * The traversal decides which cached cells are relevant for the current
+ * camera state. Only those cells' positions are pushed to the renderer.
+ * Cells that were loaded but are no longer relevant (e.g. on the far
+ * side of the pivot) stay in cache (instant if you pan back) but are
+ * NOT rendered — keeping the GPU load proportional to what's on screen.
  */
 export function GraphPanel() {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -62,24 +61,26 @@ export function GraphPanel() {
   const lastCamRef = useRef({ x: 0, y: 0, z: 0 });
   const traversalTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const renderDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const cacheVersionRef = useRef(0);
+  /** The set of cells the traversal says should be rendered right now. */
+  const visibleCellsRef = useRef<OctreeCell[]>([]);
+  const visibleVersionRef = useRef(0);
   const lastRenderedVersionRef = useRef(-1);
-  /** Whether edges have been fetched for the current position set. */
   const edgesFetchedForVersionRef = useRef(-1);
 
   const { root, isLoading, fetchChild } = useGraphData();
 
   /**
-   * Collect ALL positions from all cached cells and feed to renderer.
-   * Passes positions directly — no intermediate object allocation.
+   * Push only the VISIBLE cells' positions to the renderer.
+   * Visible = what the last traversal decided should render.
    */
   const pushPositionsToRenderer = useCallback(() => {
     const renderer = rendererRef.current;
     if (!renderer) return;
-    if (cacheVersionRef.current === lastRenderedVersionRef.current) return;
+    if (visibleVersionRef.current === lastRenderedVersionRef.current) return;
 
+    const cells = visibleCellsRef.current;
     const allPositions: OctreeCellPosition[] = [];
-    for (const cell of cellCacheRef.current.values()) {
+    for (const cell of cells) {
       for (const pos of cell.positions) {
         allPositions.push(pos);
       }
@@ -87,15 +88,15 @@ export function GraphPanel() {
 
     if (allPositions.length > 0) {
       renderer.setPositions(allPositions);
-      lastRenderedVersionRef.current = cacheVersionRef.current;
+      lastRenderedVersionRef.current = visibleVersionRef.current;
 
-      // Fetch edges once loading settles. Server handles up to 10k IDs.
+      // Fetch edges once loading settles
       if (
         fetchingRef.current.size === 0 &&
-        edgesFetchedForVersionRef.current !== cacheVersionRef.current &&
+        edgesFetchedForVersionRef.current !== visibleVersionRef.current &&
         allPositions.length <= 10_000
       ) {
-        edgesFetchedForVersionRef.current = cacheVersionRef.current;
+        edgesFetchedForVersionRef.current = visibleVersionRef.current;
         fetchEdges(allPositions.map((p) => p.id), renderer);
       }
     }
@@ -119,7 +120,10 @@ export function GraphPanel() {
     }, delay);
   }, [pushPositionsToRenderer]);
 
-  /** Run SSE traversal to determine which children to fetch. */
+  /**
+   * Run SSE traversal to determine which cells are visible and which
+   * children to fetch. Updates visibleCellsRef and triggers a render.
+   */
   const runTraversal = useCallback(() => {
     const renderer = rendererRef.current;
     const traversal = traversalRef.current;
@@ -135,12 +139,19 @@ export function GraphPanel() {
     lastCamRef.current = cam;
 
     const frustumTest = renderer.getFrustumTest();
+    const pivot = renderer.getOrbitTarget();
 
     const result = traversal.traverse(
       cellCacheRef.current,
       cam.x, cam.y, cam.z,
       frustumTest,
+      pivot.x, pivot.y, pivot.z,
     );
+
+    // Update visible set — only these cells' positions get rendered
+    visibleCellsRef.current = result.renderCells;
+    visibleVersionRef.current++;
+    scheduleRenderUpdate();
 
     if (result.fetchIds.length > 0) {
       loadChildren(result.fetchIds);
@@ -172,18 +183,18 @@ export function GraphPanel() {
       }
 
       if (addedAny) {
-        cacheVersionRef.current++;
-        scheduleRenderUpdate();
-        // Queue another traversal to discover deeper children
+        // Force re-traversal to pick up new cells
         lastCamRef.current = { x: 0, y: 0, z: 0 };
       }
 
-      // When all fetches complete, do a fast final render
+      // When all fetches complete, run a final traversal + render
       if (fetchingRef.current.size === 0 && addedAny) {
         if (renderDebounceRef.current) {
           clearTimeout(renderDebounceRef.current);
         }
+        // Small delay to let any remaining batches settle
         renderDebounceRef.current = setTimeout(() => {
+          runTraversal();
           pushPositionsToRenderer();
           renderDebounceRef.current = null;
         }, IDLE_DEBOUNCE_MS);
@@ -199,12 +210,13 @@ export function GraphPanel() {
 
     usingOctreeRef.current = true;
     cellCacheRef.current.set(root.id, root);
-    cacheVersionRef.current++;
 
     // Frame camera to root's bounds
     renderer.frameBounds(root.centroid, root.spread);
 
-    // Push root positions immediately (no debounce for first load)
+    // Set root as initially visible and push immediately
+    visibleCellsRef.current = [root];
+    visibleVersionRef.current++;
     pushPositionsToRenderer();
 
     const container = containerRef.current;

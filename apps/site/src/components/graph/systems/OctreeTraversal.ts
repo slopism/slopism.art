@@ -17,18 +17,21 @@ export type FrustumTest = (bounds: {
 }) => boolean;
 
 /**
- * Octree traversal with screen-space error refinement and frustum culling.
+ * Octree traversal with foveated refinement.
  *
- * Only refines cells that are:
- * 1. Inside the camera's view frustum (frustum culling)
- * 2. Too coarse for the current camera distance (SSE test)
+ * Refinement is biased by the camera's approach direction relative to
+ * the orbit pivot. Cells on the camera's side of the pivot refine
+ * normally. Cells on the opposite side get a much higher SSE threshold,
+ * so they stay coarse. This focuses network/CPU on what you're
+ * actually zooming toward.
  *
- * Cells outside the frustum are NOT fetched — their positions are still
- * rendered by the GPU (it does its own frustum culling), but we don't
- * spend network/CPU on loading their children.
+ * Three gates before a cell refines:
+ * 1. Frustum test — outside the view? skip entirely
+ * 2. Hemisphere test — opposite side of pivot? multiply SSE threshold
+ * 3. SSE test — still too coarse for the (adjusted) threshold? refine
  */
 export class OctreeTraversal {
-  /** Screen-space error threshold — refine if above this. */
+  /** Base screen-space error threshold. */
   private readonly sseThr: number;
   /** Screen factor: canvas height / (2 * tan(fovY/2)). */
   private screenFactor: number;
@@ -46,8 +49,10 @@ export class OctreeTraversal {
   }
 
   /**
-   * Given loaded cells, camera position, and frustum test, determine
-   * which children to fetch. Only cells inside the frustum are refined.
+   * Traverse the octree with foveated refinement.
+   *
+   * @param pivotX/Y/Z — the orbit target (center point the camera orbits).
+   *   Used to compute which hemisphere each cell is in.
    */
   traverse(
     cells: Map<string, OctreeCell>,
@@ -55,11 +60,14 @@ export class OctreeTraversal {
     cameraY: number,
     cameraZ: number,
     frustumTest?: FrustumTest,
+    pivotX = 0,
+    pivotY = 0,
+    pivotZ = 0,
   ): TraversalResult {
     const renderCells: OctreeCell[] = [];
     const fetchIds: string[] = [];
 
-    // Find root — use cached value if cache hasn't changed
+    // Find root
     let root: OctreeCell | null = null;
     if (this.cachedRootId && cells.size === this.lastCacheSize) {
       root = cells.get(this.cachedRootId) ?? null;
@@ -87,7 +95,22 @@ export class OctreeTraversal {
       return { renderCells, fetchIds };
     }
 
-    this.visitCell(root, cells, cameraX, cameraY, cameraZ, frustumTest, renderCells, fetchIds);
+    // Precompute: direction from pivot to camera (normalized).
+    // Cells whose (pivot→cell) direction aligns with this get priority.
+    const pcx = cameraX - pivotX;
+    const pcy = cameraY - pivotY;
+    const pcz = cameraZ - pivotZ;
+    const pcLen = Math.sqrt(pcx * pcx + pcy * pcy + pcz * pcz);
+    // Normalized pivot-to-camera direction (or zero if camera is at pivot)
+    const dirX = pcLen > 0.1 ? pcx / pcLen : 0;
+    const dirY = pcLen > 0.1 ? pcy / pcLen : 0;
+    const dirZ = pcLen > 0.1 ? pcz / pcLen : 0;
+
+    this.visitCell(
+      root, cells, cameraX, cameraY, cameraZ,
+      frustumTest, renderCells, fetchIds,
+      pivotX, pivotY, pivotZ, dirX, dirY, dirZ,
+    );
 
     return { renderCells, fetchIds };
   }
@@ -101,20 +124,51 @@ export class OctreeTraversal {
     frustumTest: FrustumTest | undefined,
     renderCells: OctreeCell[],
     fetchIds: string[],
+    pivotX: number,
+    pivotY: number,
+    pivotZ: number,
+    dirX: number,
+    dirY: number,
+    dirZ: number,
   ): void {
-    // Frustum culling: skip refinement for cells outside the view.
-    // Root is always refined (it contains the whole scene).
-    // Already-loaded positions are rendered regardless (GPU handles culling).
+    // Gate 1: Frustum culling (skip refinement for off-screen cells)
     if (frustumTest && cell.level > 0 && !frustumTest(cell.bounds)) {
       renderCells.push(cell);
       return;
     }
 
+    // Gate 2: Hemisphere bias — how aligned is this cell with the
+    // camera's approach direction relative to the pivot?
+    //
+    // dot = 1.0 → cell is on the camera's side of the pivot (refine)
+    // dot = 0.0 → cell is perpendicular (moderate penalty)
+    // dot = -1.0 → cell is on the far side (heavy penalty)
+    //
+    // Threshold multiplier:
+    //   same side (dot >= 0): 1.0 (no penalty)
+    //   opposite side (dot < 0): 1.0 + |dot| * 4 → up to 5x threshold
+    //
+    // This means far-side cells need 5x the SSE to trigger refinement.
+    let thresholdMultiplier = 1.0;
+    if (cell.level > 0) {
+      const cellDx = cell.centroid.x - pivotX;
+      const cellDy = cell.centroid.y - pivotY;
+      const cellDz = cell.centroid.z - pivotZ;
+      const dot = cellDx * dirX + cellDy * dirY + cellDz * dirZ;
+      if (dot < 0) {
+        // Opposite side of pivot — suppress refinement
+        const cellDist = Math.sqrt(cellDx * cellDx + cellDy * cellDy + cellDz * cellDz);
+        const normDot = cellDist > 0.1 ? dot / cellDist : 0;
+        // normDot ranges from -1 (directly behind) to 0 (perpendicular)
+        thresholdMultiplier = 1.0 + Math.abs(normDot) * 4;
+      }
+    }
+
     const dist = this.distanceTo(cell, cx, cy, cz);
     const sse = (cell.geometricError / Math.max(dist, 0.1)) * this.screenFactor;
+    const adjustedThreshold = this.sseThr * thresholdMultiplier;
 
-    if (sse <= this.sseThr || cell.childIds.length === 0) {
-      // Cell is fine at this distance or is a leaf
+    if (sse <= adjustedThreshold || cell.childIds.length === 0) {
       renderCells.push(cell);
       return;
     }
@@ -123,12 +177,14 @@ export class OctreeTraversal {
     const allLoaded = cell.childIds.every((id) => cells.has(id));
 
     if (allLoaded) {
-      // Recurse into children
       for (const cid of cell.childIds) {
-        this.visitCell(cells.get(cid)!, cells, cx, cy, cz, frustumTest, renderCells, fetchIds);
+        this.visitCell(
+          cells.get(cid)!, cells, cx, cy, cz,
+          frustumTest, renderCells, fetchIds,
+          pivotX, pivotY, pivotZ, dirX, dirY, dirZ,
+        );
       }
     } else {
-      // Render this cell while children load
       renderCells.push(cell);
       for (const cid of cell.childIds) {
         if (!cells.has(cid)) {

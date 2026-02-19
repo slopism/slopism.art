@@ -57,6 +57,15 @@ export class CameraController {
     };
   }
 
+  /** Get the orbit target (pivot point the camera orbits around). */
+  getTarget(): { x: number; y: number; z: number } {
+    return {
+      x: this.controls.target.x,
+      y: this.controls.target.y,
+      z: this.controls.target.z,
+    };
+  }
+
   /**
    * Build a frustum test callback from the current camera state.
    * Uses THREE.Frustum.intersectsBox to test axis-aligned bounding boxes.
