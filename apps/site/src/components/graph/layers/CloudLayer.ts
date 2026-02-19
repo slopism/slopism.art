@@ -18,8 +18,8 @@ import { createSoftParticleTexture } from "../utils/softParticleTexture";
  */
 
 const MAX_CLOUD_PARTICLES = 120_000;
-const BASE_PARTICLE_SIZE = 45;
-const BASE_OPACITY = 0.018;
+const BASE_PARTICLE_SIZE = 110;
+const BASE_OPACITY = 0.04;
 
 export class CloudLayer {
   private points: THREE.Points | null = null;
