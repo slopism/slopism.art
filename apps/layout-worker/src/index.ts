@@ -4,7 +4,25 @@ import {
   fetchNeighborhood,
   writePositions,
 } from "./services/layout.service.js";
+import {
+  fetchSettledNodes,
+  fetchAllPositionedNodes,
+  writeClusterAssignments,
+} from "./services/cluster.service.js";
+import {
+  writeOctreeNodes,
+  readOctreeRoot,
+} from "./services/octree.service.js";
 import { simulateSubgraph } from "./layout/simulation.js";
+import { dbscan } from "./clustering/dbscan.js";
+import { computeShapeDescriptor } from "./clustering/descriptors.js";
+import { buildOctree } from "./octree/build.js";
+import { propagateSummaries } from "./octree/summarize.js";
+import type { ClusterData } from "./services/cluster.service.js";
+
+const DBSCAN_EPS = 50;
+const DBSCAN_MIN_PTS = 3;
+const OCTREE_MAX_PER_LEAF = 1000;
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -44,6 +62,79 @@ async function processDirtyNodes(): Promise<number> {
   return dirtyNodes.length;
 }
 
+/** Track the last time we ran octree maintenance */
+let lastOctreePass = new Date(0);
+
+async function runOctreeMaintenance(): Promise<void> {
+  // 1. Fetch nodes that were settled since last octree pass
+  const settledNodes = await fetchSettledNodes(lastOctreePass, 5000);
+  if (settledNodes.length === 0) return;
+
+  console.log(`Octree maintenance: ${settledNodes.length} settled nodes`);
+
+  // 2. Run DBSCAN on their positions
+  const points = settledNodes.map((n) => ({
+    id: n.id,
+    x: n.x,
+    y: n.y,
+    z: n.z,
+  }));
+
+  const clusterLabels = dbscan(points, DBSCAN_EPS, DBSCAN_MIN_PTS);
+
+  // 3. Compute cluster data
+  const clusterPoints = new Map<number, typeof points>();
+  for (const [nodeId, clusterId] of clusterLabels) {
+    if (clusterId === -1) continue;
+    const point = points.find((p) => p.id === nodeId);
+    if (!point) continue;
+    const existing = clusterPoints.get(clusterId) ?? [];
+    existing.push(point);
+    clusterPoints.set(clusterId, existing);
+  }
+
+  const clusters: ClusterData[] = [];
+  for (const [clusterId, pts] of clusterPoints) {
+    const descriptor = computeShapeDescriptor(pts);
+    clusters.push({
+      clusterId,
+      centroidX: descriptor.centroid.x,
+      centroidY: descriptor.centroid.y,
+      centroidZ: descriptor.centroid.z,
+      nodeCount: pts.length,
+      avgCreditScore: 0, // TODO: compute from edges
+      descriptor,
+    });
+  }
+
+  // 4. Write cluster assignments
+  const assignments = [...clusterLabels.entries()].map(
+    ([nodeId, clusterId]) => ({ nodeId, clusterId }),
+  );
+  await writeClusterAssignments(assignments, clusters);
+
+  // 5. Build/update octree from all positioned nodes
+  const allNodes = await fetchAllPositionedNodes();
+  const octreeInput = allNodes.map((n) => ({
+    id: n.id,
+    x: n.x,
+    y: n.y,
+    z: n.z,
+    clusterId: n.clusterId,
+  }));
+
+  const tree = buildOctree(octreeInput, { maxPerLeaf: OCTREE_MAX_PER_LEAF });
+  propagateSummaries(tree);
+
+  // 6. Write octree nodes to DB
+  await writeOctreeNodes(tree);
+
+  lastOctreePass = new Date();
+  console.log(
+    `Octree maintenance complete: ${clusters.length} clusters, ${allNodes.length} nodes in tree`,
+  );
+}
+
 async function main(): Promise<void> {
   console.log("layout-worker started");
   console.log(
@@ -55,6 +146,13 @@ async function main(): Promise<void> {
       const processed = await processDirtyNodes();
       if (processed > 0) {
         console.log(`Pass complete: ${processed} dirty nodes processed`);
+
+        // Run octree maintenance after positions settle
+        try {
+          await runOctreeMaintenance();
+        } catch (err) {
+          console.error("Error in octree maintenance:", err);
+        }
       }
     } catch (err) {
       console.error("Error in layout pass:", err);

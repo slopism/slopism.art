@@ -11,4 +11,11 @@ const envSchema = z.object({
     .default("development"),
 });
 
-export const settings = envSchema.parse(process.env);
+const parsed = envSchema.safeParse(process.env);
+
+if (!parsed.success) {
+  console.error("Invalid environment variables:", parsed.error.flatten());
+  process.exit(1);
+}
+
+export const settings = parsed.data;

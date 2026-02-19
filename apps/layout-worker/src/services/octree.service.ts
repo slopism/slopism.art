@@ -1,0 +1,136 @@
+import { prisma } from "../plugins/db.js";
+import type { OctreeCell } from "../octree/build.js";
+
+/**
+ * Write octree cells to the OctreeNode table.
+ * Clears existing rows and writes the full tree.
+ */
+export async function writeOctreeNodes(root: OctreeCell): Promise<void> {
+  const rows = flattenTree(root, null);
+
+  if (rows.length === 0) return;
+
+  // Delete all existing octree nodes and recreate
+  await prisma.$transaction([
+    prisma.octreeNode.deleteMany(),
+    ...rows.map((row) =>
+      prisma.octreeNode.create({ data: row }),
+    ),
+  ]);
+}
+
+/**
+ * Incrementally update specific octree nodes.
+ * Only updates cells whose IDs are in the affectedCells set.
+ */
+export async function updateOctreeNodes(
+  root: OctreeCell,
+  affectedCells: Set<string>,
+): Promise<void> {
+  const allRows = flattenTree(root, null);
+  const affected = allRows.filter((r) =>
+    affectedCells.has(cellIdFromDbId(r.id)),
+  );
+
+  if (affected.length === 0) return;
+
+  await prisma.$transaction(
+    affected.map((row) =>
+      prisma.octreeNode.upsert({
+        where: { id: row.id },
+        update: {
+          centroidX: row.centroidX,
+          centroidY: row.centroidY,
+          centroidZ: row.centroidZ,
+          spread: row.spread,
+          nodeCount: row.nodeCount,
+          geometricError: row.geometricError,
+          activity: row.activity,
+          data: row.data,
+        },
+        create: row,
+      }),
+    ),
+  );
+}
+
+/**
+ * Read the existing octree root from DB (for incremental updates).
+ */
+export async function readOctreeRoot(): Promise<boolean> {
+  const root = await prisma.octreeNode.findFirst({
+    where: { level: 0 },
+  });
+  return root !== null;
+}
+
+interface OctreeNodeRow {
+  id: string;
+  parentId: string | null;
+  level: number;
+  boundMinX: number;
+  boundMinY: number;
+  boundMinZ: number;
+  boundMaxX: number;
+  boundMaxY: number;
+  boundMaxZ: number;
+  geometricError: number;
+  centroidX: number;
+  centroidY: number;
+  centroidZ: number;
+  spread: number;
+  nodeCount: number;
+  activity: number;
+  data: object;
+}
+
+function flattenTree(
+  cell: OctreeCell,
+  parentId: string | null,
+): OctreeNodeRow[] {
+  const rows: OctreeNodeRow[] = [];
+  const dbId = dbIdFromCellId(cell.cellId);
+
+  rows.push({
+    id: dbId,
+    parentId,
+    level: cell.level,
+    boundMinX: cell.bounds.minX,
+    boundMinY: cell.bounds.minY,
+    boundMinZ: cell.bounds.minZ,
+    boundMaxX: cell.bounds.maxX,
+    boundMaxY: cell.bounds.maxY,
+    boundMaxZ: cell.bounds.maxZ,
+    geometricError: cell.geometricError,
+    centroidX: cell.centroid.x,
+    centroidY: cell.centroid.y,
+    centroidZ: cell.centroid.z,
+    spread: cell.spread,
+    nodeCount: cell.nodeCount,
+    activity: cell.activity,
+    data: {
+      nodeIds: cell.nodeIds,
+      isLeaf: !cell.children || cell.children.length === 0,
+    },
+  });
+
+  if (cell.children) {
+    for (const child of cell.children) {
+      rows.push(...flattenTree(child, dbId));
+    }
+  }
+
+  return rows;
+}
+
+/**
+ * Stable mapping from cell path IDs to deterministic DB IDs.
+ * Uses the cellId directly — "root", "root-0", "root-0-3", etc.
+ */
+function dbIdFromCellId(cellId: string): string {
+  return `octree_${cellId}`;
+}
+
+function cellIdFromDbId(dbId: string): string {
+  return dbId.replace(/^octree_/, "");
+}
