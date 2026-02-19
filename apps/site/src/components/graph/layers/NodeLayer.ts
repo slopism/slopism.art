@@ -17,8 +17,8 @@ import { createSoftParticleTexture } from "../utils/softParticleTexture";
 
 /** Max nodes we'll ever render. */
 const MAX_NODES = 120_000;
-const BASE_NODE_SIZE = 1.8;
-const NODE_OPACITY = 0.9;
+const BASE_NODE_SIZE = 1.2;
+const NODE_OPACITY = 0.85;
 
 export class NodeLayer {
   private points: THREE.Points | null = null;

@@ -6,7 +6,7 @@ export const COLORS = {
   gold: 0xd4a82a,
   goldDim: 0x9a7a1a,
   edgeTeal: 0x091418,
-  nodeTeal: 0x8accc6,
+  nodeTeal: 0xb8e0d8,
   muted: 0x8a8678,
 } as const;
 

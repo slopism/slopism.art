@@ -12,12 +12,12 @@ import * as THREE from "three";
  * ONE draw call via THREE.LineSegments.
  */
 
-const IMPOSTOR_COLOR = 0x354858;
-const IMPOSTOR_ALPHA = 0.12;
-const K_NEIGHBORS = 10;
+const IMPOSTOR_COLOR = 0x283848;
+const IMPOSTOR_ALPHA = 0.10;
+const K_NEIGHBORS = 12;
 const SUBDIVISIONS = 8;
-const FAN_COUNT = 4;
-const NOISE_AMP = 0.2; // fraction of edge length
+const FAN_COUNT = 6;
+const NOISE_AMP = 0.25; // fraction of edge length
 
 export class ImpostorLayer {
   private mesh: THREE.LineSegments | null = null;
@@ -95,7 +95,11 @@ export class ImpostorLayer {
 
 type Vec3 = { x: number; y: number; z: number };
 
-/** Build kNN proximity graph. Returns deduplicated [i,j] pairs. */
+/**
+ * Build kNN proximity graph with adaptive distance cutoff.
+ * Returns deduplicated [i,j] pairs. Only connects points within
+ * a distance threshold to prevent long inter-cluster bridges.
+ */
 function buildKNN(pts: Vec3[], k: number): [number, number][] {
   const n = pts.length;
   const seen = new Set<number>();
@@ -104,22 +108,40 @@ function buildKNN(pts: Vec3[], k: number): [number, number][] {
   // Pre-allocate distance array
   const dists = new Float64Array(n);
 
+  // Compute median kNN distance for adaptive threshold
+  const sampleDistances: number[] = [];
+  const sampleCount = Math.min(100, n);
+  const step = Math.max(1, Math.floor(n / sampleCount));
+  for (let i = 0; i < n; i += step) {
+    const px = pts[i].x, py = pts[i].y, pz = pts[i].z;
+    for (let j = 0; j < n; j++) {
+      const dx = pts[j].x - px, dy = pts[j].y - py, dz = pts[j].z - pz;
+      dists[j] = dx * dx + dy * dy + dz * dz;
+    }
+    dists[i] = Infinity;
+    const nearest = partialArgMin(dists, k);
+    if (nearest.length > 0) sampleDistances.push(dists[nearest[nearest.length - 1]]);
+  }
+  sampleDistances.sort((a, b) => a - b);
+  // Max distance = 3x the 75th percentile kNN distance (generous but clips outliers)
+  const p75 = sampleDistances[Math.floor(sampleDistances.length * 0.75)] ?? Infinity;
+  const maxDist2 = p75 * 9; // 3x distance = 9x squared
+
   for (let i = 0; i < n; i++) {
     const px = pts[i].x, py = pts[i].y, pz = pts[i].z;
 
-    // Compute squared distances to all other points
     for (let j = 0; j < n; j++) {
       const dx = pts[j].x - px;
       const dy = pts[j].y - py;
       const dz = pts[j].z - pz;
       dists[j] = dx * dx + dy * dy + dz * dz;
     }
-    dists[i] = Infinity; // exclude self
+    dists[i] = Infinity;
 
-    // Find k nearest via partial selection
     const nearest = partialArgMin(dists, k);
 
     for (const j of nearest) {
+      if (dists[j] > maxDist2) continue; // skip long bridges
       const key = i < j ? i * n + j : j * n + i;
       if (!seen.has(key)) {
         seen.add(key);
