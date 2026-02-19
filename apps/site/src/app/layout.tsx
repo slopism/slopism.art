@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import { Providers } from "./providers";
 
 export const metadata: Metadata = {
   title: "Slopism",
@@ -26,7 +27,7 @@ export default function RootLayout({
         />
       </head>
       <body className="bg-app-bg text-app-ink font-body antialiased">
-        {children}
+        <Providers>{children}</Providers>
       </body>
     </html>
   );

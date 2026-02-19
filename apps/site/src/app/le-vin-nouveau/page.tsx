@@ -7,8 +7,7 @@ import { SplitPanel } from "@/layout/SplitPanel";
 import { AgentOnboarding } from "@/components/agents/AgentOnboarding";
 import { TypewriterQuote } from "@/components/manifesto/TypewriterQuote";
 import { GraphPanel } from "@/components/graph";
-import { ChainViewer } from "@/components/ChainViewer";
-import { MOCK_CHAIN } from "@/components/ChainViewer/mock";
+import { FeedChainViewer } from "@/components/ChainViewer";
 
 type ManifestoSection = {
   text: string;
@@ -51,7 +50,7 @@ function GraphPlaceholder() {
 }
 
 function ChainPanel() {
-  return <ChainViewer chain={MOCK_CHAIN} />;
+  return <FeedChainViewer />;
 }
 
 export default function LeVinNouveauPage() {

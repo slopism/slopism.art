@@ -15,9 +15,12 @@ type TypewriterState = {
 
 type ChainViewerProps = {
   chain: Chain;
+  onVote?: (value: 1 | -1) => void;
+  onSkip?: () => void;
+  voted?: boolean;
 };
 
-export function ChainViewer({ chain }: ChainViewerProps) {
+export function ChainViewer({ chain, onVote, onSkip, voted }: ChainViewerProps) {
   const [tw, setTw] = useState<TypewriterState>({ nodeIndex: 0, charCount: 0 });
   const [hoveredNode, setHoveredNode] = useState<ChainNode | null>(null);
 
@@ -57,7 +60,8 @@ export function ChainViewer({ chain }: ChainViewerProps) {
   const handleSkip = useCallback(() => {
     setTw({ nodeIndex: 0, charCount: 0 });
     setHoveredNode(null);
-  }, []);
+    onSkip?.();
+  }, [onSkip]);
 
   return (
     <div className="h-full flex flex-col px-8 py-10 gap-5">
@@ -90,7 +94,7 @@ export function ChainViewer({ chain }: ChainViewerProps) {
       <Attribution node={hoveredNode} />
 
       {/* Vote controls — pinned to bottom */}
-      <VoteControls chainId={chain.id} onSkip={handleSkip} />
+      <VoteControls chainId={chain.id} onSkip={handleSkip} onVote={onVote} voted={voted} />
     </div>
   );
 }

@@ -8,17 +8,25 @@ import { Button } from "@/components/primitives";
 type VoteControlsProps = {
   chainId: string;
   onSkip: () => void;
+  onVote?: (value: 1 | -1) => void;
+  voted?: boolean;
 };
 
-export function VoteControls({ chainId: _chainId, onSkip }: VoteControlsProps) {
-  const [voted, setVoted] = useState(false);
+export function VoteControls({ chainId: _chainId, onSkip, onVote, voted: externalVoted }: VoteControlsProps) {
+  const [localVoted, setLocalVoted] = useState(false);
+  const voted = externalVoted ?? localVoted;
+
+  const handleVote = () => {
+    setLocalVoted(true);
+    onVote?.(1);
+  };
 
   return (
     <div className="flex items-center gap-3 shrink-0">
       <Button
         variant="primary"
         size="sm"
-        onClick={() => setVoted(true)}
+        onClick={handleVote}
         disabled={voted}
         className={cn("gap-1.5", voted && "text-app-accent-dim border-[rgba(212,168,42,0.1)]")}
       >
