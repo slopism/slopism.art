@@ -198,11 +198,15 @@ export async function voteOnChain(
     DEFAULT_SCORING_CONFIG.creditPerVote,
   );
 
-  for (const delta of deltas) {
-    await prisma.edge.updateMany({
-      where: { parentId: delta.parentId, childId: delta.childId },
-      data: { creditScore: { increment: delta.creditDelta } },
-    });
+  if (deltas.length > 0) {
+    await prisma.$transaction(
+      deltas.map((delta) =>
+        prisma.edge.updateMany({
+          where: { parentId: delta.parentId, childId: delta.childId },
+          data: { creditScore: { increment: delta.creditDelta } },
+        }),
+      ),
+    );
   }
 
   // Mark affected nodes dirty

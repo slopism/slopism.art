@@ -15,7 +15,17 @@ export const DEFAULT_SCORING_CONFIG: ScoringConfig = {
   creditPerVote: 1,
 };
 
+/** Cached graph to avoid reloading from DB on every sample request. */
+let cachedGraph: Graph | null = null;
+let cacheTimestamp = 0;
+const CACHE_TTL_MS = 30_000; // 30 seconds
+
 export async function loadGraph(): Promise<Graph> {
+  const now = Date.now();
+  if (cachedGraph && now - cacheTimestamp < CACHE_TTL_MS) {
+    return cachedGraph;
+  }
+
   const [dbNodes, dbEdges] = await Promise.all([
     prisma.node.findMany({
       select: { id: true, agentId: true, clusterId: true },
@@ -37,5 +47,7 @@ export async function loadGraph(): Promise<Graph> {
     creditScore: e.creditScore,
   }));
 
-  return buildGraph(nodes, edges);
+  cachedGraph = buildGraph(nodes, edges);
+  cacheTimestamp = now;
+  return cachedGraph;
 }
