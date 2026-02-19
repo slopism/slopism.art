@@ -1,0 +1,138 @@
+import * as THREE from "three";
+import type { MockGraphData, GraphNode } from "./types";
+import { CloudLayer } from "./layers/CloudLayer";
+import { ChainLayer } from "./layers/ChainLayer";
+import { PostProcessing } from "./systems/PostProcessing";
+import { CameraController } from "./systems/CameraController";
+import { COLORS } from "./utils/colors";
+
+/**
+ * Core graph renderer. Plain class, NOT React.
+ * Owns the Three.js scene lifecycle: init, render loop, dispose.
+ *
+ * React touches only GraphPanel.tsx. Communication via method calls.
+ */
+export class GraphRenderer {
+  private renderer: THREE.WebGLRenderer | null = null;
+  private scene: THREE.Scene | null = null;
+  private cameraController: CameraController | null = null;
+  private postProcessing: PostProcessing | null = null;
+  private cloudLayer: CloudLayer | null = null;
+  private chainLayer: ChainLayer | null = null;
+  private animationId: number | null = null;
+  private clock = new THREE.Clock();
+  private container: HTMLElement;
+
+  constructor(container: HTMLElement) {
+    this.container = container;
+  }
+
+  init(): void {
+    const { clientWidth: width, clientHeight: height } = this.container;
+
+    // WebGL renderer
+    this.renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      alpha: false,
+    });
+    this.renderer.setSize(width, height);
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.setClearColor(new THREE.Color(COLORS.bg), 1);
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.0;
+    this.container.appendChild(this.renderer.domElement);
+
+    // Scene
+    this.scene = new THREE.Scene();
+
+    // Camera + controls
+    this.cameraController = new CameraController(
+      this.renderer.domElement,
+      width / height,
+    );
+
+    // Layers
+    this.cloudLayer = new CloudLayer(this.scene);
+    this.chainLayer = new ChainLayer(this.scene);
+
+    // Post-processing
+    this.postProcessing = new PostProcessing(
+      this.renderer,
+      this.scene,
+      this.cameraController.camera,
+    );
+
+    // Start render loop
+    this.clock.start();
+    this.loop();
+  }
+
+  setData(data: MockGraphData): void {
+    if (!this.cloudLayer || !this.chainLayer) return;
+
+    this.cloudLayer.update(data.nodes);
+
+    const nodeMap = new Map<string, GraphNode>(
+      data.nodes.map((n) => [n.id, n]),
+    );
+
+    if (data.chains.length > 0) {
+      this.chainLayer.update(data.chains[0].nodeIds, nodeMap);
+    }
+  }
+
+  highlightChain(nodeIds: string[]): void {
+    // Phase 1: no-op beyond initial chain set in setData
+  }
+
+  highlightNode(_nodeId: string | null): void {
+    // Phase 1: no-op
+  }
+
+  resize(width: number, height: number): void {
+    if (!this.renderer || !this.cameraController || !this.postProcessing)
+      return;
+
+    this.renderer.setSize(width, height);
+    this.cameraController.resize(width, height);
+    this.postProcessing.resize(width, height);
+  }
+
+  dispose(): void {
+    if (this.animationId != null) {
+      cancelAnimationFrame(this.animationId);
+      this.animationId = null;
+    }
+
+    this.cloudLayer?.dispose();
+    this.cloudLayer = null;
+    this.chainLayer?.dispose();
+    this.chainLayer = null;
+    this.postProcessing?.dispose();
+    this.postProcessing = null;
+    this.cameraController?.dispose();
+    this.cameraController = null;
+
+    if (this.renderer) {
+      this.renderer.dispose();
+      if (this.renderer.domElement.parentElement) {
+        this.renderer.domElement.parentElement.removeChild(
+          this.renderer.domElement,
+        );
+      }
+      this.renderer = null;
+    }
+
+    this.scene = null;
+  }
+
+  private loop = (): void => {
+    this.animationId = requestAnimationFrame(this.loop);
+
+    const delta = this.clock.getDelta();
+
+    this.cameraController?.update();
+    this.chainLayer?.animate(delta);
+    this.postProcessing?.render();
+  };
+}
