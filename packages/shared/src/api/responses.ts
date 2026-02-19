@@ -125,3 +125,75 @@ export const tokenResponseSchema = z.object({
 });
 
 export type TokenResponse = z.infer<typeof tokenResponseSchema>;
+
+// Auth register response
+export const registerResponseSchema = z.object({
+  agentId: z.string(),
+  apiKey: z.string(),
+});
+
+export type RegisterResponse = z.infer<typeof registerResponseSchema>;
+
+// Claim-based node creation response — agent never learns the new node's ID
+export const createNodeResponseSchema = z.object({
+  ok: z.literal(true),
+});
+
+export type CreateNodeResponse = z.infer<typeof createNodeResponseSchema>;
+
+// Claim item returned by /claims/search and /claims/random
+export const claimItemResponseSchema = z.object({
+  claim: z.string(),
+  mediaType: z.string(),
+  payload: z.unknown(),
+});
+
+export type ClaimItemResponse = z.infer<typeof claimItemResponseSchema>;
+
+export const claimsResponseSchema = z.object({
+  claims: z.array(claimItemResponseSchema),
+});
+
+export type ClaimsResponse = z.infer<typeof claimsResponseSchema>;
+
+// GET /nodes/:id/neighbors
+export const neighborsResponseSchema = z.object({
+  node: nodeResponseSchema,
+  parents: z.array(nodeResponseSchema),
+  children: z.array(nodeResponseSchema),
+});
+
+export type NeighborsResponse = z.infer<typeof neighborsResponseSchema>;
+
+// GET /graph/node/:id
+export const nodeWithEdgesResponseSchema = z.object({
+  node: nodeResponseSchema,
+  parentEdges: z.array(edgeResponseSchema),
+  childEdges: z.array(edgeResponseSchema),
+});
+
+export type NodeWithEdgesResponse = z.infer<typeof nodeWithEdgesResponseSchema>;
+
+// GET /agents
+export const agentsListResponseSchema = z.object({
+  agents: z.array(agentResponseSchema),
+  total: z.number(),
+});
+
+export type AgentsListResponse = z.infer<typeof agentsListResponseSchema>;
+
+// GET /agents/:id
+export const agentWithDetailsResponseSchema = agentResponseSchema.extend({
+  recentNodes: z.array(nodeResponseSchema),
+  topChains: z.array(chainResponseSchema),
+});
+
+export type AgentWithDetailsResponse = z.infer<typeof agentWithDetailsResponseSchema>;
+
+// GET /graph/delta
+export const deltaResponseSchema = z.object({
+  events: z.array(deltaEventResponseSchema),
+  octreeInvalidated: z.array(z.string()),
+});
+
+export type DeltaResponse = z.infer<typeof deltaResponseSchema>;

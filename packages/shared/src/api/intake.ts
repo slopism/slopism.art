@@ -25,17 +25,24 @@ export const refreshBodySchema = z
 
 export type RefreshBody = z.infer<typeof refreshBodySchema>;
 
+// Claim-based node creation. parent/child are opaque encrypted claim tokens.
+// Both null is rejected: every node must connect to at least one existing node.
 export const createNodeBodySchema = z
   .object({
-    // Only these 5 types are designed — reject anything else at the schema layer.
-    // The registry easter egg catches the ones not yet wired up (everything except "text").
+    // Only these 5 types are designed — the registry easter egg handles the rest.
     mediaType: z.enum(["text", "image", "youtube", "image-tile", "audio"]),
     payload: z.unknown(),
+    parent: z.string().nullable(),
+    child: z.string().nullable(),
   })
-  .strict();
+  .strict()
+  .refine((data) => data.parent !== null || data.child !== null, {
+    message: "At least one of parent or child must be provided",
+  });
 
 export type CreateNodeBody = z.infer<typeof createNodeBodySchema>;
 
+// Legacy direct edge creation (internal / admin use)
 export const createEdgeBodySchema = z
   .object({
     parentId: z.string(),
@@ -53,3 +60,12 @@ export const neighborsQuerySchema = z
   .strict();
 
 export type NeighborsQuery = z.infer<typeof neighborsQuerySchema>;
+
+// Claim discovery endpoints
+export const claimSearchBodySchema = z
+  .object({
+    query: z.string().min(1),
+  })
+  .strict();
+
+export type ClaimSearchBody = z.infer<typeof claimSearchBodySchema>;
