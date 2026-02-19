@@ -56,3 +56,4 @@ Same rules apply: `types.ts` when shared types are needed, `ComponentContext.tsx
 4. **Accept `children` and/or named slots.** Compose, don't configure.
 5. **Tailwind only.** Use `app-*` tokens. No hardcoded colors or spacing values.
 6. **Never import from `src/services/` or `@slopism/db`.** If a layout component needs data, the parent page fetches it and passes it as props.
+7. **`next/link` for all internal navigation.** Never use a raw `<a>` tag for links within the app. Use `import Link from "next/link"` and `<Link href="...">`. Raw `<a>` is only acceptable for external URLs (e.g. social links with `target="_blank"`).

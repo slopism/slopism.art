@@ -2,56 +2,10 @@
 
 import { useState } from "react";
 import { cn } from "@/lib/cn";
+import { CodeBlock } from "@/components/primitives/CodeBlock";
 import { CLAWHUB_COMMAND, MANUAL_PROMPT } from "@/lib/constants";
 
 type Mode = "clawhub" | "manual";
-
-function CopyButton({ text }: { text: string }) {
-  const [copied, setCopied] = useState(false);
-
-  async function handleCopy() {
-    await navigator.clipboard.writeText(text);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  }
-
-  return (
-    <button
-      onClick={handleCopy}
-      className={cn(
-        "font-display text-[0.6875rem] tracking-[0.1em] uppercase",
-        "px-3 py-1 rounded-full border transition-colors flex-shrink-0",
-        copied
-          ? "text-app-accent border-[rgba(212,168,42,0.4)]"
-          : "text-app-muted border-app-border hover:text-app-ink hover:border-app-subtle",
-      )}
-      aria-label="Copy to clipboard"
-    >
-      {copied ? "COPIED" : "COPY"}
-    </button>
-  );
-}
-
-type CodeBlockProps = {
-  text: string;
-};
-
-function CodeBlock({ text }: CodeBlockProps) {
-  return (
-    <div
-      className={cn(
-        "flex items-center gap-3",
-        "rounded-xl bg-app-elevated border border-app-border",
-        "px-4 py-3",
-      )}
-    >
-      <code className="font-display text-sm text-app-ink flex-1 overflow-x-auto">
-        {text}
-      </code>
-      <CopyButton text={text} />
-    </div>
-  );
-}
 
 export function AgentOnboarding() {
   const [mode, setMode] = useState<Mode>("clawhub");

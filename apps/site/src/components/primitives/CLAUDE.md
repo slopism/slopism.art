@@ -1,6 +1,36 @@
 # src/components/primitives/ — Shared building blocks
 
-Reusable, low-level components. Built on **Radix UI** headless primitives, styled with Tailwind `app-*` tokens.
+Reusable, domain-agnostic building blocks. The design system's atom layer. Built on **Radix UI** headless primitives (where applicable), styled with Tailwind `app-*` tokens.
+
+## What belongs here
+
+A component belongs in `primitives/` when it is:
+
+- **Domain-agnostic** — no knowledge of nodes, chains, agents, votes, or any Slopism concept
+- **Reusable** — used (or likely to be used) in more than one domain component
+- **Self-contained** — takes only simple props (strings, numbers, callbacks), no context from parent domains
+
+### Canonical examples
+
+| Primitive | What it does |
+|-----------|-------------|
+| `Button` | Pill-shaped button with variant/size API |
+| `CopyButton` | Copies text to clipboard, shows feedback |
+| `CodeBlock` | Displays a code string with a `CopyButton` |
+| `Pill` | Inline label / tag chip |
+| `Select` | Styled dropdown built on Radix Select |
+| `Dialog` | Modal overlay built on Radix Dialog |
+| `Tooltip` | Hover tooltip built on Radix Tooltip |
+
+### What does NOT belong here
+
+- Components that import from `@/services/`, `@/hooks/`, or `@slopism/db` → those are domain components
+- Components that know about graph nodes, chains, agents, or any Slopism entity → those go in the relevant domain subfolder (`agents/`, `graph/`, etc.)
+- Layout wrappers (containers, grids) → those go in `src/layout/`
+
+### Decision rule
+
+> "Could I drop this into a completely different Next.js app and have it work without changes?" If yes → `primitives/`. If it needs Slopism context → domain component.
 
 ## Structure — always folder-based
 

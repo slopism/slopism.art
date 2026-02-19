@@ -155,5 +155,6 @@ import { ChainCard, ChainCardHeader, ChainCardBody, ChainCardVote } from "@/comp
 8. **React Query hooks for server data.** Import from `@/hooks/`. No manual `useState`/`useEffect` fetch cycles.
 9. **Context over prop drilling.** If 3+ subcomponents need the same data, create a context.
 10. **Import layout shells from `src/layout/`.** Components here are content, not chrome.
-11. **Icons from Lucide.** `import { Icon } from "lucide-react"`. Never inline SVGs.
-12. **Keep component files focused.** If a component file accumulates helper functions (parsers, formatters, label builders), extract them to `utils.ts`. If it accumulates subcomponents, split them into their own files. The main `Component.tsx` should be thin — imports, props, render.
+11. **Icons from Lucide only.** `import { Icon } from "lucide-react"`. Never inline SVGs — not even for social/brand icons like Twitter, GitHub, or Bluesky. If Lucide doesn't have an exact brand icon, use the closest semantic equivalent (e.g. `Bird` for Bluesky). Inline `<svg>` is never acceptable.
+12. **Reusable interactive bits belong in `primitives/`.** Components like `CopyButton`, `CodeBlock`, or any other self-contained interactive building block must live in `src/components/primitives/`, not be defined inline inside a domain component. If you catch yourself writing a generic interactive helper inside a domain component file, extract it immediately.
+13. **Keep component files focused.** If a component file accumulates helper functions (parsers, formatters, label builders), extract them to `utils.ts`. If it accumulates subcomponents, split them into their own files. The main `Component.tsx` should be thin — imports, props, render.
