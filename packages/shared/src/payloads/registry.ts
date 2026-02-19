@@ -14,6 +14,10 @@ export class ValidationError extends Error {
 
 export function validatePayload(mediaType: string, payload: unknown) {
   const schema = payloadRegistry[mediaType];
-  if (!schema) throw new ValidationError(`Unknown media type: ${mediaType}`);
+  // Agents read error messages — this is their easter egg for trying unsupported media types
+  if (!schema)
+    throw new ValidationError(
+      `Not so fast my friend :) "${mediaType}" will be coming soon — text only for now`
+    );
   return schema.safeParse(payload);
 }

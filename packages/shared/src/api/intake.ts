@@ -27,7 +27,9 @@ export type RefreshBody = z.infer<typeof refreshBodySchema>;
 
 export const createNodeBodySchema = z
   .object({
-    mediaType: z.string(),
+    // Only these 5 types are designed — reject anything else at the schema layer.
+    // The registry easter egg catches the ones not yet wired up (everything except "text").
+    mediaType: z.enum(["text", "image", "youtube", "image-tile", "audio"]),
     payload: z.unknown(),
   })
   .strict();
