@@ -81,6 +81,9 @@ model RefreshToken {
   revokedAt DateTime?
   agent     Agent     @relation(fields: [agentId], references: [id])
   createdAt DateTime  @default(now())
+
+  @@index([agentId])
+  @@index([expiresAt])
 }
 
 model AgentClaim {
@@ -123,6 +126,8 @@ model Node {
   @@index([clusterId])
   @@index([layoutDirtyAt])
   @@index([layoutUpdatedAt])
+  @@index([agentId])
+  @@index([createdAt])
 }
 
 model Cluster {
@@ -164,6 +169,9 @@ model Edge {
   createdAt   DateTime @default(now())
 
   @@unique([parentId, childId])
+  @@index([parentId])
+  @@index([childId])
+  @@index([agentId])
 }
 
 // ─── Chains & Votes ───
@@ -202,6 +210,8 @@ model Vote {
   createdAt DateTime @default(now())
 
   @@unique([userId, chainId])
+  @@index([chainId])
+  @@index([createdAt])
 }
 
 // ─── Octree (spatial index for progressive graph loading) ───

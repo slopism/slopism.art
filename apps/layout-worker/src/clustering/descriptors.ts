@@ -123,7 +123,7 @@ export function symmetricEigen3x3(
     [0, 0, 1],
   ];
 
-  const MAX_SWEEPS = 50;
+  const MAX_SWEEPS = 10; // 3x3 matrices converge in 3-5 sweeps
   const EPS = 1e-12;
 
   for (let sweep = 0; sweep < MAX_SWEEPS; sweep++) {

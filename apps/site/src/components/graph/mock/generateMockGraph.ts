@@ -5,23 +5,7 @@ import type {
   GraphCluster,
   GraphChain,
 } from "../types";
-
-/** Seeded PRNG (mulberry32). Same seed = same output. */
-function mulberry32(seed: number) {
-  return () => {
-    seed |= 0;
-    seed = (seed + 0x6d2b79f5) | 0;
-    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-function gaussianSample(rng: () => number): number {
-  const u1 = rng();
-  const u2 = rng();
-  return Math.sqrt(-2 * Math.log(u1 || 0.001)) * Math.cos(2 * Math.PI * u2);
-}
+import { mulberry32, gaussianSample } from "../utils/prng";
 
 const CLUSTER_LABELS = [
   "genesis",

@@ -3,8 +3,17 @@ import * as THREE from "three";
 /**
  * Creates a Gaussian falloff texture for soft cloud particles.
  * Radial gradient: solid center fading to fully transparent at edges.
+ *
+ * Textures are cached by size — multiple layers sharing the same size
+ * reuse one GPU upload instead of creating duplicates.
  */
+
+const textureCache = new Map<number, THREE.Texture>();
+
 export function createSoftParticleTexture(size = 128): THREE.Texture {
+  const cached = textureCache.get(size);
+  if (cached) return cached;
+
   const canvas = document.createElement("canvas");
   canvas.width = size;
   canvas.height = size;
@@ -30,5 +39,6 @@ export function createSoftParticleTexture(size = 128): THREE.Texture {
 
   const texture = new THREE.CanvasTexture(canvas);
   texture.needsUpdate = true;
+  textureCache.set(size, texture);
   return texture;
 }

@@ -19,6 +19,9 @@ export class OctreeTraversal {
   private readonly sseThr: number;
   /** Screen factor: canvas height / (2 * tan(fovY/2)). */
   private screenFactor: number;
+  /** Cached root cell ID — invalidated when cache changes. */
+  private cachedRootId: string | null = null;
+  private lastCacheSize = 0;
 
   constructor(canvasHeight: number, fovY: number, sseThr = 16) {
     this.sseThr = sseThr;
@@ -42,20 +45,27 @@ export class OctreeTraversal {
     const renderCells: OctreeCell[] = [];
     const fetchIds: string[] = [];
 
-    // Find root (cell not referenced as anyone's child)
-    const childIdSet = new Set<string>();
-    for (const cell of cells.values()) {
-      for (const cid of cell.childIds) {
-        childIdSet.add(cid);
-      }
+    // Find root — use cached value if cache hasn't changed
+    let root: OctreeCell | null = null;
+    if (this.cachedRootId && cells.size === this.lastCacheSize) {
+      root = cells.get(this.cachedRootId) ?? null;
     }
 
-    let root: OctreeCell | null = null;
-    for (const cell of cells.values()) {
-      if (!childIdSet.has(cell.id)) {
-        root = cell;
-        break;
+    if (!root) {
+      const childIdSet = new Set<string>();
+      for (const cell of cells.values()) {
+        for (const cid of cell.childIds) {
+          childIdSet.add(cid);
+        }
       }
+      for (const cell of cells.values()) {
+        if (!childIdSet.has(cell.id)) {
+          root = cell;
+          break;
+        }
+      }
+      this.cachedRootId = root?.id ?? null;
+      this.lastCacheSize = cells.size;
     }
 
     if (!root) {

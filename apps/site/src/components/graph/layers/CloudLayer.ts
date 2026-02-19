@@ -2,31 +2,15 @@ import * as THREE from "three";
 import type { GraphNode, OctreeCell } from "../types";
 import { COLORS } from "../utils/colors";
 import { createSoftParticleTexture } from "../utils/softParticleTexture";
+import { mulberry32, gaussianSample } from "../utils/prng";
 
 /**
  * Layer 1: The dark amorphous cloud (the slop).
  *
- * Soft particle accumulation — each graph node spawns ~20 cloud particles
+ * Soft particle accumulation — each graph node spawns ~25 cloud particles
  * around it. Thousands of large, nearly-transparent point sprites overlap
  * into an opaque organic shape. ONE draw call via THREE.Points.
  */
-
-/** Seeded PRNG for deterministic cloud generation */
-function mulberry32(seed: number) {
-  return () => {
-    seed |= 0;
-    seed = (seed + 0x6d2b79f5) | 0;
-    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-function gaussSample(rng: () => number): number {
-  const u1 = rng();
-  const u2 = rng();
-  return Math.sqrt(-2 * Math.log(u1 || 0.001)) * Math.cos(2 * Math.PI * u2);
-}
 
 const CLOUD_PARTICLES_PER_NODE = 25;
 const CLOUD_JITTER = 4.5;
@@ -52,9 +36,9 @@ export class CloudLayer {
     for (const node of nodes) {
       for (let p = 0; p < CLOUD_PARTICLES_PER_NODE; p++) {
         const jitter = CLOUD_JITTER * (0.5 + node.localDensity * 0.5);
-        positions[idx * 3] = node.x + gaussSample(rng) * jitter;
-        positions[idx * 3 + 1] = node.y + gaussSample(rng) * jitter;
-        positions[idx * 3 + 2] = node.z + gaussSample(rng) * jitter;
+        positions[idx * 3] = node.x + gaussianSample(rng) * jitter;
+        positions[idx * 3 + 1] = node.y + gaussianSample(rng) * jitter;
+        positions[idx * 3 + 2] = node.z + gaussianSample(rng) * jitter;
         idx++;
       }
     }
@@ -81,6 +65,8 @@ export class CloudLayer {
       blending: THREE.NormalBlending,
       depthWrite: false,
     });
+
+    this.geometry.computeBoundingSphere();
 
     this.points = new THREE.Points(this.geometry, this.material);
     this.points.renderOrder = 0;
@@ -117,9 +103,9 @@ export class CloudLayer {
       const spread = Math.max(cell.spread, 1);
 
       for (let p = 0; p < count && idx < actualTotal; p++) {
-        positions[idx * 3] = cell.centroid.x + gaussSample(rng) * spread;
-        positions[idx * 3 + 1] = cell.centroid.y + gaussSample(rng) * spread;
-        positions[idx * 3 + 2] = cell.centroid.z + gaussSample(rng) * spread;
+        positions[idx * 3] = cell.centroid.x + gaussianSample(rng) * spread;
+        positions[idx * 3 + 1] = cell.centroid.y + gaussianSample(rng) * spread;
+        positions[idx * 3 + 2] = cell.centroid.z + gaussianSample(rng) * spread;
         idx++;
       }
     }
@@ -142,7 +128,7 @@ export class CloudLayer {
     this.geometry = null;
     this.material?.dispose();
     this.material = null;
-    this.texture?.dispose();
+    // Texture is cached/shared — don't dispose it here
     this.texture = null;
   }
 }

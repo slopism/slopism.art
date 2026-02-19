@@ -9,3 +9,7 @@ export const COLORS = {
   nodeTeal: 0x8accc6,
   muted: 0x8a8678,
 } as const;
+
+/** Pre-computed linear RGB for chain pulse animation (avoids per-frame hex conversion). */
+export const CHAIN_GOLD_RGB = { r: 0.83, g: 0.66, b: 0.16 } as const;
+export const CHAIN_DIM_RGB = { r: 0.15, g: 0.1, b: 0.03 } as const;

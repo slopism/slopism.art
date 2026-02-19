@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { GraphNode } from "../types";
-import { COLORS } from "../utils/colors";
+import { COLORS, CHAIN_GOLD_RGB, CHAIN_DIM_RGB } from "../utils/colors";
 import { createSoftParticleTexture } from "../utils/softParticleTexture";
 
 /**
@@ -184,22 +184,24 @@ export class ChainLayer {
 
     // Illuminate the chain line near the pulse
     if (this.edgeColors && this.vertexT && this.edgeGeometry) {
-      const goldR = 0.83,
-        goldG = 0.66,
-        goldB = 0.16;
-      const dimR = 0.15,
-        dimG = 0.1,
-        dimB = 0.03;
-      const falloff = 0.12; // how wide the glow reaches (in t-space)
+      const { r: gR, g: gG, b: gB } = CHAIN_GOLD_RGB;
+      const { r: dR, g: dG, b: dB } = CHAIN_DIM_RGB;
+      const rangeR = gR - dR, rangeG = gG - dG, rangeB = gB - dB;
+      const invFalloff = 1 / 0.12; // reciprocal avoids per-vertex division
+      const pp = this.pulseProgress;
+      const vt = this.vertexT;
+      const ec = this.edgeColors;
+      const len = vt.length;
 
-      for (let s = 0; s < this.vertexT.length; s++) {
-        const dist = Math.abs(this.vertexT[s] - this.pulseProgress);
-        const brightness = Math.max(0, 1 - dist / falloff);
-        const b2 = brightness * brightness; // quadratic falloff
+      for (let s = 0; s < len; s++) {
+        const dist = Math.abs(vt[s] - pp);
+        const brightness = Math.max(0, 1 - dist * invFalloff);
+        const b2 = brightness * brightness;
+        const off = s * 3;
 
-        this.edgeColors[s * 3] = dimR + (goldR - dimR) * b2;
-        this.edgeColors[s * 3 + 1] = dimG + (goldG - dimG) * b2;
-        this.edgeColors[s * 3 + 2] = dimB + (goldB - dimB) * b2;
+        ec[off] = dR + rangeR * b2;
+        ec[off + 1] = dG + rangeG * b2;
+        ec[off + 2] = dB + rangeB * b2;
       }
 
       this.edgeGeometry.attributes.color.needsUpdate = true;
@@ -223,7 +225,7 @@ export class ChainLayer {
     this.nodeGeometry = null;
     this.nodeMaterial?.dispose();
     this.nodeMaterial = null;
-    this.nodeTexture?.dispose();
+    // Texture is cached/shared — don't dispose it here
     this.nodeTexture = null;
     this.edgeGeometry?.dispose();
     this.edgeGeometry = null;
@@ -235,7 +237,7 @@ export class ChainLayer {
     this.pulseGeometry = null;
     this.pulseMaterial?.dispose();
     this.pulseMaterial = null;
-    this.pulseTexture?.dispose();
+    // Texture is cached/shared — don't dispose it here
     this.pulseTexture = null;
     this.chainPositions = null;
     this.chainNodeCount = 0;

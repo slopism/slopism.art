@@ -12,7 +12,7 @@ export class PostProcessing {
   private composer: EffectComposer;
 
   constructor(
-    private renderer: THREE.WebGLRenderer,
+    renderer: THREE.WebGLRenderer,
     scene: THREE.Scene,
     camera: THREE.PerspectiveCamera,
   ) {

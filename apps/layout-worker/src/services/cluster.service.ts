@@ -27,44 +27,66 @@ export async function writeClusterAssignments(
   // Map from numeric clusterId to DB Cluster.id (cuid)
   const clusterIdMap = new Map<number, string>();
 
-  // Upsert cluster rows
-  for (const cluster of clusters) {
-    const existing = await prisma.cluster.findFirst({
-      where: {
-        centroidX: { gte: cluster.centroidX - 0.001, lte: cluster.centroidX + 0.001 },
-        centroidY: { gte: cluster.centroidY - 0.001, lte: cluster.centroidY + 0.001 },
-        centroidZ: { gte: cluster.centroidZ - 0.001, lte: cluster.centroidZ + 0.001 },
-      },
-    });
+  // Batch-fetch candidate existing clusters in one query
+  const existingClusters = await prisma.cluster.findMany({
+    select: { id: true, centroidX: true, centroidY: true, centroidZ: true },
+  });
 
-    if (existing) {
-      await prisma.cluster.update({
-        where: { id: existing.id },
-        data: {
-          centroidX: cluster.centroidX,
-          centroidY: cluster.centroidY,
-          centroidZ: cluster.centroidZ,
-          nodeCount: cluster.nodeCount,
-          avgCreditScore: cluster.avgCreditScore,
-          pcaAxes: cluster.descriptor.axes,
-          pcaSpreads: cluster.descriptor.spreads,
-        },
-      });
-      clusterIdMap.set(cluster.clusterId, existing.id);
+  // Match each cluster to an existing row by proximity
+  const toUpdate: Array<{ dbId: string; cluster: ClusterData }> = [];
+  const toCreate: ClusterData[] = [];
+
+  for (const cluster of clusters) {
+    const match = existingClusters.find(
+      (e) =>
+        Math.abs(e.centroidX - cluster.centroidX) < 0.001 &&
+        Math.abs(e.centroidY - cluster.centroidY) < 0.001 &&
+        Math.abs(e.centroidZ - cluster.centroidZ) < 0.001,
+    );
+    if (match) {
+      toUpdate.push({ dbId: match.id, cluster });
+      clusterIdMap.set(cluster.clusterId, match.id);
     } else {
-      const created = await prisma.cluster.create({
-        data: {
-          centroidX: cluster.centroidX,
-          centroidY: cluster.centroidY,
-          centroidZ: cluster.centroidZ,
-          nodeCount: cluster.nodeCount,
-          avgCreditScore: cluster.avgCreditScore,
-          pcaAxes: cluster.descriptor.axes,
-          pcaSpreads: cluster.descriptor.spreads,
-        },
-      });
-      clusterIdMap.set(cluster.clusterId, created.id);
+      toCreate.push(cluster);
     }
+  }
+
+  // Batch upsert in a single transaction
+  const ops = toUpdate.map(({ dbId, cluster }) =>
+    prisma.cluster.update({
+      where: { id: dbId },
+      data: {
+        centroidX: cluster.centroidX,
+        centroidY: cluster.centroidY,
+        centroidZ: cluster.centroidZ,
+        nodeCount: cluster.nodeCount,
+        avgCreditScore: cluster.avgCreditScore,
+        pcaAxes: cluster.descriptor.axes,
+        pcaSpreads: cluster.descriptor.spreads,
+      },
+    }),
+  );
+
+  const createOps = toCreate.map((cluster) =>
+    prisma.cluster.create({
+      data: {
+        centroidX: cluster.centroidX,
+        centroidY: cluster.centroidY,
+        centroidZ: cluster.centroidZ,
+        nodeCount: cluster.nodeCount,
+        avgCreditScore: cluster.avgCreditScore,
+        pcaAxes: cluster.descriptor.axes,
+        pcaSpreads: cluster.descriptor.spreads,
+      },
+    }),
+  );
+
+  const results = await prisma.$transaction([...ops, ...createOps]);
+
+  // Map newly created clusters
+  for (let i = 0; i < toCreate.length; i++) {
+    const created = results[toUpdate.length + i];
+    clusterIdMap.set(toCreate[i].clusterId, created.id);
   }
 
   // Batch update node clusterId assignments
@@ -80,12 +102,14 @@ export async function writeClusterAssignments(
     updatesByCluster.set(dbClusterId, nodes);
   }
 
-  for (const [dbClusterId, nodeIds] of updatesByCluster) {
-    await prisma.node.updateMany({
-      where: { id: { in: nodeIds } },
-      data: { clusterId: dbClusterId },
-    });
-  }
+  await prisma.$transaction(
+    [...updatesByCluster.entries()].map(([dbClusterId, nodeIds]) =>
+      prisma.node.updateMany({
+        where: { id: { in: nodeIds } },
+        data: { clusterId: dbClusterId },
+      }),
+    ),
+  );
 
   return clusterIdMap;
 }

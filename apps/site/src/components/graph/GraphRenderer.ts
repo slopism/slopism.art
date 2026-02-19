@@ -159,6 +159,8 @@ export class GraphRenderer {
   }
 
   private loop = (): void => {
+    if (!this.renderer) return; // disposed — stop loop
+
     this.animationId = requestAnimationFrame(this.loop);
 
     const delta = this.clock.getDelta();

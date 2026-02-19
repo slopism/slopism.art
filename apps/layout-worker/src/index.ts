@@ -29,6 +29,19 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+/** Map positioned nodes to octree input format. */
+function toOctreeInput(
+  nodes: { id: string; x: number; y: number; z: number; clusterId: string | null }[],
+) {
+  return nodes.map((n) => ({
+    id: n.id,
+    x: n.x,
+    y: n.y,
+    z: n.z,
+    clusterId: n.clusterId,
+  }));
+}
+
 async function processDirtyNodes(): Promise<number> {
   const dirtyNodes = await fetchDirtyNodes(50);
   if (dirtyNodes.length === 0) return 0;
@@ -116,15 +129,7 @@ async function runOctreeMaintenance(): Promise<void> {
 
   // 5. Build/update octree from all positioned nodes
   const allNodes = await fetchAllPositionedNodes();
-  const octreeInput = allNodes.map((n) => ({
-    id: n.id,
-    x: n.x,
-    y: n.y,
-    z: n.z,
-    clusterId: n.clusterId,
-  }));
-
-  const tree = buildOctree(octreeInput, { maxPerLeaf: OCTREE_MAX_PER_LEAF });
+  const tree = buildOctree(toOctreeInput(allNodes), { maxPerLeaf: OCTREE_MAX_PER_LEAF });
   propagateSummaries(tree);
 
   // 6. Write octree nodes to DB
@@ -152,15 +157,7 @@ async function fastSettleAndBuildOctree(): Promise<boolean> {
   const allNodes = await fetchAllPositionedNodes();
   console.log(`Building octree from ${allNodes.length} positioned nodes`);
 
-  const octreeInput = allNodes.map((n) => ({
-    id: n.id,
-    x: n.x,
-    y: n.y,
-    z: n.z,
-    clusterId: n.clusterId,
-  }));
-
-  const tree = buildOctree(octreeInput, { maxPerLeaf: OCTREE_MAX_PER_LEAF });
+  const tree = buildOctree(toOctreeInput(allNodes), { maxPerLeaf: OCTREE_MAX_PER_LEAF });
   propagateSummaries(tree);
 
   await writeOctreeNodes(tree);

@@ -39,6 +39,7 @@ export class NodeLayer {
       "position",
       new THREE.BufferAttribute(positions, 3),
     );
+    this.geometry.computeBoundingSphere();
 
     this.texture = createSoftParticleTexture(64);
 
@@ -73,7 +74,7 @@ export class NodeLayer {
     this.geometry = null;
     this.material?.dispose();
     this.material = null;
-    this.texture?.dispose();
+    // Texture is cached/shared — don't dispose it here
     this.texture = null;
   }
 }

@@ -67,10 +67,13 @@ export function GraphPanel() {
 
       const results = await Promise.all(newIds.map((id) => fetchChild(id)));
 
-      for (const cell of results) {
+      for (let i = 0; i < results.length; i++) {
+        const cell = results[i];
         if (cell) {
           cellCacheRef.current.set(cell.id, cell);
         }
+        // Always clear from fetching set — failed ids can be retried next traversal
+        fetchingRef.current.delete(newIds[i]);
       }
 
       // Re-run traversal with updated cells

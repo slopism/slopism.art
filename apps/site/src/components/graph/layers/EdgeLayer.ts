@@ -81,6 +81,7 @@ export class EdgeLayer {
       "color",
       new THREE.BufferAttribute(colors.subarray(0, idx * 6), 3),
     );
+    this.geometry.computeBoundingSphere();
 
     this.material = new THREE.LineBasicMaterial({
       vertexColors: true,
