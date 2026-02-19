@@ -18,6 +18,8 @@ const K_NEIGHBORS = 12;
 const SUBDIVISIONS = 8;
 const FAN_COUNT = 6;
 const NOISE_AMP = 0.25; // fraction of edge length
+const MIN_POSITIONS = 200; // skip sparse root (98 pts), allow L1+ (397+ pts)
+const FADE_IN_SPEED = 1.8; // opacity units per second (~600ms to full)
 
 export class ImpostorLayer {
   private mesh: THREE.LineSegments | null = null;
@@ -25,10 +27,14 @@ export class ImpostorLayer {
   private material: THREE.LineBasicMaterial | null = null;
   private baseOpacity = IMPOSTOR_ALPHA;
   private lastHash = 0;
+  private fadeProgress = 0; // 0→1 during fade-in
 
   constructor(private scene: THREE.Scene) {}
 
   updateFromPositions(positions: { x: number; y: number; z: number }[]): void {
+    // Skip sparse initial loads — avoid dim wireframe before dense data arrives
+    if (positions.length < MIN_POSITIONS) return;
+
     // Simple hash to avoid needless rebuilds
     const hash = positions.length * 1000 + Math.round(
       (positions[0]?.x ?? 0) * 100 + (positions[0]?.y ?? 0) * 10,
@@ -39,27 +45,30 @@ export class ImpostorLayer {
   }
 
   private rebuild(positions: { x: number; y: number; z: number }[]): void {
-    if (this.mesh) {
-      this.scene.remove(this.mesh);
-      this.mesh = null;
+    if (positions.length < 10) {
+      // Too few — just clean up
+      if (this.mesh) {
+        this.scene.remove(this.mesh);
+        this.mesh = null;
+      }
+      this.geometry?.dispose();
+      this.material?.dispose();
+      this.geometry = null;
+      this.material = null;
+      return;
     }
-    this.geometry?.dispose();
-    this.material?.dispose();
-    this.geometry = null;
-    this.material = null;
 
-    if (positions.length < 10) return;
-
+    // Build new geometry BEFORE disposing old (atomic swap — no blank frame)
     const knnEdges = buildKNN(positions, K_NEIGHBORS);
     const verts = buildNoisyCurves(positions, knnEdges);
 
-    this.geometry = new THREE.BufferGeometry();
-    this.geometry.setAttribute(
+    const newGeometry = new THREE.BufferGeometry();
+    newGeometry.setAttribute(
       "position",
       new THREE.BufferAttribute(verts, 3),
     );
 
-    this.material = new THREE.LineBasicMaterial({
+    const newMaterial = new THREE.LineBasicMaterial({
       color: IMPOSTOR_COLOR,
       transparent: true,
       opacity: IMPOSTOR_ALPHA,
@@ -67,9 +76,33 @@ export class ImpostorLayer {
       depthWrite: false,
     });
 
-    this.mesh = new THREE.LineSegments(this.geometry, this.material);
-    this.mesh.renderOrder = 0;
-    this.scene.add(this.mesh);
+    const newMesh = new THREE.LineSegments(newGeometry, newMaterial);
+    newMesh.renderOrder = 0;
+
+    // Start invisible — animate() will fade in
+    const isFirstMesh = !this.mesh;
+    if (isFirstMesh) {
+      newMaterial.opacity = 0;
+      this.fadeProgress = 0;
+    }
+
+    // Swap: add new, then remove old
+    this.scene.add(newMesh);
+
+    if (this.mesh) this.scene.remove(this.mesh);
+    this.geometry?.dispose();
+    this.material?.dispose();
+
+    this.geometry = newGeometry;
+    this.material = newMaterial;
+    this.mesh = newMesh;
+  }
+
+  /** Call each frame to drive fade-in animation. */
+  animate(delta: number): void {
+    if (this.fadeProgress >= 1 || !this.material) return;
+    this.fadeProgress = Math.min(1, this.fadeProgress + delta * FADE_IN_SPEED);
+    this.material.opacity = this.fadeProgress * this.baseOpacity;
   }
 
   setVisibility(opacity: number): void {

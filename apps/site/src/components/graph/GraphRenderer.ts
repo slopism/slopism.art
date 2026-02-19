@@ -231,6 +231,8 @@ export class GraphRenderer {
     const delta = this.clock.getDelta();
 
     this.cameraController?.update();
+    this.impostorLayer?.animate(delta);
+    this.nodeLayer?.animate(delta);
     this.chainLayer?.animate(delta);
     this.postProcessing?.render();
   };

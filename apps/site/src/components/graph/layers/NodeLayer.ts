@@ -19,6 +19,7 @@ import { createSoftParticleTexture } from "../utils/softParticleTexture";
 const MAX_NODES = 120_000;
 const BASE_NODE_SIZE = 1.2;
 const NODE_OPACITY = 0.85;
+const FADE_IN_SPEED = 1.8; // match impostor fade
 
 export class NodeLayer {
   private points: THREE.Points | null = null;
@@ -27,6 +28,8 @@ export class NodeLayer {
   private texture: THREE.Texture | null = null;
   private positionAttr: THREE.BufferAttribute | null = null;
   private lastExtent = 0;
+  private fadeProgress = 0;
+  private hasRendered = false;
 
   constructor(private scene: THREE.Scene) {}
 
@@ -107,12 +110,20 @@ export class NodeLayer {
 
   /** Direct path for octree positions — no GraphNode conversion needed. */
   updateFromPositions(positions: OctreeCellPosition[]): void {
-    if (positions.length === 0) {
+    if (positions.length < 100) {
+      // Skip sparse initial loads — avoid scattered dots before dense data arrives
       if (this.geometry) this.geometry.setDrawRange(0, 0);
       return;
     }
 
     if (!this.geometry) this.initGeometry();
+
+    // Start fade-in on first real render
+    if (!this.hasRendered) {
+      this.hasRendered = true;
+      this.fadeProgress = 0;
+      if (this.material) this.material.opacity = 0;
+    }
 
     const buf = (this.positionAttr!.array as Float32Array);
     const count = Math.min(positions.length, MAX_NODES);
@@ -143,6 +154,13 @@ export class NodeLayer {
     }
     this.lastExtent = extent;
     this.geometry!.computeBoundingSphere();
+  }
+
+  /** Call each frame to drive fade-in animation. */
+  animate(delta: number): void {
+    if (this.fadeProgress >= 1 || !this.material || !this.hasRendered) return;
+    this.fadeProgress = Math.min(1, this.fadeProgress + delta * FADE_IN_SPEED);
+    this.material.opacity = this.fadeProgress * NODE_OPACITY;
   }
 
   setVisibility(opacity: number): void {
