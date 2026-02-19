@@ -24,7 +24,7 @@ import type { ClusterData } from "./services/cluster.service.js";
 const DBSCAN_EPS = 50;
 const DBSCAN_MIN_PTS = 3;
 const OCTREE_MAX_PER_LEAF = 200;
-const OCTREE_SAMPLE_BUDGET = 200;
+const OCTREE_SAMPLE_BUDGET = 1000;
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));

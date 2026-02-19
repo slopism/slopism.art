@@ -8,7 +8,7 @@ import { propagateSummaries } from "./octree/summarize.js";
 import { writeOctreeNodes } from "./services/octree.service.js";
 
 const MAX_PER_LEAF = 200;
-const SAMPLE_BUDGET = 200;
+const SAMPLE_BUDGET = 1000;
 
 async function main() {
   console.log("Fetching all positioned nodes...");

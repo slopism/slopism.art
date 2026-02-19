@@ -12,11 +12,17 @@ import * as THREE from "three";
  * ONE draw call via THREE.LineSegments.
  */
 
-const IMPOSTOR_COLOR = 0x283848;
-const IMPOSTOR_ALPHA = 0.10;
-const K_NEIGHBORS = 12;
-const SUBDIVISIONS = 8;
-const FAN_COUNT = 6;
+const IMPOSTOR_ALPHA = 0.16;
+const K_NEIGHBORS = 14;
+const SUBDIVISIONS = 10;
+const FAN_COUNT = 14;
+
+// Base color as linear RGB — dark charcoal-blue with variation per-line
+// Some lines nearly invisible (dark), some clearly visible (lighter) = internal texture
+const BASE_R = 0x0c / 255;
+const BASE_G = 0x14 / 255;
+const BASE_B = 0x1c / 255;
+const COLOR_VARIATION = 0.7; // ±70% — wide range: near-black to visible blue-gray
 const NOISE_AMP = 0.25; // fraction of edge length
 const MIN_POSITIONS = 200; // skip sparse root (98 pts), allow L1+ (397+ pts)
 const FADE_IN_SPEED = 1.8; // opacity units per second (~600ms to full)
@@ -60,16 +66,20 @@ export class ImpostorLayer {
 
     // Build new geometry BEFORE disposing old (atomic swap — no blank frame)
     const knnEdges = buildKNN(positions, K_NEIGHBORS);
-    const verts = buildNoisyCurves(positions, knnEdges);
+    const { positions: verts, colors } = buildNoisyCurves(positions, knnEdges);
 
     const newGeometry = new THREE.BufferGeometry();
     newGeometry.setAttribute(
       "position",
       new THREE.BufferAttribute(verts, 3),
     );
+    newGeometry.setAttribute(
+      "color",
+      new THREE.BufferAttribute(colors, 3),
+    );
 
     const newMaterial = new THREE.LineBasicMaterial({
-      color: IMPOSTOR_COLOR,
+      vertexColors: true,
       transparent: true,
       opacity: IMPOSTOR_ALPHA,
       blending: THREE.NormalBlending,
@@ -212,15 +222,17 @@ function partialArgMin(arr: Float64Array, k: number): number[] {
 
 /**
  * For each kNN edge, generate FAN_COUNT noisy curves with
- * SUBDIVISIONS segments each. Returns LineSegments vertex buffer.
+ * SUBDIVISIONS segments each. Returns LineSegments vertex + color buffers.
+ * Each fan line gets a random brightness shift for internal texture.
  */
 function buildNoisyCurves(
   pts: Vec3[],
   edges: [number, number][],
-): Float32Array {
+): { positions: Float32Array; colors: Float32Array } {
   // Each edge → FAN_COUNT curves → SUBDIVISIONS segments → 2 verts → 3 floats
   const maxVerts = edges.length * FAN_COUNT * SUBDIVISIONS * 2 * 3;
-  const buf = new Float32Array(maxVerts);
+  const posBuf = new Float32Array(maxVerts);
+  const colBuf = new Float32Array(maxVerts);
   let off = 0;
 
   for (const [ai, bi] of edges) {
@@ -236,6 +248,13 @@ function buildNoisyCurves(
 
     for (let f = 0; f < FAN_COUNT; f++) {
       const seed = ai * 997 + bi * 7 + f * 31;
+
+      // Per-fan brightness variation — creates internal texture
+      const brightnessShift = 1.0 + noise(seed + 5000) * COLOR_VARIATION;
+      const r = Math.min(1, BASE_R * brightnessShift);
+      const g = Math.min(1, BASE_G * brightnessShift);
+      const b_ = Math.min(1, BASE_B * brightnessShift);
+
       let prevX = a.x, prevY = a.y, prevZ = a.z;
 
       for (let s = 1; s <= SUBDIVISIONS; s++) {
@@ -254,15 +273,23 @@ function buildNoisyCurves(
           z += frame.pz * n1 + frame.qz * n2;
         }
 
-        // LineSegments pair: prev → current
-        buf[off++] = prevX; buf[off++] = prevY; buf[off++] = prevZ;
-        buf[off++] = x;     buf[off++] = y;     buf[off++] = z;
+        // LineSegments pair: prev → current (position)
+        posBuf[off] = prevX; posBuf[off + 1] = prevY; posBuf[off + 2] = prevZ;
+        posBuf[off + 3] = x;  posBuf[off + 4] = y;    posBuf[off + 5] = z;
+        // Same pair (color)
+        colBuf[off] = r; colBuf[off + 1] = g; colBuf[off + 2] = b_;
+        colBuf[off + 3] = r; colBuf[off + 4] = g; colBuf[off + 5] = b_;
+        off += 6;
+
         prevX = x; prevY = y; prevZ = z;
       }
     }
   }
 
-  return buf.slice(0, off);
+  return {
+    positions: posBuf.slice(0, off),
+    colors: colBuf.slice(0, off),
+  };
 }
 
 /** Two perpendicular unit vectors to direction (dx,dy,dz). */

@@ -17,8 +17,8 @@ import { createSoftParticleTexture } from "../utils/softParticleTexture";
 
 /** Max nodes we'll ever render. */
 const MAX_NODES = 120_000;
-const BASE_NODE_SIZE = 1.2;
-const NODE_OPACITY = 0.85;
+const BASE_NODE_SIZE = 0.4;
+const NODE_OPACITY = 0.7;
 const FADE_IN_SPEED = 1.8; // match impostor fade
 
 export class NodeLayer {

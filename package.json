@@ -15,6 +15,7 @@
     "db:seed": "turbo db:seed"
   },
   "devDependencies": {
+    "playwright": "^1.58.2",
     "turbo": "^2.4.0",
     "typescript": "^5.7.0"
   },

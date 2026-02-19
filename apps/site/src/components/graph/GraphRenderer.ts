@@ -1,7 +1,6 @@
 import * as THREE from "three";
 import type { MockGraphData, GraphNode, OctreeCell, OctreeCellPosition } from "./types";
 import type { FrustumTest } from "./systems/OctreeTraversal";
-import { CloudLayer } from "./layers/CloudLayer";
 import { EdgeLayer } from "./layers/EdgeLayer";
 import { NodeLayer } from "./layers/NodeLayer";
 import { ImpostorLayer } from "./layers/ImpostorLayer";
@@ -21,7 +20,6 @@ export class GraphRenderer {
   private scene: THREE.Scene | null = null;
   private cameraController: CameraController | null = null;
   private postProcessing: PostProcessing | null = null;
-  private cloudLayer: CloudLayer | null = null;
   private impostorLayer: ImpostorLayer | null = null;
   private edgeLayer: EdgeLayer | null = null;
   private nodeLayer: NodeLayer | null = null;
@@ -63,7 +61,6 @@ export class GraphRenderer {
     );
 
     // Layers (render order: impostor 0, edges 1, nodes 2, chain 9-11, labels 12)
-    this.cloudLayer = new CloudLayer(this.scene);
     this.impostorLayer = new ImpostorLayer(this.scene);
     this.edgeLayer = new EdgeLayer(this.scene);
     this.nodeLayer = new NodeLayer(this.scene);
@@ -83,14 +80,13 @@ export class GraphRenderer {
   }
 
   setData(data: MockGraphData): void {
-    if (!this.cloudLayer || !this.edgeLayer || !this.nodeLayer || !this.chainLayer)
+    if (!this.edgeLayer || !this.nodeLayer || !this.chainLayer)
       return;
 
     const nodeMap = new Map<string, GraphNode>(
       data.nodes.map((n) => [n.id, n]),
     );
 
-    this.cloudLayer.update(data.nodes);
     this.edgeLayer.update(data.edges, nodeMap);
     this.nodeLayer.update(data.nodes);
     this.labelLayer?.update(data.clusters);
@@ -102,7 +98,7 @@ export class GraphRenderer {
 
   /**
    * Set positions from additive LOD octree cells.
-   * ALL positions → CloudLayer (dense mass).
+   * ALL positions → ImpostorLayer (fibrous wireframe mass).
    * Boundary-only positions → NodeLayer (contour dots).
    */
   setPositions(positions: OctreeCellPosition[]): void {
@@ -111,9 +107,8 @@ export class GraphRenderer {
     // Impostor wireframe creates the fibrous dark mass
     this.impostorLayer.updateFromPositions(positions);
 
-    // Boundary dots trace cluster contours with bright sparkle
-    const boundary = positions.filter((p) => p.isBoundary);
-    this.nodeLayer.updateFromPositions(boundary.length > 0 ? boundary : positions);
+    // All positions as small constellation dots
+    this.nodeLayer.updateFromPositions(positions);
 
     // Build node map lazily for edge rendering (only when setEdges is called)
     this.currentPositions = positions;
@@ -193,8 +188,6 @@ export class GraphRenderer {
       this.animationId = null;
     }
 
-    this.cloudLayer?.dispose();
-    this.cloudLayer = null;
     this.impostorLayer?.dispose();
     this.impostorLayer = null;
     this.edgeLayer?.dispose();

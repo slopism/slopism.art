@@ -90,15 +90,8 @@ export function GraphPanel() {
       renderer.setPositions(allPositions);
       lastRenderedVersionRef.current = visibleVersionRef.current;
 
-      // Fetch edges once loading settles
-      if (
-        fetchingRef.current.size === 0 &&
-        edgesFetchedForVersionRef.current !== visibleVersionRef.current &&
-        allPositions.length <= 10_000
-      ) {
-        edgesFetchedForVersionRef.current = visibleVersionRef.current;
-        fetchEdges(allPositions.map((p) => p.id), renderer);
-      }
+      // TODO: fetch edges only when zoomed in to street level.
+      // Disabled at galaxy zoom — impostor wireframe substitutes for real edges.
     }
   }, []);
 

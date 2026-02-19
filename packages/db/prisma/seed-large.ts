@@ -14,12 +14,12 @@
 import { createHash, randomBytes } from "crypto";
 import { prisma } from "../src/index";
 
-const TOTAL_NODES = 100_000;
-const TOTAL_AGENTS = 100;
-const NUM_CLUSTERS = 20;
+const TOTAL_NODES = 10_000;
+const TOTAL_AGENTS = 30;
+const NUM_CLUSTERS = 12;
 const INTRA_EDGES_PER_NODE = 3; // avg edges within cluster per node
 const BRIDGE_EDGE_RATIO = 0.02; // fraction of total edges that are cross-cluster
-const BATCH_SIZE = 5000;
+const BATCH_SIZE = 2000;
 
 // ── Seeded PRNG (mulberry32) ──────────────────────────────────
 
@@ -349,9 +349,9 @@ async function main() {
 
   // Check if large seed already ran
   const existingCount = await prisma.node.count();
-  if (existingCount > 10_000) {
-    console.log(`Database already has ${existingCount} nodes. Skipping large seed.`);
-    console.log("To re-run, truncate the node table first.");
+  if (existingCount >= TOTAL_NODES) {
+    console.log(`Database already has ${existingCount} nodes (target: ${TOTAL_NODES}). Skipping.`);
+    console.log("To re-run: npx prisma db push --force-reset && npx tsx prisma/seed-large.ts");
     return;
   }
 
