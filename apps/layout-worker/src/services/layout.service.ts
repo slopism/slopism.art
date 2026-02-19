@@ -135,3 +135,25 @@ export async function writePositions(
     ),
   );
 }
+
+/**
+ * Bulk-clear dirty flags for nodes that already have positions.
+ * Sets layoutUpdatedAt so octree maintenance picks them up.
+ * Returns the number of nodes cleared.
+ */
+export async function bulkClearDirtyFlags(): Promise<number> {
+  const now = new Date();
+  const result = await prisma.node.updateMany({
+    where: {
+      layoutDirtyAt: { not: null },
+      layoutX: { not: null },
+      layoutY: { not: null },
+      layoutZ: { not: null },
+    },
+    data: {
+      layoutDirtyAt: null,
+      layoutUpdatedAt: now,
+    },
+  });
+  return result.count;
+}

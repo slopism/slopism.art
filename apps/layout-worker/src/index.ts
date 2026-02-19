@@ -3,6 +3,7 @@ import {
   fetchDirtyNodes,
   fetchNeighborhood,
   writePositions,
+  bulkClearDirtyFlags,
 } from "./services/layout.service.js";
 import {
   fetchSettledNodes,
@@ -135,11 +136,58 @@ async function runOctreeMaintenance(): Promise<void> {
   );
 }
 
+/**
+ * Fast-settle pre-positioned nodes and build octree directly.
+ * Skips simulation (positions from seed are good) and DBSCAN
+ * (clusters already assigned by seed). Just clears dirty flags
+ * and builds the octree from all positioned nodes.
+ */
+async function fastSettleAndBuildOctree(): Promise<boolean> {
+  const cleared = await bulkClearDirtyFlags();
+  if (cleared === 0) return false;
+
+  console.log(`Fast-settled ${cleared} pre-positioned nodes`);
+
+  // Build octree directly from all positioned nodes (skip DBSCAN)
+  const allNodes = await fetchAllPositionedNodes();
+  console.log(`Building octree from ${allNodes.length} positioned nodes`);
+
+  const octreeInput = allNodes.map((n) => ({
+    id: n.id,
+    x: n.x,
+    y: n.y,
+    z: n.z,
+    clusterId: n.clusterId,
+  }));
+
+  const tree = buildOctree(octreeInput, { maxPerLeaf: OCTREE_MAX_PER_LEAF });
+  propagateSummaries(tree);
+
+  await writeOctreeNodes(tree);
+
+  lastOctreePass = new Date();
+  console.log(
+    `Octree build complete: ${allNodes.length} nodes in tree`,
+  );
+  return true;
+}
+
 async function main(): Promise<void> {
   console.log("layout-worker started");
   console.log(
     `Config: poll=${settings.POLL_INTERVAL_MS}ms, iterations=${settings.SIMULATION_ITERATIONS}, baseMass=${settings.BASE_MASS}`,
   );
+
+  // Fast-settle: if many pre-positioned dirty nodes exist (e.g. after seed),
+  // clear their dirty flags and build octree without simulation.
+  try {
+    const didFastSettle = await fastSettleAndBuildOctree();
+    if (didFastSettle) {
+      console.log("Fast-settle complete. Entering normal loop.");
+    }
+  } catch (err) {
+    console.error("Error in fast-settle:", err);
+  }
 
   while (true) {
     try {
