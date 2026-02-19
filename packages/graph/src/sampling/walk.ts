@@ -2,16 +2,24 @@ import type Graph from "graphology";
 import type { Walk, WalkOptions } from "../types";
 
 function weightedRandom(candidates: { target: string; weight: number }[]): string {
-  const totalWeight = candidates.reduce((sum, c) => sum + Math.max(c.weight, 0), 0);
+  // Single pass: accumulate total weight, clamping negatives to zero
+  let totalWeight = 0;
+  for (let i = 0; i < candidates.length; i++) {
+    const w = candidates[i].weight;
+    if (w > 0) totalWeight += w;
+  }
 
   if (totalWeight === 0) {
     return candidates[Math.floor(Math.random() * candidates.length)].target;
   }
 
   let r = Math.random() * totalWeight;
-  for (const c of candidates) {
-    r -= Math.max(c.weight, 0);
-    if (r <= 0) return c.target;
+  for (let i = 0; i < candidates.length; i++) {
+    const w = candidates[i].weight;
+    if (w > 0) {
+      r -= w;
+      if (r <= 0) return candidates[i].target;
+    }
   }
 
   return candidates[candidates.length - 1].target;

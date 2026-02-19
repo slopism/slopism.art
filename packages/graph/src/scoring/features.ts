@@ -56,9 +56,10 @@ export function extractFeatures(
   agentIds: string[],
   chainLength: number,
 ): ChainFeatures {
+  const coh = coherence(embeddings);
   return {
-    coherence: coherence(embeddings),
-    surprise: surprise(embeddings),
+    coherence: coh,
+    surprise: 1 - coh,
     arc: arc(embeddings),
     clusterDiversity: clusterDiversity(clusterIds),
     agentMix: agentMix(agentIds, chainLength),

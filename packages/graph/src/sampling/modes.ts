@@ -1,36 +1,45 @@
 import type Graph from "graphology";
 
-export function hotStartNode(graph: Graph): string {
-  const nodes: { id: string; totalCredit: number }[] = [];
-
+/** Compute total credit per node. Shared by hot and frontier modes. */
+function computeNodeCredits(graph: Graph): Map<string, number> {
+  const credits = new Map<string, number>();
   graph.forEachNode((nodeId) => {
     let totalCredit = 0;
     graph.forEachEdge(nodeId, (_edge, attrs) => {
       totalCredit += (attrs.creditScore as number) || 0;
     });
-    nodes.push({ id: nodeId, totalCredit });
+    credits.set(nodeId, totalCredit);
   });
+  return credits;
+}
 
-  if (nodes.length === 0) throw new Error("Graph has no nodes");
+export function hotStartNode(graph: Graph): string {
+  const credits = computeNodeCredits(graph);
+  if (credits.size === 0) throw new Error("Graph has no nodes");
 
-  const totalWeight = nodes.reduce((sum, n) => sum + Math.max(n.totalCredit, 0), 0);
+  let totalWeight = 0;
+  for (const credit of credits.values()) {
+    if (credit > 0) totalWeight += credit;
+  }
 
   if (totalWeight === 0) {
-    return nodes[Math.floor(Math.random() * nodes.length)].id;
+    const nodes = graph.nodes();
+    return nodes[Math.floor(Math.random() * nodes.length)];
   }
 
   let r = Math.random() * totalWeight;
-  for (const n of nodes) {
-    r -= Math.max(n.totalCredit, 0);
-    if (r <= 0) return n.id;
+  for (const [id, credit] of credits) {
+    if (credit > 0) {
+      r -= credit;
+      if (r <= 0) return id;
+    }
   }
 
-  return nodes[nodes.length - 1].id;
+  return graph.nodes()[graph.order - 1];
 }
 
 export function newStartNode(graph: Graph, recentNodeIds: string[]): string {
-  const graphNodes = new Set(graph.nodes());
-  const valid = recentNodeIds.filter((id) => graphNodes.has(id));
+  const valid = recentNodeIds.filter((id) => graph.hasNode(id));
 
   if (valid.length === 0) {
     return randomStartNode(graph);
@@ -46,24 +55,20 @@ export function randomStartNode(graph: Graph): string {
 }
 
 export function frontierStartNode(graph: Graph): string {
+  const credits = computeNodeCredits(graph);
+  if (credits.size === 0) throw new Error("Graph has no nodes");
+
   let minCredit = Infinity;
   let candidates: string[] = [];
 
-  graph.forEachNode((nodeId) => {
-    let totalCredit = 0;
-    graph.forEachEdge(nodeId, (_edge, attrs) => {
-      totalCredit += (attrs.creditScore as number) || 0;
-    });
-
-    if (totalCredit < minCredit) {
-      minCredit = totalCredit;
+  for (const [nodeId, credit] of credits) {
+    if (credit < minCredit) {
+      minCredit = credit;
       candidates = [nodeId];
-    } else if (totalCredit === minCredit) {
+    } else if (credit === minCredit) {
       candidates.push(nodeId);
     }
-  });
-
-  if (candidates.length === 0) throw new Error("Graph has no nodes");
+  }
 
   return candidates[Math.floor(Math.random() * candidates.length)];
 }

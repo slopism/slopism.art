@@ -41,11 +41,12 @@ export function sampleFeed(
       candidateCount: 20,
     });
 
+    // Take all unique candidates from this batch, not just the first
     for (const candidate of candidates) {
       if (seen.has(candidate.hash)) continue;
       seen.add(candidate.hash);
       results.push(candidate);
-      break;
+      if (results.length >= count) break;
     }
   }
 
