@@ -6,22 +6,23 @@ import { createSoftParticleTexture } from "../utils/softParticleTexture";
 /**
  * Layer 4: The golden chain (the signal).
  *
- * SEPARATE system on top of everything. The only bright element.
- * Gold nodes (round soft particles) + gold edges (spline)
- * + traveling pulse sphere.
- *
- * Bloom threshold is set so only this layer blooms.
+ * Tiny gold node dots + thin gold line segments + traveling light pulse.
+ * The pulse is a soft glowing sprite, not a solid sphere — feels like
+ * light moving along the path. Bloom makes it glow.
  */
 export class ChainLayer {
   private nodePoints: THREE.Points | null = null;
   private nodeGeometry: THREE.BufferGeometry | null = null;
   private nodeMaterial: THREE.PointsMaterial | null = null;
   private nodeTexture: THREE.Texture | null = null;
-  private edgeLine: THREE.Line | null = null;
+  private edgeLine: THREE.LineSegments | null = null;
   private edgeGeometry: THREE.BufferGeometry | null = null;
   private edgeMaterial: THREE.LineBasicMaterial | null = null;
-  private pulse: THREE.Mesh | null = null;
-  private pulseMaterial: THREE.MeshBasicMaterial | null = null;
+  // Pulse is a single-point sprite, not a mesh — looks like light
+  private pulsePoints: THREE.Points | null = null;
+  private pulseGeometry: THREE.BufferGeometry | null = null;
+  private pulseMaterial: THREE.PointsMaterial | null = null;
+  private pulseTexture: THREE.Texture | null = null;
   private chainPositions: Float32Array | null = null;
   private pulseProgress = 0;
 
@@ -36,7 +37,6 @@ export class ChainLayer {
 
     if (chainNodes.length === 0) return;
 
-    // Gold node points — round particles via texture
     const count = chainNodes.length;
     const positions = new Float32Array(count * 3);
     for (let i = 0; i < count; i++) {
@@ -46,6 +46,7 @@ export class ChainLayer {
     }
     this.chainPositions = positions;
 
+    // Tiny gold node dots
     this.nodeGeometry = new THREE.BufferGeometry();
     this.nodeGeometry.setAttribute(
       "position",
@@ -56,11 +57,11 @@ export class ChainLayer {
 
     this.nodeMaterial = new THREE.PointsMaterial({
       color: new THREE.Color(COLORS.gold),
-      size: 2,
+      size: 0.8,
       sizeAttenuation: true,
       map: this.nodeTexture,
       transparent: true,
-      opacity: 1.0,
+      opacity: 0.9,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
@@ -69,7 +70,7 @@ export class ChainLayer {
     this.nodePoints.renderOrder = 10;
     this.scene.add(this.nodePoints);
 
-    // Gold edge — straight line segments between chain nodes
+    // Thin gold line segments
     if (chainNodes.length >= 2) {
       const linePositions = new Float32Array((chainNodes.length - 1) * 6);
       for (let i = 0; i < chainNodes.length - 1; i++) {
@@ -87,9 +88,9 @@ export class ChainLayer {
         new THREE.BufferAttribute(linePositions, 3),
       );
       this.edgeMaterial = new THREE.LineBasicMaterial({
-        color: new THREE.Color(COLORS.gold),
+        color: new THREE.Color(COLORS.goldDim),
         transparent: true,
-        opacity: 0.9,
+        opacity: 0.2,
       });
 
       this.edgeLine = new THREE.LineSegments(
@@ -100,22 +101,41 @@ export class ChainLayer {
       this.scene.add(this.edgeLine);
     }
 
-    // Traveling pulse sphere
-    this.pulseMaterial = new THREE.MeshBasicMaterial({
+    // Traveling light pulse — soft glowing sprite, not a solid ball
+    this.pulseTexture = createSoftParticleTexture(128);
+    this.pulseGeometry = new THREE.BufferGeometry();
+    this.pulseGeometry.setAttribute(
+      "position",
+      new THREE.BufferAttribute(new Float32Array([0, 0, 0]), 3),
+    );
+
+    this.pulseMaterial = new THREE.PointsMaterial({
       color: new THREE.Color(COLORS.gold),
+      size: 1.5,
+      sizeAttenuation: true,
+      map: this.pulseTexture,
       transparent: true,
       opacity: 1.0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
     });
-    const pulseGeo = new THREE.SphereGeometry(0.3, 8, 8);
-    this.pulse = new THREE.Mesh(pulseGeo, this.pulseMaterial);
-    this.pulse.renderOrder = 11;
-    this.scene.add(this.pulse);
+
+    this.pulsePoints = new THREE.Points(
+      this.pulseGeometry,
+      this.pulseMaterial,
+    );
+    this.pulsePoints.renderOrder = 11;
+    this.scene.add(this.pulsePoints);
     this.pulseProgress = 0;
   }
 
-  /** Advance the traveling pulse along the chain. Called each frame. */
+  /** Advance the traveling light along the chain. Called each frame. */
   animate(deltaSeconds: number): void {
-    if (!this.pulse || !this.chainPositions || this.chainPositions.length < 6)
+    if (
+      !this.pulsePoints ||
+      !this.chainPositions ||
+      this.chainPositions.length < 6
+    )
       return;
 
     const traversalTime = 12;
@@ -138,12 +158,12 @@ export class ChainLayer {
       this.chainPositions[idx * 3 + 2] * (1 - frac) +
       this.chainPositions[next * 3 + 2] * frac;
 
-    this.pulse.position.set(x, y, z);
+    this.pulsePoints.position.set(x, y, z);
 
+    // Gentle brightness pulsing
     if (this.pulseMaterial) {
-      // Gentle glow pulsing — like a firefly moving through
       this.pulseMaterial.opacity =
-        0.7 + Math.sin(this.pulseProgress * Math.PI * 4) * 0.3;
+        0.8 + Math.sin(this.pulseProgress * Math.PI * 6) * 0.2;
     }
   }
 
@@ -156,10 +176,9 @@ export class ChainLayer {
       this.scene.remove(this.edgeLine);
       this.edgeLine = null;
     }
-    if (this.pulse) {
-      this.scene.remove(this.pulse);
-      this.pulse.geometry.dispose();
-      this.pulse = null;
+    if (this.pulsePoints) {
+      this.scene.remove(this.pulsePoints);
+      this.pulsePoints = null;
     }
     this.nodeGeometry?.dispose();
     this.nodeGeometry = null;
@@ -171,8 +190,12 @@ export class ChainLayer {
     this.edgeGeometry = null;
     this.edgeMaterial?.dispose();
     this.edgeMaterial = null;
+    this.pulseGeometry?.dispose();
+    this.pulseGeometry = null;
     this.pulseMaterial?.dispose();
     this.pulseMaterial = null;
+    this.pulseTexture?.dispose();
+    this.pulseTexture = null;
     this.chainPositions = null;
   }
 }
