@@ -1,0 +1,14 @@
+node_modules
+.next
+dist
+*.tsbuildinfo
+.git
+.env
+.env.*
+!.env.example
+copilot
+context
+.coding-standards
+*.md
+!packages/db/prisma/schema.prisma
+.claude
