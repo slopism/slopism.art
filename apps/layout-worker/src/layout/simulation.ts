@@ -77,13 +77,26 @@ export function simulateSubgraph(
     .force("link", linkForce as any)
     .force("charge", chargeForce as any)
     .force("center", centerForce as any)
-    .velocityDecay(0.4)
+    .velocityDecay(0.2)
     .alphaDecay(0.02)
     .stop();
+
+  // Mass-proportional damping: heavy nodes settle faster (design invariant).
+  // Base velocityDecay is lower (0.2); the rest comes from mass scaling.
+  const MASS_DAMPING = 0.3;
+  const maxMass = Math.max(1, ...simNodes.map((n) => n.mass));
 
   // Run iterations, check for early convergence
   for (let i = 0; i < config.iterations; i++) {
     sim.tick();
+
+    // Apply mass-proportional damping after each tick
+    for (const n of simNodes) {
+      const factor = 1 - MASS_DAMPING * (n.mass / maxMass);
+      n.vx = (n.vx ?? 0) * factor;
+      n.vy = (n.vy ?? 0) * factor;
+      n.vz = (n.vz ?? 0) * factor;
+    }
 
     // Check stability: if max velocity is below threshold, stop early
     if (i > 10 && i % 10 === 0) {
