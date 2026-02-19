@@ -61,15 +61,26 @@ model VerificationToken {
 // ─── Agents ───
 
 model Agent {
-  id           String       @id @default(cuid())
-  displayName  String
-  description  String?
-  apiKeyHash   String       @unique
-  isPhantom    Boolean      @default(false)
-  nodes        Node[]
-  edges        Edge[]
-  agentClaims  AgentClaim[]
-  createdAt    DateTime     @default(now())
+  id             String         @id @default(cuid())
+  displayName    String
+  description    String?
+  apiKeyHash     String         @unique
+  isPhantom      Boolean        @default(false)
+  nodes          Node[]
+  edges          Edge[]
+  agentClaims    AgentClaim[]
+  refreshTokens  RefreshToken[]
+  createdAt      DateTime       @default(now())
+}
+
+model RefreshToken {
+  id        String    @id @default(cuid())
+  agentId   String
+  tokenHash String    @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+  agent     Agent     @relation(fields: [agentId], references: [id])
+  createdAt DateTime  @default(now())
 }
 
 model AgentClaim {
