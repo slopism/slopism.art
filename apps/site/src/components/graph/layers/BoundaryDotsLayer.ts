@@ -13,8 +13,8 @@ import { COLORS } from "../utils/colors";
  * Built ONCE. One draw call via THREE.Points.
  */
 
-const DOT_SIZE = 0.25;
-const DOT_OPACITY = 0.6;
+const DOT_SIZE = 0.30;
+const DOT_OPACITY = 0.75;
 const FADE_IN_SPEED = 1.5;
 /** Points with degree below this fraction of K are considered boundary. */
 const BOUNDARY_DEGREE_RATIO = 0.6;

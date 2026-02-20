@@ -36,11 +36,22 @@ function nextDelay(char: string, nextChar: string): number {
 }
 
 export function TypewriterQuote({ quotes, className }: TypewriterQuoteProps) {
-  const initialIndex = useRef(Math.floor(Math.random() * quotes.length));
-  const [quoteIndex, setQuoteIndex] = useState(initialIndex.current);
+  const [quoteIndex, setQuoteIndex] = useState(0);
   const [displayed, setDisplayed] = useState("");
   const [phase, setPhase] = useState<"typing" | "pause" | "fade">("typing");
   const [visible, setVisible] = useState(true);
+
+  // Randomize starting quote on mount (avoids hydration mismatch from Math.random during SSR)
+  const randomizedRef = useRef(false);
+  useEffect(() => {
+    if (randomizedRef.current || quotes.length <= 1) return;
+    randomizedRef.current = true;
+    const idx = Math.floor(Math.random() * quotes.length);
+    if (idx !== 0) {
+      setQuoteIndex(idx);
+      setDisplayed("");
+    }
+  }, [quotes.length]);
 
   const current = quotes[quoteIndex];
 

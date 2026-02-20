@@ -28,7 +28,7 @@ export class GraphRenderer {
   private chainLayer: ChainLayer | null = null;
   private labelLayer: LabelLayer | null = null;
   private animationId: number | null = null;
-  private clock = new THREE.Clock();
+  private timer = new THREE.Timer();
   private container: HTMLElement;
   private currentNodeMap: Map<string, GraphNode> | null = null;
   private currentPositions: OctreeCellPosition[] | null = null;
@@ -78,7 +78,6 @@ export class GraphRenderer {
     );
 
     // Start render loop
-    this.clock.start();
     this.loop();
   }
 
@@ -186,6 +185,7 @@ export class GraphRenderer {
     this.renderer.setSize(width, height);
     this.cameraController.resize(width, height);
     this.postProcessing.resize(width, height);
+    this.fanMassLayer?.updateResolution(width, height);
   }
 
   dispose(): void {
@@ -229,7 +229,8 @@ export class GraphRenderer {
 
     this.animationId = requestAnimationFrame(this.loop);
 
-    const delta = this.clock.getDelta();
+    this.timer.update();
+    const delta = this.timer.getDelta();
 
     this.cameraController?.update();
     this.fanMassLayer?.animate(delta);

@@ -76,8 +76,8 @@ export function GraphPanel() {
    */
   const pushPositionsToRenderer = useCallback(() => {
     const renderer = rendererRef.current;
-    if (!renderer) return;
-    if (visibleVersionRef.current === lastRenderedVersionRef.current) return;
+    if (!renderer) { console.log("[graph] pushPositions: no renderer"); return; }
+    if (visibleVersionRef.current === lastRenderedVersionRef.current) { console.log("[graph] pushPositions: version unchanged", visibleVersionRef.current); return; }
 
     const cells = visibleCellsRef.current;
     const allPositions: OctreeCellPosition[] = [];
@@ -86,6 +86,8 @@ export function GraphPanel() {
         allPositions.push(pos);
       }
     }
+
+    console.log(`[graph] pushPositions: ${cells.length} cells, ${allPositions.length} positions, version ${visibleVersionRef.current}`);
 
     if (allPositions.length > 0) {
       renderer.setPositions(allPositions);
@@ -121,7 +123,10 @@ export function GraphPanel() {
   const runTraversal = useCallback(() => {
     const renderer = rendererRef.current;
     const traversal = traversalRef.current;
-    if (!renderer || !traversal || massBuiltRef.current) return;
+    if (!renderer || !traversal || massBuiltRef.current) {
+      console.log(`[graph] runTraversal skip: renderer=${!!renderer} traversal=${!!traversal} massBuilt=${massBuiltRef.current}`);
+      return;
+    }
 
     const cam = renderer.getCameraPosition();
     const dx = cam.x - lastCamRef.current.x;
@@ -172,6 +177,9 @@ export function GraphPanel() {
         if (cell) {
           cellCacheRef.current.set(cell.id, cell);
           addedAny = true;
+          console.log(`[graph] loadChildren: cached ${cell.id} (L${cell.level}, ${cell.positions.length} pos)`);
+        } else {
+          console.log(`[graph] loadChildren: null result for ${newIds[i]}`);
         }
         fetchingRef.current.delete(newIds[i]);
       }
@@ -185,12 +193,15 @@ export function GraphPanel() {
       if (fetchingRef.current.size === 0 && addedAny) {
         // Check if all root children are cached → stop traversal
         const rootCell = cellCacheRef.current.values().next().value;
+        console.log(`[graph] loadChildren: fetching done. firstCell.level=${rootCell?.level} childIds=${rootCell?.childIds?.length}`);
         if (rootCell && rootCell.level === 0) {
           const allL1Loaded = rootCell.childIds.every(
             (id: string) => cellCacheRef.current.has(id),
           );
+          console.log(`[graph] loadChildren: allL1Loaded=${allL1Loaded} (${cellCacheRef.current.size} cells cached)`);
           if (allL1Loaded) {
             massBuiltRef.current = true;
+            console.log("[graph] L1 fully loaded — stopping traversal");
             if (traversalTimerRef.current) {
               clearInterval(traversalTimerRef.current);
               traversalTimerRef.current = null;
@@ -218,7 +229,14 @@ export function GraphPanel() {
   // When root data arrives, set up additive traversal
   useEffect(() => {
     const renderer = rendererRef.current;
+    console.log(`[graph] root effect: renderer=${!!renderer} root=${!!root} root.positions=${root?.positions?.length}`);
     if (!renderer || !root) return;
+
+    // If mass is already built (re-render / strict mode), don't reset state
+    if (massBuiltRef.current) {
+      console.log("[graph] root effect: mass already built, skipping reset");
+      return;
+    }
 
     usingOctreeRef.current = true;
     cellCacheRef.current.set(root.id, root);
