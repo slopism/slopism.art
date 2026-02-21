@@ -82,6 +82,11 @@ const DEFAULT_GRID_SIZE = 10;
 const DEFAULT_MAX_AREAS = 120;
 const DEFAULT_MAX_BUNDLES = 120;
 const DEFAULT_MAX_SCAFFOLD_POINTS = 2_400;
+const STITCH_WEIGHT_FACTOR = 0.36;
+const BACKFILL_WEIGHT_FLOOR_RATIO = 0.16;
+const MIDPOINT_OFFSET_BASE = 0.03;
+const MIDPOINT_OFFSET_WEIGHT = 0.12;
+const MIDPOINT_OFFSET_MAX_RATIO = 0.18;
 
 export function buildRootTopology(
   bounds: Bounds,
@@ -377,18 +382,22 @@ function getRaisedMidpoint(
   const dy = end.y - start.y;
   const dz = end.z - start.z;
   const length = Math.sqrt(dx * dx + dy * dy + dz * dz);
-  const offset = length * (0.05 + normalizedWeight * 0.2);
+  const offset = Math.min(
+    length * (MIDPOINT_OFFSET_BASE + normalizedWeight * MIDPOINT_OFFSET_WEIGHT),
+    length * MIDPOINT_OFFSET_MAX_RATIO,
+  );
   const cx = mx - center.x;
   const cy = my - center.y;
   const cz = mz - center.z;
   const cLen = Math.sqrt(cx * cx + cy * cy + cz * cz);
   if (cLen < 0.0001) {
-    return { x: mx, y: my + offset, z: mz };
+    return { x: mx, y: my + offset * 0.8, z: mz };
   }
+  const radial = offset * (0.7 + normalizedWeight * 0.25);
   return {
-    x: mx + (cx / cLen) * offset,
-    y: my + (cy / cLen) * offset,
-    z: mz + (cz / cLen) * offset,
+    x: mx + (cx / cLen) * radial,
+    y: my + (cy / cLen) * radial,
+    z: mz + (cz / cLen) * radial,
   };
 }
 
@@ -428,7 +437,10 @@ function stitchDisconnectedComponents(
   const sortedWeights = [...bundles].map((bundle) => bundle.weight).sort((a, b) => b - a);
   const weightMax = sortedWeights[0] ?? 1;
   const medianWeight = sortedWeights[Math.floor(sortedWeights.length * 0.5)] ?? 1;
-  const stitchWeight = Math.max(1, Math.max(weightMax * 0.28, medianWeight * 1.3));
+  const stitchWeight = Math.max(
+    1,
+    Math.max(weightMax * STITCH_WEIGHT_FACTOR, medianWeight * 1.45),
+  );
 
   let stitchIndex = 0;
   for (let c = 1; c < components.length; c++) {
@@ -583,13 +595,17 @@ function ensureConnectedByRealBundles(
     const endPos = { x: end.x, y: end.y, z: end.z };
     const weightNorm = Math.min(1, chosen.weight / topWeight);
     const mid = getRaisedMidpoint(startPos, endPos, center, weightNorm);
+    const boostedWeight = Math.max(
+      chosen.weight,
+      topWeight * BACKFILL_WEIGHT_FLOOR_RATIO,
+    );
 
     result.push({
       id: `bundle_backfill_${chosen.a}_${chosen.b}_${guard}`,
       a: chosen.a,
       b: chosen.b,
       count: chosen.count,
-      weight: chosen.weight,
+      weight: boostedWeight,
       avgCredit: chosen.creditSum / Math.max(chosen.count, 1),
       path: [startPos, mid, endPos],
     });

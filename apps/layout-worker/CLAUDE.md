@@ -192,3 +192,4 @@ See `context/index.md` for the full map. Key sections for this app:
 - `design.md` — Layout and spatial meaning (forces, mass model)
 - `design.md` — Database schema (node position fields, cluster fields, dirty flags)
 - `context/graph.md` — Hierarchical octree, volumetric navigation, live updates
+- `src/octree/CLAUDE.md` — Octree/topology generation contract, connectivity + smoothing rules

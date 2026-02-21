@@ -13,11 +13,12 @@ type FieldSeed = {
 
 const MC_RESOLUTION = 34;
 const MC_MAX_POLYS = 44_000;
-const MC_ISOLATION = 76;
+const MC_ISOLATION = 72;
 const TOPOLOGY_MAX_SEEDS = 680;
 const FALLBACK_MAX_SEEDS = 280;
 const MIN_SEEDS_TO_BUILD = 8;
 const FIT_PADDING = 0.16;
+const CONNECTOR_MIN_WEIGHT = 0.22;
 
 export class TopologyShellLayer {
   private group = new THREE.Group();
@@ -90,7 +91,7 @@ export class TopologyShellLayer {
       marching.addBall(nx, ny, nz, strength, subtract);
     }
 
-    marching.blur(0.32);
+    marching.blur(0.4);
     marching.update();
 
     const sourceGeometry = marching.geometry;
@@ -204,14 +205,15 @@ function buildTopologySeeds(
   areas: GraphAreaLabel[],
 ): FieldSeed[] {
   if (!topology) return [];
-  const seeds: FieldSeed[] = [];
+  const anchorSeeds: FieldSeed[] = [];
+  const detailSeeds: FieldSeed[] = [];
   const bundles = [...(topology.bundles ?? [])].sort((a, b) => b.weight - a.weight);
   const weightMax = Math.max(0.0001, bundles[0]?.weight ?? 1);
   const areaCountMax = Math.max(1, ...areas.map((area) => area.nodeCount));
 
   for (const area of areas) {
     const density = Math.sqrt(Math.max(area.nodeCount, 1) / areaCountMax);
-    seeds.push({
+    anchorSeeds.push({
       x: area.x,
       y: area.y,
       z: area.z,
@@ -225,16 +227,29 @@ function buildTopologySeeds(
     const bundle = bundles[i];
     const w = bundle.weight / weightMax;
     const samples = THREE.MathUtils.clamp(Math.round(5 + w * 13), 5, 18);
+
+    const connectorWeight = Math.max(w, CONNECTOR_MIN_WEIGHT);
+    for (const t of [0, 0.5, 1]) {
+      const p = sampleQuadraticBezier(bundle.path[0], bundle.path[1], bundle.path[2], t);
+      anchorSeeds.push({
+        x: p.x,
+        y: p.y,
+        z: p.z,
+        radiusFactor: 0.022 + connectorWeight * 0.058,
+        strength: 0.42 + connectorWeight * 0.82,
+      });
+    }
+
     for (let s = 0; s < samples; s++) {
       const t = samples === 1 ? 0 : s / (samples - 1);
       const p = sampleQuadraticBezier(bundle.path[0], bundle.path[1], bundle.path[2], t);
       const blend = 1 - Math.abs(0.5 - t) * 2;
-      seeds.push({
+      detailSeeds.push({
         x: p.x,
         y: p.y,
         z: p.z,
-        radiusFactor: 0.02 + w * 0.055 + blend * 0.02,
-        strength: 0.3 + w * 0.95,
+        radiusFactor: 0.018 + w * 0.048 + blend * 0.016,
+        strength: 0.28 + w * 0.82,
       });
     }
   }
@@ -254,7 +269,7 @@ function buildTopologySeeds(
       const t = s / (reinforceSamples - 1);
       const p = sampleQuadraticBezier(bundle.path[0], bundle.path[1], bundle.path[2], t);
       const weakBoost = Math.max(0, 0.24 - w);
-      seeds.push({
+      detailSeeds.push({
         x: p.x,
         y: p.y,
         z: p.z,
@@ -266,7 +281,7 @@ function buildTopologySeeds(
 
   for (let i = 0; i < topology.scaffoldPoints.length; i += 2) {
     const point = topology.scaffoldPoints[i];
-    seeds.push({
+    detailSeeds.push({
       x: point.x,
       y: point.y,
       z: point.z,
@@ -275,13 +290,15 @@ function buildTopologySeeds(
     });
   }
 
-  if (seeds.length <= TOPOLOGY_MAX_SEEDS) return seeds;
-  const stride = Math.ceil(seeds.length / TOPOLOGY_MAX_SEEDS);
-  const sampled: FieldSeed[] = [];
-  for (let i = 0; i < seeds.length && sampled.length < TOPOLOGY_MAX_SEEDS; i += stride) {
-    sampled.push(seeds[i]);
+  const allSeeds = [...anchorSeeds, ...detailSeeds];
+  if (allSeeds.length <= TOPOLOGY_MAX_SEEDS) return allSeeds;
+
+  if (anchorSeeds.length >= TOPOLOGY_MAX_SEEDS) {
+    return downsampleSeeds(anchorSeeds, TOPOLOGY_MAX_SEEDS);
   }
-  return sampled;
+
+  const detailBudget = TOPOLOGY_MAX_SEEDS - anchorSeeds.length;
+  return [...anchorSeeds, ...downsampleSeeds(detailSeeds, detailBudget)];
 }
 
 function buildFallbackSeeds(positions: Position3[]): FieldSeed[] {
@@ -354,4 +371,15 @@ function sampleQuadraticBezier(
     y: uu * a.y + 2 * u * t * b.y + tt * c.y,
     z: uu * a.z + 2 * u * t * b.z + tt * c.z,
   };
+}
+
+function downsampleSeeds(seeds: FieldSeed[], target: number): FieldSeed[] {
+  if (target <= 0 || seeds.length === 0) return [];
+  if (seeds.length <= target) return [...seeds];
+  const stride = Math.ceil(seeds.length / target);
+  const sampled: FieldSeed[] = [];
+  for (let i = 0; i < seeds.length && sampled.length < target; i += stride) {
+    sampled.push(seeds[i]);
+  }
+  return sampled;
 }

@@ -4,25 +4,37 @@ Purpose: debug-only 3D "blanket" shell of global topology and bundle connectivit
 
 ## What it does
 
-- Builds a low-res implicit field from sampled points plus inferred local connections.
-- Extracts one triangulated surface (marching cubes) that wraps nodes and bundles.
-- Renders semi-transparent shell to inspect global shape and connectivity blankets.
-- Controlled by the `contour` layer toggle in the graph telemetry dock.
+- Consumes root `topology + areas` payload from octree API.
+- Converts area centroids + bundle paths into implicit-field seeds.
+- Runs marching cubes to extract one shell mesh + wire overlay.
+- Renders a semi-transparent connectivity blanket for topology debugging.
+- Controlled by the `contour` toggle in graph telemetry dock.
 
 ## Performance constraints
 
 - Must remain cheap enough for mobile/debug sessions.
-- Keep sample budget/resolution capped and avoid per-frame rebuilds.
-- Rebuild only when topology source positions change, not every animation frame.
+- Keep seed budget/resolution capped (`TOPOLOGY_MAX_SEEDS`, `MC_RESOLUTION`).
+- Never rebuild per-frame; rebuild only on topology payload updates.
+- Keep mesh complexity bounded (`MC_MAX_POLYS`).
 
 ## Tuning knobs
 
-- `MAX_SOURCE_POINTS`: more points = tighter blanket, higher rebuild cost.
-- `FIELD_RESOLUTION`: higher = more detail, much higher CPU/GPU cost.
-- `MAX_NEIGHBORS` / edge distance gate: more connections = thicker blanket bridges.
+- `MC_ISOLATION`: higher = thinner shell / easier disconnections; lower = fuller shell.
+- `marching.blur(...)`: higher = smoother blanket, less detail.
+- `TOPOLOGY_MAX_SEEDS`: higher = fidelity, higher rebuild cost.
+- Connector seeding policy in `buildTopologySeeds(...)`: controls bridge survival.
 - Material `opacity` and `renderOrder`: shell readability versus chain/nebula.
+
+## Connectivity safeguards
+
+- Do not downsample all seeds uniformly.
+- Preserve connector anchors from every bundle (start/mid/end).
+- Downsample detail seeds separately from anchors.
+- Keep weak-bundle reinforcement pass; it prevents false visual disconnections.
+
+If payload is connected but shell looks disconnected, check seed budgeting first.
 
 ## Non-goals
 
-- Not exact graph-edge topology (connections are inferred from spatial proximity).
+- Not exact mesh reconstruction of all graph edges.
 - Not for production visual style; this is diagnostic geometry.

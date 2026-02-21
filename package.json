@@ -25,6 +25,7 @@
     "graph:view": "node apps/site/scripts/graph-live-cmd.js viewtoken",
     "graph:check": "node apps/site/scripts/graph-live-cmd.js snap",
     "graph:quit": "node apps/site/scripts/graph-live-cmd.js quit",
+    "graph:regen": "set -a; [ -f ./.env ] && . ./.env; set +a; npm run db:push --workspace=packages/db -- --force-reset && npm run db:seed-large --workspace=packages/db && (cd apps/layout-worker && npx tsx src/rebuild-octree.ts)",
     "db:generate": "turbo db:generate",
     "db:push": "turbo db:push",
     "db:seed": "turbo db:seed"

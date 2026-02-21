@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "crypto";
 
 export const SEED_CONFIG = {
-  totalNodes: 100_000,
+  totalNodes: 30_000,
   totalAgents: 30,
   candidateVariants: 5,
   maxCandidatePool: 120,
@@ -11,9 +11,9 @@ export const SEED_CONFIG = {
   maxStep: 32,
   positionJitter: 2.4,
   secondParentProb: 0.36,
-  mergeProb: 0.18,
+  mergeProb: 0.12,
   shortcutProb: 0.07,
-  branchProb: 0.12,
+  branchProb: 0.2,
   retireWalkerProb: 0.012,
   explorationHopProb: 0.05,
   gridCellSize: 64,
