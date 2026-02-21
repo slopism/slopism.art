@@ -18,13 +18,14 @@ const VALID_COMMANDS = new Set([
   "snapin",
   "snapout",
   "sweep",
+  "viewtoken",
   "quit",
 ]);
 
 function usage() {
   console.log("Usage:");
   console.log(
-    "  node apps/site/scripts/graph-live-cmd.js <reload|shot|snap|zoomin|zoomout|snapin|snapout|sweep|quit> [label]",
+    "  node apps/site/scripts/graph-live-cmd.js <reload|shot|snap|zoomin|zoomout|snapin|snapout|sweep|viewtoken|quit> [arg]",
   );
 }
 

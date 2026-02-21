@@ -1,0 +1,29 @@
+import type { GraphLayerVisibility } from "../GraphRenderer";
+
+export const TRAVERSAL_INTERVAL = 500;
+export const CAMERA_MOVE_THRESHOLD = 5;
+export const LOADING_DEBOUNCE_MS = 2000;
+export const IDLE_DEBOUNCE_MS = 200;
+export const LABEL_POLL_MS = 320;
+export const TELEMETRY_POLL_MS = 180;
+export const MAX_FETCH_PER_TICK = 10;
+export const MAX_VISIBLE_CELLS = 140;
+export const MAX_CACHE_CELLS = 420;
+export const MAX_RENDER_POSITIONS = 3_200;
+export const MAX_ANCHOR_POSITIONS = 1_500;
+export const MAX_DYNAMIC_POSITIONS = MAX_RENDER_POSITIONS - MAX_ANCHOR_POSITIONS;
+
+export const DEFAULT_LAYER_VISIBILITY: GraphLayerVisibility = {
+  nebula: true,
+  chain: true,
+  detail: true,
+  labels: true,
+  nodeTelemetry: true,
+  contour: false,
+};
+
+export type GraphDebugWindow = Window & {
+  __graphDebug?: {
+    applyViewToken: (token: string) => boolean;
+  };
+};

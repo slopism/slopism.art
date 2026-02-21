@@ -66,6 +66,7 @@ export class DetailLayer {
   private activeCount = 0;
   private lastUpdateTime = 0;
   private zoomOpacity = 0;
+  private enabled = true;
 
   constructor(private scene: THREE.Scene) {
     this.initGeometry();
@@ -83,7 +84,14 @@ export class DetailLayer {
     if (!this.material) return;
     this.material.uniforms.uGlobalOpacity.value =
       DEFAULT_DETAIL_OPACITY * this.zoomOpacity;
-    if (this.points) this.points.visible = this.zoomOpacity > 0.0005;
+    if (this.points) this.points.visible = this.enabled && this.zoomOpacity > 0.0005;
+  }
+
+  setEnabled(enabled: boolean): void {
+    this.enabled = enabled;
+    if (this.points) {
+      this.points.visible = this.enabled && this.zoomOpacity > 0.0005;
+    }
   }
 
   private initGeometry(): void {
@@ -139,6 +147,7 @@ export class DetailLayer {
     allPositions: StoredPosition[],
     timestamp: number,
   ): void {
+    if (!this.enabled) return;
     if (timestamp - this.lastUpdateTime < UPDATE_INTERVAL_MS) return;
     this.lastUpdateTime = timestamp;
 
@@ -184,6 +193,7 @@ export class DetailLayer {
 
   /** Increment ages each frame for smooth fade-in. */
   animate(delta: number): void {
+    if (!this.enabled) return;
     if (this.activeCount === 0 || !this.ageAttr) return;
 
     const ageBuf = this.ageAttr.array as Float32Array;

@@ -51,6 +51,7 @@ export class ChainLayer {
   private edgeGeometry: THREE.BufferGeometry | null = null;
   private edgeMaterial: THREE.LineBasicMaterial | null = null;
   private pointScale = 400.0;
+  private visible = true;
 
   constructor(private scene: THREE.Scene) {}
 
@@ -60,6 +61,12 @@ export class ChainLayer {
     if (this.nodeMaterial) {
       this.nodeMaterial.uniforms.uPointScale.value = this.pointScale;
     }
+  }
+
+  setVisible(visible: boolean): void {
+    this.visible = visible;
+    if (this.nodePoints) this.nodePoints.visible = visible;
+    if (this.edgeLine) this.edgeLine.visible = visible;
   }
 
   /** Update from raw 3D positions (octree/DB path). */
@@ -105,6 +112,7 @@ export class ChainLayer {
 
     this.nodePoints = new THREE.Points(this.nodeGeometry, this.nodeMaterial);
     this.nodePoints.renderOrder = 10;
+    this.nodePoints.visible = this.visible;
     this.scene.add(this.nodePoints);
 
     // Chain line — simple amber path
@@ -129,6 +137,7 @@ export class ChainLayer {
 
       this.edgeLine = new THREE.Line(this.edgeGeometry, this.edgeMaterial);
       this.edgeLine.renderOrder = 9;
+      this.edgeLine.visible = this.visible;
       this.scene.add(this.edgeLine);
     }
   }

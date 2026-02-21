@@ -1,36 +1,48 @@
 "use client";
 
 import { useEffect, useRef, useCallback, useState } from "react";
-import { GraphRenderer } from "../GraphRenderer";
+import {
+  GraphRenderer,
+  type GraphTelemetry,
+  type ChainNodeTelemetry,
+  type GraphLayerVisibility,
+} from "../GraphRenderer";
+import { GraphTelemetryDock } from "./GraphTelemetryDock";
 
 import { useGraphData } from "../hooks/useGraphData";
 import { useChainOverlay } from "../hooks/useChainOverlay";
+import { usePointLabels } from "../hooks/usePointLabels";
 import { OctreeTraversal } from "../systems/OctreeTraversal";
 import type { OctreeCell, OctreeCellPosition } from "../types";
+import { sampleCoverageByCells } from "../utils/positionSampling";
+import { decodeGraphViewToken } from "../utils/viewToken";
+import {
+  CAMERA_MOVE_THRESHOLD,
+  DEFAULT_LAYER_VISIBILITY,
+  GraphDebugWindow,
+  IDLE_DEBOUNCE_MS,
+  LABEL_POLL_MS,
+  LOADING_DEBOUNCE_MS,
+  MAX_ANCHOR_POSITIONS,
+  MAX_CACHE_CELLS,
+  MAX_DYNAMIC_POSITIONS,
+  MAX_FETCH_PER_TICK,
+  MAX_VISIBLE_CELLS,
+  TELEMETRY_POLL_MS,
+  TRAVERSAL_INTERVAL,
+} from "./config";
 import { useSampleChain } from "@/hooks/useSampleChain";
 
-/** How often to re-check camera for traversal (ms). */
-const TRAVERSAL_INTERVAL = 500;
-/** Minimum camera movement to trigger re-traversal. */
-const CAMERA_MOVE_THRESHOLD = 5;
-/** Debounce while fetches are in-flight. */
-const LOADING_DEBOUNCE_MS = 2000;
-/** Debounce when loading has settled. */
-const IDLE_DEBOUNCE_MS = 200;
-
-/**
- * Thin React wrapper for the Three.js graph renderer.
- *
- * V2: No edge fetching. Traversal feeds positions to the nebula layer
- * (built once) and stores them for the detail layer (camera-driven).
- */
 export function GraphPanel() {
   const containerRef = useRef<HTMLDivElement>(null);
   const rendererRef = useRef<GraphRenderer | null>(null);
   const cellCacheRef = useRef<Map<string, OctreeCell>>(new Map());
+  const rootIdRef = useRef<string | null>(null);
+  const pinnedCellIdsRef = useRef<Set<string>>(new Set());
+  const anchorPositionsRef = useRef<OctreeCellPosition[]>([]);
+  const seenAtRef = useRef<Map<string, number>>(new Map());
   const traversalRef = useRef<OctreeTraversal | null>(null);
   const fetchingRef = useRef<Set<string>>(new Set());
-  const massBuiltRef = useRef(false);
   const lastCamRef = useRef({ x: 0, y: 0, z: 0 });
   const traversalTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const renderDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -40,34 +52,68 @@ export function GraphPanel() {
 
   const { root, fetchChild } = useGraphData();
   const { data: sampledChain } = useSampleChain("random");
+  const chainId = sampledChain?.chainId ?? null;
+  const chainRef = chainId
+    ?? (sampledChain?.nodes[0]?.node.id
+      ? `candidate:${sampledChain.nodes[0].node.id.slice(0, 10)}`
+      : "candidate");
+  const chainNodeCount = sampledChain?.nodes.length ?? 0;
   const overlayNodeIds = sampledChain
     ? sampledChain.nodes.map((entry) => entry.node.id)
     : null;
   const { data: chainOverlay } = useChainOverlay(overlayNodeIds);
   const [positionsReady, setPositionsReady] = useState(false);
+  const [focusIds, setFocusIds] = useState<string[]>([]);
+  const [telemetry, setTelemetry] = useState<GraphTelemetry | null>(null);
+  const [chainTelemetry, setChainTelemetry] = useState<ChainNodeTelemetry[]>([]);
+  const [layerVisibility, setLayerVisibility] = useState<GraphLayerVisibility>(
+    DEFAULT_LAYER_VISIBILITY,
+  );
+  const { data: pointLabels } = usePointLabels(focusIds);
 
-  /** Push visible cells' positions to the renderer. */
+  const rebuildAnchorPositions = useCallback(() => {
+    const cache = cellCacheRef.current;
+    const pinnedCells: OctreeCell[] = [];
+    for (const id of pinnedCellIdsRef.current) {
+      const cell = cache.get(id);
+      if (cell && cell.positions.length > 0) pinnedCells.push(cell);
+    }
+    anchorPositionsRef.current = sampleCoverageByCells(
+      pinnedCells,
+      MAX_ANCHOR_POSITIONS,
+    );
+  }, []);
+
+  const buildRenderPositions = useCallback((cells: OctreeCell[]) => {
+    const pinnedIds = pinnedCellIdsRef.current;
+    const dynamicCells = cells.filter((cell) => !pinnedIds.has(cell.id));
+    const dynamicPositions = sampleCoverageByCells(
+      dynamicCells,
+      MAX_DYNAMIC_POSITIONS,
+    );
+
+    const byId = new Map<string, OctreeCellPosition>();
+    for (const pos of anchorPositionsRef.current) byId.set(pos.id, pos);
+    for (const pos of dynamicPositions) byId.set(pos.id, pos);
+    return Array.from(byId.values());
+  }, []);
+
   const pushPositionsToRenderer = useCallback(() => {
     const renderer = rendererRef.current;
     if (!renderer) return;
     if (visibleVersionRef.current === lastRenderedVersionRef.current) return;
 
     const cells = visibleCellsRef.current;
-    const allPositions: OctreeCellPosition[] = [];
-    for (const cell of cells) {
-      for (const pos of cell.positions) {
-        allPositions.push(pos);
-      }
-    }
+    const allPositions = buildRenderPositions(cells);
 
     if (allPositions.length > 0) {
       renderer.setPositions(allPositions);
+      renderer.setTopologyShellPositions(anchorPositionsRef.current);
       lastRenderedVersionRef.current = visibleVersionRef.current;
       if (!positionsReady) setPositionsReady(true);
     }
-  }, []);
+  }, [buildRenderPositions, positionsReady]);
 
-  /** Schedule a debounced position push. */
   const scheduleRenderUpdate = useCallback(() => {
     if (renderDebounceRef.current) {
       clearTimeout(renderDebounceRef.current);
@@ -82,11 +128,10 @@ export function GraphPanel() {
     }, delay);
   }, [pushPositionsToRenderer]);
 
-  /** Run SSE traversal to determine visible cells and fetch children. */
   const runTraversal = useCallback(() => {
     const renderer = rendererRef.current;
     const traversal = traversalRef.current;
-    if (!renderer || !traversal || massBuiltRef.current) return;
+    if (!renderer || !traversal) return;
 
     const cam = renderer.getCameraPosition();
     const dx = cam.x - lastCamRef.current.x;
@@ -107,16 +152,60 @@ export function GraphPanel() {
       pivot.x, pivot.y, pivot.z,
     );
 
-    visibleCellsRef.current = result.renderCells;
+    const prioritizedCells = result.renderCells
+      .map((cell) => {
+        const px = cell.centroid.x - cam.x;
+        const py = cell.centroid.y - cam.y;
+        const pz = cell.centroid.z - cam.z;
+        const dist = Math.sqrt(px * px + py * py + pz * pz);
+        return { cell, dist };
+      })
+      .sort((a, b) => {
+        if (a.dist === b.dist) return b.cell.level - a.cell.level;
+        return a.dist - b.dist;
+      })
+      .slice(0, MAX_VISIBLE_CELLS)
+      .map((entry) => entry.cell);
+
+    visibleCellsRef.current = prioritizedCells;
+    const now = performance.now();
+    for (const cell of prioritizedCells) {
+      seenAtRef.current.set(cell.id, now);
+    }
     visibleVersionRef.current++;
     scheduleRenderUpdate();
 
     if (result.fetchIds.length > 0) {
-      loadChildren(result.fetchIds);
+      loadChildren(result.fetchIds.slice(0, MAX_FETCH_PER_TICK));
+    }
+
+    pruneCellCache();
+  }, []);
+
+  const pruneCellCache = useCallback(() => {
+    const cache = cellCacheRef.current;
+    if (cache.size <= MAX_CACHE_CELLS) return;
+    const rootId = rootIdRef.current;
+    const visibleIds = new Set(visibleCellsRef.current.map((c) => c.id));
+    const removable = Array.from(cache.keys())
+      .filter((id) =>
+        id !== rootId &&
+        !pinnedCellIdsRef.current.has(id) &&
+        !visibleIds.has(id) &&
+        !fetchingRef.current.has(id),
+      )
+      .sort((a, b) =>
+        (seenAtRef.current.get(a) ?? 0) - (seenAtRef.current.get(b) ?? 0),
+      );
+
+    let idx = 0;
+    while (cache.size > MAX_CACHE_CELLS && idx < removable.length) {
+      const id = removable[idx++];
+      cache.delete(id);
+      seenAtRef.current.delete(id);
     }
   }, []);
 
-  /** Fetch children and add to cache. */
   const loadChildren = useCallback(
     async (ids: string[]) => {
       const newIds = ids.filter((id) =>
@@ -142,46 +231,33 @@ export function GraphPanel() {
 
       if (addedAny) {
         lastCamRef.current = { x: 0, y: 0, z: 0 };
+        rebuildAnchorPositions();
       }
 
       if (fetchingRef.current.size === 0 && addedAny) {
-        const rootCell = cellCacheRef.current.values().next().value;
-        if (rootCell && rootCell.level === 0) {
-          const allL1Loaded = rootCell.childIds.every(
-            (id: string) => cellCacheRef.current.has(id),
-          );
-          if (allL1Loaded) {
-            massBuiltRef.current = true;
-            if (traversalTimerRef.current) {
-              clearInterval(traversalTimerRef.current);
-              traversalTimerRef.current = null;
-            }
-            visibleCellsRef.current = Array.from(cellCacheRef.current.values());
-            visibleVersionRef.current++;
-          }
-        }
-
         if (renderDebounceRef.current) {
           clearTimeout(renderDebounceRef.current);
         }
         renderDebounceRef.current = setTimeout(() => {
-          if (!massBuiltRef.current) runTraversal();
+          runTraversal();
           pushPositionsToRenderer();
           renderDebounceRef.current = null;
         }, IDLE_DEBOUNCE_MS);
       }
     },
-    [fetchChild, scheduleRenderUpdate],
+    [fetchChild, runTraversal, pushPositionsToRenderer, rebuildAnchorPositions],
   );
 
-  // When root data arrives, set up traversal
   useEffect(() => {
     const renderer = rendererRef.current;
     if (!renderer || !root) return;
-    if (massBuiltRef.current) return;
 
     cellCacheRef.current.set(root.id, root);
-    renderer.frameBounds(root.centroid, root.spread);
+    rootIdRef.current = root.id;
+    pinnedCellIdsRef.current = new Set([root.id, ...root.childIds]);
+    seenAtRef.current.set(root.id, performance.now());
+    renderer.frameBounds(root.centroid, root.spread, root.bounds);
+    rebuildAnchorPositions();
 
     visibleCellsRef.current = [root];
     visibleVersionRef.current++;
@@ -194,6 +270,7 @@ export function GraphPanel() {
     traversalRef.current = traversal;
 
     lastCamRef.current = { x: 0, y: 0, z: 0 };
+    void loadChildren(root.childIds);
     runTraversal();
 
     traversalTimerRef.current = setInterval(runTraversal, TRAVERSAL_INTERVAL);
@@ -204,9 +281,8 @@ export function GraphPanel() {
         traversalTimerRef.current = null;
       }
     };
-  }, [root, runTraversal, pushPositionsToRenderer]);
+  }, [root, runTraversal, pushPositionsToRenderer, rebuildAnchorPositions, loadChildren]);
 
-  // Mount renderer
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
@@ -214,6 +290,16 @@ export function GraphPanel() {
     const renderer = new GraphRenderer(container);
     rendererRef.current = renderer;
     renderer.init();
+    renderer.setLayerVisibility(layerVisibility);
+
+    const globalWindow = window as GraphDebugWindow;
+    globalWindow.__graphDebug = {
+      applyViewToken: (token: string) => {
+        const decoded = decodeGraphViewToken(token);
+        if (!decoded) return false;
+        return renderer.applyViewSnapshot(decoded);
+      },
+    };
 
     const handleResize = () => {
       renderer.resize(container.clientWidth, container.clientHeight);
@@ -234,25 +320,79 @@ export function GraphPanel() {
       renderer.dispose();
       rendererRef.current = null;
       traversalRef.current = null;
+      rootIdRef.current = null;
+      pinnedCellIdsRef.current.clear();
+      anchorPositionsRef.current = [];
+      seenAtRef.current.clear();
+      const globalWindow = window as GraphDebugWindow;
+      if (globalWindow.__graphDebug) {
+        delete globalWindow.__graphDebug;
+      }
     };
   }, []);
 
-  // When chain overlay data arrives (and octree has set extent), pass to renderer
+  useEffect(() => {
+    rendererRef.current?.setLayerVisibility(layerVisibility);
+  }, [layerVisibility]);
+
   useEffect(() => {
     const renderer = rendererRef.current;
     if (!renderer || !chainOverlay) return;
     if (chainOverlay.positions.length < 2) return;
-    // Wait until octree positions have been pushed (so extent is correct)
     if (!positionsReady) return;
 
-    renderer.setChainPositions(chainOverlay.positions);
+    renderer.setChainPositions(chainOverlay.positions, chainOverlay.nodeIds);
   }, [chainOverlay, positionsReady]);
+
+  useEffect(() => {
+    const renderer = rendererRef.current;
+    if (!renderer) return;
+    renderer.setFocusScope(chainOverlay?.nodeIds ?? overlayNodeIds ?? []);
+  }, [overlayNodeIds, chainOverlay]);
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      const renderer = rendererRef.current;
+      if (!renderer) return;
+      const ids = renderer.getFocusNodeIds(7);
+      const next = ids.join("|");
+      setFocusIds((prev) => (prev.join("|") === next ? prev : ids));
+    }, LABEL_POLL_MS);
+    return () => clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    const renderer = rendererRef.current;
+    if (!renderer) return;
+    renderer.setFocusLabels(pointLabels ?? []);
+  }, [pointLabels]);
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      const renderer = rendererRef.current;
+      if (!renderer) return;
+      setTelemetry(renderer.getTelemetry());
+      setChainTelemetry(renderer.getVisibleChainTelemetry());
+    }, TELEMETRY_POLL_MS);
+    return () => clearInterval(timer);
+  }, []);
 
   return (
     <div
-      ref={containerRef}
-      className="w-full h-full"
+      className="relative w-full h-full"
       aria-label="Graph visualization"
-    />
+    >
+      <div ref={containerRef} className="w-full h-full" />
+      <GraphTelemetryDock
+        telemetry={telemetry}
+        chainId={chainRef}
+        chainNodeCount={chainNodeCount}
+        nodeTelemetry={chainTelemetry}
+        layerVisibility={layerVisibility}
+        onToggleLayer={(layer) =>
+          setLayerVisibility((prev) => ({ ...prev, [layer]: !prev[layer] }))
+        }
+      />
+    </div>
   );
 }

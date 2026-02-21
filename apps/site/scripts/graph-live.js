@@ -184,6 +184,20 @@ async function runCommand(command) {
     return;
   }
 
+  if (command.name === "viewtoken") {
+    if (!command.arg) {
+      console.log("[warn] viewtoken requires a token argument");
+      return;
+    }
+    const ok = await page.evaluate((token) => {
+      const api = (window).__graphDebug;
+      if (!api || typeof api.applyViewToken !== "function") return false;
+      return api.applyViewToken(token);
+    }, command.arg);
+    console.log(ok ? "[ok] applied view token" : "[warn] failed to apply view token");
+    return;
+  }
+
   if (command.name === "quit") {
     await shutdown();
     return;

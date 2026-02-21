@@ -1,106 +1,18 @@
 import * as THREE from "three";
-import type { OctreeCellPosition } from "../types";
-
-/**
- * Layer A: The Nebula.
- *
- * Two-stage pipeline:
- * 1) render octree positions into a low-res density target
- * 2) blur + composite as a fullscreen static/noise mass
- *
- * Uses premultiplied-alpha output with ONE+ONE blending so the alpha
- * channel builds to opaque where content exists (transparent canvas).
- */
-
+import type { OctreeCellPosition } from "../../types";
+import {
+  blurFragmentShader,
+  compositeFragmentShader,
+  contourFragmentShader,
+  densityFragmentShader,
+  densityVertexShader,
+  passVertexShader,
+} from "./nebulaShaders";
 const FADE_IN_SPEED = 1.5;
 const DEFAULT_GLOBAL_OPACITY = 0.72;
 const DENSITY_BASE_RESOLUTION = 320;
 const DENSITY_JITTER_COUNT = 6;
-const densityVertexShader = /* glsl */ `
-  attribute float aWeight;
-  uniform float uPointSize;
-  varying float vWeight;
-
-  void main() {
-    vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
-    vWeight = aWeight;
-    gl_PointSize = uPointSize;
-    gl_Position = projectionMatrix * mvPos;
-  }
-`;
-const densityFragmentShader = /* glsl */ `
-  varying float vWeight;
-
-  void main() {
-    float d = length(gl_PointCoord - 0.5) * 2.0;
-    if (d > 1.0) discard;
-    float alpha = smoothstep(1.0, 0.0, d);
-    alpha = alpha * alpha;
-    alpha *= vWeight * 0.36;
-    gl_FragColor = vec4(vec3(alpha), alpha);
-  }
-`;
-const passVertexShader = /* glsl */ `
-  varying vec2 vUv;
-  void main() {
-    vUv = uv;
-    gl_Position = vec4(position.xy, 0.0, 1.0);
-  }
-`;
-const blurFragmentShader = /* glsl */ `
-  uniform sampler2D uInput;
-  uniform vec2 uTexelSize;
-  uniform vec2 uDirection;
-  varying vec2 vUv;
-
-  void main() {
-    vec2 offset = uDirection * uTexelSize;
-    vec4 color = texture2D(uInput, vUv) * 0.227027;
-    color += texture2D(uInput, vUv + offset * 1.384615) * 0.316216;
-    color += texture2D(uInput, vUv - offset * 1.384615) * 0.316216;
-    color += texture2D(uInput, vUv + offset * 3.230769) * 0.070270;
-    color += texture2D(uInput, vUv - offset * 3.230769) * 0.070270;
-    gl_FragColor = color;
-  }
-`;
-const compositeFragmentShader = /* glsl */ `
-  uniform sampler2D uDensity;
-  uniform float uGlobalOpacity;
-  uniform float uTime;
-  varying vec2 vUv;
-
-  float hash(vec2 p) {
-    return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
-  }
-
-  void main() {
-    float densityRaw = texture2D(uDensity, vUv).a;
-    float density = smoothstep(0.005, 0.24, densityRaw);
-    density = pow(density, 1.05);
-
-    float coarseStatic = hash(floor(vUv * vec2(320.0, 210.0) + uTime * 22.0));
-    float fineStatic = hash(vUv * vec2(1400.0, 950.0) + vec2(uTime * 55.0, -uTime * 38.0));
-    float scanline = 0.95 + 0.05 * sin(vUv.y * 1300.0 + uTime * 18.0);
-    float staticNoise = mix(coarseStatic, fineStatic, 0.64) * scanline;
-    float staticMask = smoothstep(0.28, 0.98, staticNoise);
-
-    float body = density * mix(0.54, 1.0, staticMask);
-    float alpha = body * uGlobalOpacity;
-    if (alpha <= 0.0001) discard;
-
-    vec3 lowColor = vec3(14.0 / 255.0, 14.0 / 255.0, 20.0 / 255.0);
-    vec3 highColor = vec3(31.0 / 255.0, 31.0 / 255.0, 42.0 / 255.0);
-    vec3 baseColor = mix(lowColor, highColor, sqrt(clamp(density, 0.0, 1.0)));
-
-    float tintField = hash(vUv * vec2(67.0, 31.0) + vec2(0.0, uTime * 0.02));
-    vec3 warmTint = vec3(196.0 / 255.0, 122.0 / 255.0, 24.0 / 255.0) * 0.03;
-    vec3 coolTint = vec3(30.0 / 255.0, 40.0 / 255.0, 68.0 / 255.0) * 0.05;
-    vec3 tint = mix(coolTint, warmTint, smoothstep(0.25, 0.75, tintField));
-    vec3 finalColor = baseColor + tint * density;
-
-    gl_FragColor = vec4(finalColor * alpha, alpha);
-  }
-`;
+const BASE_DENSITY_POINT_SIZE = 2.8;
 function mulberry32(seed: number): () => number {
   let state = seed | 0;
   return () => {
@@ -110,18 +22,19 @@ function mulberry32(seed: number): () => number {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
-
 export class NebulaLayer {
   private densityPoints: THREE.Points | null = null;
   private densityGeometry: THREE.BufferGeometry | null = null;
   private densityMaterial: THREE.ShaderMaterial | null = null;
   private blurMaterial: THREE.ShaderMaterial;
   private compositeMaterial: THREE.ShaderMaterial;
+  private contourMaterial: THREE.ShaderMaterial;
   private densityScene: THREE.Scene;
   private postScene: THREE.Scene;
   private postCamera: THREE.OrthographicCamera;
   private blurQuad: THREE.Mesh;
   private compositeQuad: THREE.Mesh;
+  private contourQuad: THREE.Mesh;
   private densityTargetA: THREE.WebGLRenderTarget | null = null;
   private densityTargetB: THREE.WebGLRenderTarget | null = null;
   private fadeProgress = 0;
@@ -129,6 +42,9 @@ export class NebulaLayer {
   private lastCount = 0;
   private densityWidth = 0;
   private densityHeight = 0;
+  private rootSpread = 100;
+  private baseVisible = true;
+  private contourVisible = false;
   constructor(private scene: THREE.Scene) {
     this.densityScene = new THREE.Scene();
     this.blurMaterial = new THREE.ShaderMaterial({
@@ -161,6 +77,24 @@ export class NebulaLayer {
       vertexShader: passVertexShader,
       fragmentShader: compositeFragmentShader,
     });
+    this.contourMaterial = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      depthTest: false,
+      blending: THREE.CustomBlending,
+      blendSrc: THREE.OneFactor,
+      blendDst: THREE.OneFactor,
+      blendSrcAlpha: THREE.OneFactor,
+      blendDstAlpha: THREE.OneFactor,
+      uniforms: {
+        uDensity: { value: null },
+        uTexelSize: { value: new THREE.Vector2(1, 1) },
+        uColor: { value: new THREE.Color(0xe8e4dc) },
+        uOpacity: { value: 0.66 },
+      },
+      vertexShader: passVertexShader,
+      fragmentShader: contourFragmentShader,
+    });
 
     this.postScene = new THREE.Scene();
     this.postCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -175,8 +109,16 @@ export class NebulaLayer {
     this.compositeQuad.frustumCulled = false;
     this.compositeQuad.renderOrder = 0;
     this.scene.add(this.compositeQuad);
+
+    this.contourQuad = new THREE.Mesh(
+      new THREE.PlaneGeometry(2, 2),
+      this.contourMaterial,
+    );
+    this.contourQuad.frustumCulled = false;
+    this.contourQuad.renderOrder = 1;
+    this.contourQuad.visible = false;
+    this.scene.add(this.contourQuad);
   }
-  /** Build from octree cell positions. Rebuilds as more octree data arrives. */
   buildFromPositions(positions: OctreeCellPosition[]): void {
     if (positions.length === 0) return;
     if (positions.length === this.lastCount && this.densityPoints) return;
@@ -194,6 +136,38 @@ export class NebulaLayer {
   setZoomOpacity(opacity: number): void {
     this.zoomOpacity = THREE.MathUtils.clamp(opacity, 0, 1);
     this.applyOpacity();
+  }
+
+  setBaseVisible(visible: boolean): void {
+    this.baseVisible = visible;
+    this.applyOpacity();
+  }
+
+  setContourVisible(visible: boolean): void {
+    this.contourVisible = visible;
+    this.contourQuad.visible = visible;
+  }
+
+  setCameraContext(
+    cameraPos: THREE.Vector3,
+    rootSpread: number,
+    cameraDistance: number,
+  ): void {
+    if (!this.densityMaterial) return;
+    this.rootSpread = Math.max(rootSpread, 1);
+    this.densityMaterial.uniforms.uCameraPos.value.copy(cameraPos);
+    const nearStart = Math.max(6, this.rootSpread * 0.06);
+    const nearEnd = Math.max(nearStart + 2, this.rootSpread * 0.16);
+    this.densityMaterial.uniforms.uNearFadeStart.value = nearStart;
+    this.densityMaterial.uniforms.uNearFadeEnd.value = nearEnd;
+
+    const nearT = 1 - THREE.MathUtils.smoothstep(
+      cameraDistance,
+      this.rootSpread * 0.35,
+      this.rootSpread * 1.2,
+    );
+    this.densityMaterial.uniforms.uPointSize.value =
+      BASE_DENSITY_POINT_SIZE * (1 + nearT * 1.25);
   }
   resize(width: number, height: number): void {
     const targetSize = this.computeDensitySize(width, height);
@@ -237,13 +211,18 @@ export class NebulaLayer {
       1 / this.densityHeight,
     );
     this.compositeMaterial.uniforms.uDensity.value = this.densityTargetA.texture;
+    this.contourMaterial.uniforms.uDensity.value = this.densityTargetA.texture;
+    this.contourMaterial.uniforms.uTexelSize.value.set(
+      1 / this.densityWidth,
+      1 / this.densityHeight,
+    );
   }
   renderDensity(renderer: THREE.WebGLRenderer, camera: THREE.Camera): void {
     if (
       !this.densityPoints ||
       !this.densityTargetA ||
       !this.densityTargetB ||
-      !this.compositeQuad.visible
+      (!this.compositeQuad.visible && !this.contourQuad.visible)
     ) {
       return;
     }
@@ -274,9 +253,12 @@ export class NebulaLayer {
   }
 
   private applyOpacity(): void {
-    const opacity = this.fadeProgress * this.zoomOpacity * DEFAULT_GLOBAL_OPACITY;
+    const opacity = this.baseVisible
+      ? this.fadeProgress * this.zoomOpacity * DEFAULT_GLOBAL_OPACITY
+      : 0;
     this.compositeMaterial.uniforms.uGlobalOpacity.value = opacity;
     this.compositeQuad.visible = opacity > 0.0005;
+    this.contourQuad.visible = this.contourVisible;
   }
   private rebuildDensityGeometry(positions: OctreeCellPosition[]): void {
     this.disposeDensityGeometry();
@@ -329,7 +311,10 @@ export class NebulaLayer {
       blendSrcAlpha: THREE.OneFactor,
       blendDstAlpha: THREE.OneFactor,
       uniforms: {
-        uPointSize: { value: 2.8 },
+        uPointSize: { value: BASE_DENSITY_POINT_SIZE },
+        uCameraPos: { value: new THREE.Vector3(0, 0, 0) },
+        uNearFadeStart: { value: this.rootSpread * 0.1 },
+        uNearFadeEnd: { value: this.rootSpread * 0.24 },
       },
       vertexShader: densityVertexShader,
       fragmentShader: densityFragmentShader,
@@ -396,10 +381,13 @@ export class NebulaLayer {
   dispose(): void {
     this.disposeDensityGeometry();
     this.scene.remove(this.compositeQuad);
+    this.scene.remove(this.contourQuad);
     this.blurQuad.geometry.dispose();
     this.compositeQuad.geometry.dispose();
+    this.contourQuad.geometry.dispose();
     this.blurMaterial.dispose();
     this.compositeMaterial.dispose();
+    this.contourMaterial.dispose();
     this.densityTargetA?.dispose();
     this.densityTargetA = null;
     this.densityTargetB?.dispose();

@@ -22,6 +22,7 @@
     "graph:snap-in": "node apps/site/scripts/graph-live-cmd.js snapin",
     "graph:snap-out": "node apps/site/scripts/graph-live-cmd.js snapout",
     "graph:sweep": "node apps/site/scripts/graph-live-cmd.js sweep",
+    "graph:view": "node apps/site/scripts/graph-live-cmd.js viewtoken",
     "graph:check": "node apps/site/scripts/graph-live-cmd.js snap",
     "graph:quit": "node apps/site/scripts/graph-live-cmd.js quit",
     "db:generate": "turbo db:generate",

@@ -1,6 +1,28 @@
 import { prisma } from "@slopism/db";
 import type { NodeWithEdgesResponse } from "@slopism/shared";
 
+export type NodeLabelSnippet = {
+  id: string;
+  text: string;
+  x: number;
+  y: number;
+  z: number;
+};
+
+function extractTextSnippet(payload: unknown): string {
+  if (
+    typeof payload === "object" &&
+    payload !== null &&
+    "text" in payload &&
+    typeof (payload as { text?: unknown }).text === "string"
+  ) {
+    const text = (payload as { text: string }).text.trim();
+    if (text.length <= 100) return text;
+    return `${text.slice(0, 97)}...`;
+  }
+  return "[non-text node]";
+}
+
 export async function getNodeWithEdges(
   id: string,
 ): Promise<NodeWithEdgesResponse | null> {
@@ -45,4 +67,43 @@ export async function getNodeWithEdges(
       createdAt: e.createdAt.toISOString(),
     })),
   };
+}
+
+export async function getNodeLabelSnippets(
+  nodeIds: string[],
+): Promise<NodeLabelSnippet[]> {
+  if (nodeIds.length === 0) return [];
+
+  const rows = await prisma.node.findMany({
+    where: {
+      id: { in: nodeIds },
+      layoutX: { not: null },
+      layoutY: { not: null },
+      layoutZ: { not: null },
+    },
+    select: {
+      id: true,
+      payload: true,
+      layoutX: true,
+      layoutY: true,
+      layoutZ: true,
+    },
+  });
+
+  const byId = new Map(
+    rows.map((row) => [
+      row.id,
+      {
+        id: row.id,
+        text: extractTextSnippet(row.payload),
+        x: row.layoutX!,
+        y: row.layoutY!,
+        z: row.layoutZ!,
+      },
+    ]),
+  );
+
+  return nodeIds
+    .map((id) => byId.get(id))
+    .filter((entry): entry is NodeLabelSnippet => Boolean(entry));
 }

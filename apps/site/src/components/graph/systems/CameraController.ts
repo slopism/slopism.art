@@ -8,12 +8,32 @@ import type { FrustumTest } from "./OctreeTraversal";
  */
 export class CameraController {
   readonly camera: THREE.PerspectiveCamera;
+  private readonly domElement: HTMLElement;
   private controls: OrbitControls;
+  private frameDistance = 35;
+  private frameCenter = new THREE.Vector3(0, 0, 0);
+  private frameRadius = 1;
+  private userInteracting = false;
+  private lastUserInputAt = -10_000;
   /** Reusable frustum + matrix to avoid GC churn. */
   private readonly frustum = new THREE.Frustum();
   private readonly projScreenMatrix = new THREE.Matrix4();
+  private readonly toCenter = new THREE.Vector3();
+  private readonly forward = new THREE.Vector3();
+  private readonly onControlStart = () => {
+    this.userInteracting = true;
+    this.markUserInput();
+  };
+  private readonly onControlEnd = () => {
+    this.userInteracting = false;
+    this.markUserInput();
+  };
+  private readonly onWheel = () => {
+    this.markUserInput();
+  };
 
   constructor(domElement: HTMLElement, aspect: number) {
+    this.domElement = domElement;
     this.camera = new THREE.PerspectiveCamera(60, aspect, 0.1, 50_000);
     this.camera.position.set(0, 3, 35);
 
@@ -23,8 +43,11 @@ export class CameraController {
     this.controls.minDistance = 1;
     this.controls.maxDistance = 10_000;
     this.controls.enablePan = true;
-    this.controls.autoRotate = true;
+    this.controls.autoRotate = false;
     this.controls.autoRotateSpeed = 0.15;
+    this.controls.addEventListener("start", this.onControlStart);
+    this.controls.addEventListener("end", this.onControlEnd);
+    this.domElement.addEventListener("wheel", this.onWheel, { passive: true });
   }
 
   /**
@@ -34,19 +57,88 @@ export class CameraController {
   frameBounds(
     centroid: { x: number; y: number; z: number },
     spread: number,
+    bounds?: {
+      minX: number;
+      minY: number;
+      minZ: number;
+      maxX: number;
+      maxY: number;
+      maxZ: number;
+    },
   ): void {
-    const distance = spread * 6;
+    // Target: enclosing sphere fills ~80% of vertical FOV with slight breathing room.
+    let radius = Math.max(spread, 1);
+    if (bounds) {
+      const dx = bounds.maxX - bounds.minX;
+      const dy = bounds.maxY - bounds.minY;
+      const dz = bounds.maxZ - bounds.minZ;
+      radius = Math.max(Math.sqrt(dx * dx + dy * dy + dz * dz) * 0.5, 1);
+    }
+    const fovRad = THREE.MathUtils.degToRad(this.camera.fov);
+    const distance = (radius / Math.sin(fovRad * 0.5)) * 1.1;
+    this.frameDistance = distance;
+    this.frameRadius = radius;
+    this.frameCenter.set(centroid.x, centroid.y, centroid.z);
+
+    const viewDir = new THREE.Vector3(0, 0.22, 1).normalize();
     this.camera.position.set(
-      centroid.x,
-      centroid.y + spread * 0.5,
-      centroid.z + distance,
+      centroid.x + viewDir.x * distance,
+      centroid.y + viewDir.y * distance,
+      centroid.z + viewDir.z * distance,
     );
     this.controls.target.set(centroid.x, centroid.y, centroid.z);
     this.controls.update();
   }
 
   update(): void {
+    this.updateAutoRotateState();
     this.controls.update();
+
+    const distance = this.camera.position.distanceTo(this.controls.target);
+    const nearDistance = this.frameDistance * 0.18;
+    const farDistance = this.frameDistance * 0.9;
+    const farMix = THREE.MathUtils.smoothstep(distance, nearDistance, farDistance);
+    const targetFov = THREE.MathUtils.lerp(33, 60, farMix);
+    if (Math.abs(this.camera.fov - targetFov) > 0.03) {
+      this.camera.fov = targetFov;
+      this.camera.updateProjectionMatrix();
+    }
+  }
+
+  private markUserInput(): void {
+    this.lastUserInputAt = performance.now();
+  }
+
+  private updateAutoRotateState(): void {
+    const now = performance.now();
+    const idleForMs = now - this.lastUserInputAt;
+    const idleEnough = !this.userInteracting && idleForMs > 2_000;
+    const distance = this.camera.position.distanceTo(this.controls.target);
+    const closeCutoff = Math.max(this.frameRadius * 1.6, this.frameDistance * 0.25);
+    const graphContained = this.isGraphContainedInView();
+    const shouldRotate = idleEnough && graphContained && distance >= closeCutoff;
+    if (this.controls.autoRotate !== shouldRotate) {
+      this.controls.autoRotate = shouldRotate;
+    }
+  }
+
+  private isGraphContainedInView(): boolean {
+    this.toCenter.copy(this.frameCenter).sub(this.camera.position);
+    const centerDistance = this.toCenter.length();
+    if (centerDistance <= 0.001) return true;
+
+    const clampedRadius = Math.min(this.frameRadius, centerDistance * 0.98);
+    const angularRadius = Math.asin(clampedRadius / centerDistance);
+
+    this.forward.set(0, 0, -1).applyQuaternion(this.camera.quaternion).normalize();
+    this.toCenter.multiplyScalar(1 / centerDistance);
+    const dot = THREE.MathUtils.clamp(this.forward.dot(this.toCenter), -1, 1);
+    const angleToCenter = Math.acos(dot);
+
+    const halfVertical = THREE.MathUtils.degToRad(this.camera.fov) * 0.5;
+    const halfHorizontal = Math.atan(Math.tan(halfVertical) * this.camera.aspect);
+    const limitingHalfFov = Math.min(halfVertical, halfHorizontal) * 0.92;
+    return angleToCenter + angularRadius <= limitingHalfFov;
   }
 
   getPosition(): { x: number; y: number; z: number } {
@@ -64,6 +156,63 @@ export class CameraController {
       y: this.controls.target.y,
       z: this.controls.target.z,
     };
+  }
+
+  getTelemetry(): {
+    camera: { x: number; y: number; z: number };
+    target: { x: number; y: number; z: number };
+    look: { x: number; y: number; z: number };
+    distance: number;
+    zoomLevel: number;
+    fov: number;
+    azimuth: number;
+    polar: number;
+    autoRotate: boolean;
+  } {
+    this.camera.getWorldDirection(this.forward);
+    const distance = this.camera.position.distanceTo(this.controls.target);
+    return {
+      camera: this.getPosition(),
+      target: this.getTarget(),
+      look: {
+        x: this.forward.x,
+        y: this.forward.y,
+        z: this.forward.z,
+      },
+      distance,
+      zoomLevel: this.frameDistance / Math.max(distance, 0.001),
+      fov: this.camera.fov,
+      azimuth: this.controls.getAzimuthalAngle(),
+      polar: this.controls.getPolarAngle(),
+      autoRotate: this.controls.autoRotate,
+    };
+  }
+
+  setView(snapshot: {
+    camera: { x: number; y: number; z: number };
+    target: { x: number; y: number; z: number };
+    fov?: number;
+    autoRotate?: boolean;
+  }): void {
+    this.camera.position.set(
+      snapshot.camera.x,
+      snapshot.camera.y,
+      snapshot.camera.z,
+    );
+    this.controls.target.set(
+      snapshot.target.x,
+      snapshot.target.y,
+      snapshot.target.z,
+    );
+    if (typeof snapshot.fov === "number" && Number.isFinite(snapshot.fov)) {
+      this.camera.fov = THREE.MathUtils.clamp(snapshot.fov, 20, 85);
+      this.camera.updateProjectionMatrix();
+    }
+    if (typeof snapshot.autoRotate === "boolean") {
+      this.controls.autoRotate = snapshot.autoRotate;
+    }
+    this.controls.update();
+    this.markUserInput();
   }
 
   /**
@@ -98,6 +247,9 @@ export class CameraController {
   }
 
   dispose(): void {
+    this.controls.removeEventListener("start", this.onControlStart);
+    this.controls.removeEventListener("end", this.onControlEnd);
+    this.domElement.removeEventListener("wheel", this.onWheel);
     this.controls.dispose();
   }
 }
