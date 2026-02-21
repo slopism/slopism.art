@@ -118,6 +118,7 @@ export function GraphTelemetryDock({
                 ["labels", "lbl"],
                 ["nodeTelemetry", "n-tel"],
                 ["contour", "ctr"],
+                ["topologyTexture", "tex"],
               ] as const
             ).map(([key, short]) => (
               <button

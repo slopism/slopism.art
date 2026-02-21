@@ -2,13 +2,20 @@
 
 Per-layer rendering units for the graph system.
 
-## Structure
+## Non-negotiable structure rules
 
-Each layer lives in:
-
-- `layers/<LayerName>/index.ts`
+1. Every render layer must live in its own folder under `layers/`.
+2. No layer implementation files are allowed directly under `layers/` root.
+3. Root-level files allowed in `layers/` are only:
+- `layers/index.ts`
+- `layers/CLAUDE.md`
+4. Every layer folder must contain:
 - `layers/<LayerName>/<LayerName>.ts`
+- `layers/<LayerName>/index.ts`
 - `layers/<LayerName>/CLAUDE.md`
+5. `layers/<LayerName>/index.ts` must only re-export that layer:
+- `export { <LayerName> } from "./<LayerName>";`
+6. `layers/index.ts` is the only aggregator that re-exports all layers.
 
 ## Current layers
 
@@ -18,6 +25,7 @@ Each layer lives in:
 - `PointLabelLayer`: close-range text labels
 - `ChainTelemetryLayer`: debug telemetry labels for chain nodes
 - `TopologyShellLayer`: debug shell of global topology
+- `TopologyTextureLayer`: alternate topology layer for texture/look experiments
 
 ## Shared contract (lightweight)
 
@@ -28,3 +36,12 @@ Not all layers implement every method. Prefer optional capability methods over i
 - `setScale(extent)`
 
 Avoid creating an abstract base class unless overlap grows meaningfully.
+
+## Change workflow for new layers
+
+1. Create `layers/<LayerName>/`.
+2. Copy/adapt from nearest existing layer inside that folder.
+3. Add/adjust `layers/<LayerName>/CLAUDE.md`.
+4. Export from `layers/<LayerName>/index.ts`.
+5. Add export in `layers/index.ts`.
+6. Wire in `GraphRenderer` and graph debug toggles only after structure is in place.

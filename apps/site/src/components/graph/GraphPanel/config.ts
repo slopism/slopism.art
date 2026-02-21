@@ -21,6 +21,7 @@ export const DEFAULT_LAYER_VISIBILITY: GraphLayerVisibility = {
   labels: true,
   nodeTelemetry: true,
   contour: false,
+  topologyTexture: false,
 };
 
 export type GraphDebugWindow = Window & {

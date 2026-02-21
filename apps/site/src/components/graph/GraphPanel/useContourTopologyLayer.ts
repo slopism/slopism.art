@@ -23,6 +23,7 @@ type RootLayers = {
 
 type UseContourTopologyLayerArgs = {
   contourEnabled: boolean;
+  textureEnabled: boolean;
   rendererRef: MutableRefObject<GraphRenderer | null>;
   topologyLoadedRef: MutableRefObject<boolean>;
   contourRevisionRef: MutableRefObject<number>;
@@ -31,13 +32,14 @@ type UseContourTopologyLayerArgs = {
 
 export function useContourTopologyLayer({
   contourEnabled,
+  textureEnabled,
   rendererRef,
   topologyLoadedRef,
   contourRevisionRef,
   fetchRootLayers,
 }: UseContourTopologyLayerArgs): void {
   useEffect(() => {
-    if (!contourEnabled) return;
+    if (!contourEnabled && !textureEnabled) return;
     if (topologyLoadedRef.current) return;
     const renderer = rendererRef.current;
     if (!renderer) return;
@@ -46,8 +48,11 @@ export function useContourTopologyLayer({
       const points = layers.topology?.scaffoldPoints ?? [];
       if (layers.topology) {
         renderer.setTopologyShellData(layers.topology, layers.areas);
+        renderer.setTopologyTextureData(layers.topology, layers.areas);
       } else if (points.length > 0) {
-        renderer.setTopologyShellPositions(toContourPositions(points));
+        const contourPositions = toContourPositions(points);
+        renderer.setTopologyShellPositions(contourPositions);
+        renderer.setTopologyTexturePositions(contourPositions);
       } else {
         return;
       }
@@ -56,6 +61,7 @@ export function useContourTopologyLayer({
     });
   }, [
     contourEnabled,
+    textureEnabled,
     fetchRootLayers,
     rendererRef,
     topologyLoadedRef,

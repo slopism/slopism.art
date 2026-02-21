@@ -71,6 +71,7 @@ export function GraphPanel() {
   const { data: pointLabels } = usePointLabels(focusIds);
   useContourTopologyLayer({
     contourEnabled: layerVisibility.contour,
+    textureEnabled: layerVisibility.topologyTexture,
     rendererRef,
     topologyLoadedRef,
     contourRevisionRef,
@@ -129,6 +130,9 @@ export function GraphPanel() {
       const contourRevision = cellCacheRef.current.size;
       if (!topologyLoadedRef.current && contourRevision !== contourRevisionRef.current) {
         renderer.setTopologyShellPositions(contourPositions.length > 0 ? contourPositions : allPositions);
+        renderer.setTopologyTexturePositions(
+          contourPositions.length > 0 ? contourPositions : allPositions,
+        );
         contourRevisionRef.current = contourRevision;
       }
       lastRenderedVersionRef.current = visibleVersionRef.current;
