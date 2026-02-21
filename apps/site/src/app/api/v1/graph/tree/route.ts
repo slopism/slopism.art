@@ -1,8 +1,10 @@
 import { NextResponse } from "next/server";
-import { getRoot } from "@/services/octree.service";
+import { getRoot, parseOctreeLayers } from "@/services/octree.service";
 
-export async function GET() {
-  const root = await getRoot();
+export async function GET(request: Request) {
+  const params = new URL(request.url).searchParams;
+  const layers = parseOctreeLayers(params.get("layers"));
+  const root = await getRoot(layers);
 
   if (!root) {
     return NextResponse.json(

@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import type { OctreeCellPosition } from "./types";
+import type { GraphAreaLabel, GraphTopologyData, OctreeCellPosition } from "./types";
 import type { FrustumTest } from "./systems/OctreeTraversal";
 import { NebulaLayer } from "./layers/NebulaLayer";
 import { DetailLayer } from "./layers/DetailLayer";
@@ -84,15 +84,12 @@ export class GraphRenderer {
   }
   setPositions(positions: OctreeCellPosition[]): void {
     if (!this.nebulaLayer) return;
-
     const extent = this.computeExtent(positions);
     this.currentExtent = extent;
     this.detailLayer?.setScale(extent);
     this.chainLayer?.setScale(extent);
     this.pointLabelLayer?.setScale(extent);
-
     this.nebulaLayer.buildFromPositions(positions);
-
     this.storedPositions = positions.map((p) => ({
       id: p.id,
       x: p.x, y: p.y, z: p.z,
@@ -100,6 +97,12 @@ export class GraphRenderer {
   }
   setTopologyShellPositions(positions: OctreeCellPosition[]): void {
     this.topologyShellLayer?.buildFromPositions(positions);
+  }
+  setTopologyShellData(
+    topology: GraphTopologyData | null,
+    areas: GraphAreaLabel[],
+  ): void {
+    this.topologyShellLayer?.buildFromTopology(topology, areas);
   }
   frameBounds(
     centroid: { x: number; y: number; z: number },
@@ -177,13 +180,11 @@ export class GraphRenderer {
     }));
     this.chainTelemetryLayer?.setChainNodes(this.chainFocusPositions);
   }
-
   setFocusLabels(labels: PointLabel[]): void {
     this.pointLabelLayer?.setLabels(
       labels.map((label) => ({ ...label, kind: label.kind ?? "node" })),
     );
   }
-
   setFocusScope(chainNodeIds: string[] | null): void {
     this.focusChainNodeIds = new Set(chainNodeIds ?? []);
   }

@@ -12,6 +12,7 @@ export const MAX_CACHE_CELLS = 420;
 export const MAX_RENDER_POSITIONS = 3_200;
 export const MAX_ANCHOR_POSITIONS = 1_500;
 export const MAX_DYNAMIC_POSITIONS = MAX_RENDER_POSITIONS - MAX_ANCHOR_POSITIONS;
+export const MAX_CONTOUR_POSITIONS = 2_400;
 
 export const DEFAULT_LAYER_VISIBILITY: GraphLayerVisibility = {
   nebula: true,

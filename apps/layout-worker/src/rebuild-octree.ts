@@ -5,7 +5,8 @@
 import { prisma } from "./plugins/db.js";
 import { buildOctree } from "./octree/build.js";
 import { propagateSummaries } from "./octree/summarize.js";
-import { writeOctreeNodes } from "./services/octree.service.js";
+import { buildRootTopology } from "./octree/topology.js";
+import { writeOctreeNodesWithRootLayers } from "./services/octree.service.js";
 
 const MAX_PER_LEAF = 200;
 const SAMPLE_BUDGET = 1000;
@@ -36,6 +37,25 @@ async function main() {
     z: n.layoutZ!,
     clusterId: n.clusterId,
   }));
+  const edges = await prisma.edge.findMany({
+    where: {
+      parent: {
+        layoutX: { not: null },
+        layoutY: { not: null },
+        layoutZ: { not: null },
+      },
+      child: {
+        layoutX: { not: null },
+        layoutY: { not: null },
+        layoutZ: { not: null },
+      },
+    },
+    select: {
+      parentId: true,
+      childId: true,
+      creditScore: true,
+    },
+  });
 
   console.log("Building octree with additive LOD...");
   const tree = buildOctree(points, {
@@ -43,6 +63,7 @@ async function main() {
     sampleBudget: SAMPLE_BUDGET,
   });
   propagateSummaries(tree);
+  const rootLayers = buildRootTopology(tree.bounds, points, edges);
 
   // Count cells, positions, and levels
   let cellCount = 0;
@@ -83,7 +104,7 @@ async function main() {
   }
 
   console.log("Writing to DB...");
-  await writeOctreeNodes(tree);
+  await writeOctreeNodesWithRootLayers(tree, rootLayers);
 
   console.log("Done! Octree rebuilt with additive LOD positions.");
   await prisma.$disconnect();

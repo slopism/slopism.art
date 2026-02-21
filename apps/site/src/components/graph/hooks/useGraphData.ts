@@ -1,7 +1,13 @@
 "use client";
 
+import { useCallback } from "react";
 import { useQuery } from "@tanstack/react-query";
-import type { OctreeCell, OctreeCellPosition } from "../types";
+import type {
+  GraphAreaLabel,
+  GraphTopologyData,
+  OctreeCell,
+  OctreeCellPosition,
+} from "../types";
 
 type OctreeApiResponse = {
   id: string;
@@ -20,10 +26,56 @@ type OctreeApiResponse = {
   nodeCount: number;
   activity: number;
   childIds: string[];
-  data: { isLeaf: boolean; positions: Array<Omit<OctreeCellPosition, "isBoundary"> & { isBoundary?: boolean }> };
+  layers?: string[];
+  data: unknown;
 };
 
+type NodesLayer = {
+  isLeaf: boolean;
+  positions: Array<Omit<OctreeCellPosition, "isBoundary"> & { isBoundary?: boolean }>;
+};
+
+type TopologyLayerResponse = {
+  version: number;
+  bundles: Array<{
+    id: string;
+    a: number;
+    b: number;
+    count: number;
+    weight: number;
+    avgCredit: number;
+    path: [{ x: number; y: number; z: number }, { x: number; y: number; z: number }, { x: number; y: number; z: number }];
+  }>;
+  scaffoldPoints: Array<{ id?: string; x: number; y: number; z: number }>;
+  totalEdgeWeight: number;
+};
+
+type AreaLayerResponse = GraphAreaLabel[];
+
+type RootLayerBundle = {
+  topology: GraphTopologyData | null;
+  areas: GraphAreaLabel[];
+};
+
+function asObject(data: unknown): Record<string, unknown> {
+  if (typeof data !== "object" || data === null) return {};
+  return data as Record<string, unknown>;
+}
+
+function getNodesLayer(data: Record<string, unknown>): NodesLayer {
+  const nodes = data.nodes as NodesLayer | undefined;
+  if (nodes && Array.isArray(nodes.positions)) {
+    return nodes;
+  }
+  return {
+    isLeaf: Boolean(data.isLeaf),
+    positions: Array.isArray(data.positions) ? data.positions as NodesLayer["positions"] : [],
+  };
+}
+
 function toOctreeCell(node: OctreeApiResponse): OctreeCell {
+  const data = asObject(node.data);
+  const nodes = getNodesLayer(data);
   return {
     id: node.id,
     level: node.level,
@@ -33,43 +85,97 @@ function toOctreeCell(node: OctreeApiResponse): OctreeCell {
     bounds: node.bounds,
     geometricError: node.geometricError,
     childIds: node.childIds,
-    positions: (node.data?.positions ?? []).map((p) => ({
+    positions: (nodes.positions ?? []).map((p) => ({
       ...p,
       isBoundary: p.isBoundary ?? false,
     })),
   };
 }
 
-async function fetchRoot(): Promise<OctreeCell | null> {
-  const res = await fetch("/api/v1/graph/tree");
-  if (res.status === 404) return null;
-  if (!res.ok) throw new Error(`Octree fetch failed: ${res.status}`);
-  const json: OctreeApiResponse = await res.json();
-  return toOctreeCell(json);
+function buildLayerParam(layers: string[]): string {
+  const unique = [...new Set(layers.map((layer) => layer.trim()).filter(Boolean))];
+  return encodeURIComponent(unique.join(","));
 }
 
-async function fetchChild(id: string): Promise<OctreeCell | null> {
-  const res = await fetch(`/api/v1/graph/tree/${id}`);
+async function fetchRoot(layers: string[] = ["nodes"]): Promise<OctreeApiResponse | null> {
+  const res = await fetch(`/api/v1/graph/tree?layers=${buildLayerParam(layers)}`);
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`Octree fetch failed: ${res.status}`);
+  return res.json();
+}
+
+async function fetchChild(
+  id: string,
+  layers: string[] = ["nodes"],
+): Promise<OctreeApiResponse | null> {
+  const res = await fetch(
+    `/api/v1/graph/tree/${id}?layers=${buildLayerParam(layers)}`,
+  );
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`Octree child fetch failed: ${res.status}`);
-  const json: OctreeApiResponse = await res.json();
-  return toOctreeCell(json);
+  return res.json();
+}
+
+async function fetchRootNode(): Promise<OctreeCell | null> {
+  const root = await fetchRoot(["nodes"]);
+  if (!root) return null;
+  return toOctreeCell(root);
+}
+
+function parseRootLayers(root: OctreeApiResponse | null): RootLayerBundle {
+  if (!root) return { topology: null, areas: [] };
+  const data = asObject(root.data);
+  const topologyRaw = data.topology as TopologyLayerResponse | undefined;
+  const topology = topologyRaw
+    ? {
+      version: topologyRaw.version,
+      bundles: topologyRaw.bundles ?? [],
+      scaffoldPoints: (topologyRaw.scaffoldPoints ?? []).map((point, idx) => ({
+        id: point.id ?? `tp_${idx}`,
+        x: point.x,
+        y: point.y,
+        z: point.z,
+      })),
+      totalEdgeWeight: topologyRaw.totalEdgeWeight ?? 0,
+    }
+    : null;
+  const areasRaw = data.areas as AreaLayerResponse | undefined;
+  return {
+    topology,
+    areas: Array.isArray(areasRaw) ? areasRaw : [],
+  };
 }
 
 export function useGraphData() {
   const rootQuery = useQuery({
     queryKey: ["octree", "root"],
-    queryFn: fetchRoot,
+    queryFn: fetchRootNode,
     staleTime: 30_000,
     gcTime: 5 * 60_000,
     retry: 1,
   });
+  const stableFetchChild = useCallback(
+    async (id: string, layers: string[] = ["nodes"]) => {
+      const node = await fetchChild(id, layers);
+      if (!node) return null;
+      return toOctreeCell(node);
+    },
+    [],
+  );
+  const stableFetchRootLayers = useCallback(
+    async (layers: string[] = ["topology", "areas"]) => {
+      const root = await fetchRoot(layers);
+      return parseRootLayers(root);
+    },
+    [],
+  );
 
   return {
     root: rootQuery.data ?? null,
     isLoading: rootQuery.isLoading,
     isError: rootQuery.isError,
     refetch: rootQuery.refetch,
-    fetchChild,
+    fetchChild: stableFetchChild,
+    fetchRootLayers: stableFetchRootLayers,
   };
 }

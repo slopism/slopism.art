@@ -17,3 +17,4 @@ See `context/index.md` for the full map. Key sections for this package:
 - `design.md` lines 361–588 — Full database schema (all models, relations, indexes, enums, OctreeNode)
 - `design.md` lines 590–629 — Clusters (auto-generation, assignment)
 - `.coding-standards/prisma.md` — Full Prisma coding standards
+- `prisma/CLAUDE.md` — Prisma folder runtime guide (schema + large seed generator + usage commands)

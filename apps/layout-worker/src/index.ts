@@ -8,17 +8,18 @@ import {
 import {
   fetchSettledNodes,
   fetchAllPositionedNodes,
+  fetchAllPositionedEdges,
   writeClusterAssignments,
 } from "./services/cluster.service.js";
 import {
-  writeOctreeNodes,
-  readOctreeRoot,
+  writeOctreeNodesWithRootLayers,
 } from "./services/octree.service.js";
 import { simulateSubgraph } from "./layout/simulation.js";
 import { dbscan } from "./clustering/dbscan.js";
 import { computeShapeDescriptor } from "./clustering/descriptors.js";
 import { buildOctree } from "./octree/build.js";
 import { propagateSummaries } from "./octree/summarize.js";
+import { buildRootTopology } from "./octree/topology.js";
 import type { ClusterData } from "./services/cluster.service.js";
 
 const DBSCAN_EPS = 50;
@@ -131,11 +132,13 @@ async function runOctreeMaintenance(): Promise<void> {
 
   // 5. Build/update octree from all positioned nodes
   const allNodes = await fetchAllPositionedNodes();
+  const allEdges = await fetchAllPositionedEdges();
   const tree = buildOctree(toOctreeInput(allNodes), { maxPerLeaf: OCTREE_MAX_PER_LEAF, sampleBudget: OCTREE_SAMPLE_BUDGET });
   propagateSummaries(tree);
+  const rootLayers = buildRootTopology(tree.bounds, allNodes, allEdges);
 
   // 6. Write octree nodes to DB
-  await writeOctreeNodes(tree);
+  await writeOctreeNodesWithRootLayers(tree, rootLayers);
 
   lastOctreePass = new Date();
   console.log(
@@ -157,12 +160,14 @@ async function fastSettleAndBuildOctree(): Promise<boolean> {
 
   // Build octree directly from all positioned nodes (skip DBSCAN)
   const allNodes = await fetchAllPositionedNodes();
+  const allEdges = await fetchAllPositionedEdges();
   console.log(`Building octree from ${allNodes.length} positioned nodes`);
 
   const tree = buildOctree(toOctreeInput(allNodes), { maxPerLeaf: OCTREE_MAX_PER_LEAF, sampleBudget: OCTREE_SAMPLE_BUDGET });
   propagateSummaries(tree);
+  const rootLayers = buildRootTopology(tree.bounds, allNodes, allEdges);
 
-  await writeOctreeNodes(tree);
+  await writeOctreeNodesWithRootLayers(tree, rootLayers);
 
   lastOctreePass = new Date();
   console.log(

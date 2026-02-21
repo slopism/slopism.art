@@ -8,7 +8,7 @@ async function main() {
   const browser = await chromium.launch({
     args: [
       "--use-gl=angle",
-      "--use-angle=swiftshader",
+      // "--use-angle=swiftshader",
       "--enable-webgl",
       "--ignore-gpu-blocklist",
     ],

@@ -1,5 +1,9 @@
 import { prisma } from "../plugins/db.js";
 import type { OctreeCell } from "../octree/build.js";
+import type {
+  RootTopologyArea,
+  RootTopologyPayload,
+} from "../octree/topology.js";
 
 /**
  * Write octree cells to the OctreeNode table.
@@ -7,7 +11,7 @@ import type { OctreeCell } from "../octree/build.js";
  */
 export async function writeOctreeNodes(root: OctreeCell): Promise<void> {
   const rows: OctreeNodeRow[] = [];
-  flattenTree(root, null, rows);
+  flattenTree(root, null, rows, null);
 
   if (rows.length === 0) return;
 
@@ -26,7 +30,7 @@ export async function updateOctreeNodes(
   affectedCells: Set<string>,
 ): Promise<void> {
   const allRows: OctreeNodeRow[] = [];
-  flattenTree(root, null, allRows);
+  flattenTree(root, null, allRows, null);
   const affected = allRows.filter((r) =>
     affectedCells.has(cellIdFromDbId(r.id)),
   );
@@ -83,13 +87,40 @@ interface OctreeNodeRow {
   data: object;
 }
 
+type RootLayers = {
+  topology: RootTopologyPayload;
+  areas: RootTopologyArea[];
+};
+
 /** Recursively flatten octree into rows array (mutating, avoids spread overhead). */
 function flattenTree(
   cell: OctreeCell,
   parentId: string | null,
   rows: OctreeNodeRow[],
+  rootLayers: RootLayers | null,
 ): void {
   const dbId = dbIdFromCellId(cell.cellId);
+  const isLeaf = !cell.children || cell.children.length === 0;
+  const nodesLayer = {
+    isLeaf,
+    positions: cell.positions,
+  };
+  const isRoot = cell.cellId === "root";
+  const data = isRoot && rootLayers
+    ? {
+      schemaVersion: 2,
+      isLeaf,
+      positions: cell.positions,
+      nodes: nodesLayer,
+      topology: rootLayers.topology,
+      areas: rootLayers.areas,
+    }
+    : {
+      schemaVersion: 2,
+      isLeaf,
+      positions: cell.positions,
+      nodes: nodesLayer,
+    };
 
   rows.push({
     id: dbId,
@@ -108,15 +139,12 @@ function flattenTree(
     spread: cell.spread,
     nodeCount: cell.nodeCount,
     activity: cell.activity,
-    data: {
-      isLeaf: !cell.children || cell.children.length === 0,
-      positions: cell.positions,
-    },
+    data,
   });
 
   if (cell.children) {
     for (const child of cell.children) {
-      flattenTree(child, dbId, rows);
+      flattenTree(child, dbId, rows, rootLayers);
     }
   }
 }
@@ -131,4 +159,17 @@ function dbIdFromCellId(cellId: string): string {
 
 function cellIdFromDbId(dbId: string): string {
   return dbId.replace(/^octree_/, "");
+}
+
+export async function writeOctreeNodesWithRootLayers(
+  root: OctreeCell,
+  rootLayers: RootLayers,
+): Promise<void> {
+  const rows: OctreeNodeRow[] = [];
+  flattenTree(root, null, rows, rootLayers);
+
+  if (rows.length === 0) return;
+
+  await prisma.octreeNode.deleteMany();
+  await prisma.octreeNode.createMany({ data: rows });
 }

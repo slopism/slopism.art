@@ -1,24 +1,33 @@
 import * as THREE from "three";
-import { ConvexGeometry } from "three/examples/jsm/geometries/ConvexGeometry.js";
-
-// Debug-only shell: a lightweight convex wrap over sampled graph points.
-// This gives a stable "whole topology envelope" without per-frame heavy compute.
-const MAX_SAMPLE_POINTS = 420;
-const MAX_BRANCH_HULLS = 7;
-const MIN_CLUSTER_POINTS = 12;
-const KMEANS_ITERATIONS = 6;
+import { MarchingCubes } from "three/examples/jsm/objects/MarchingCubes.js";
+import type { GraphAreaLabel, GraphTopologyData } from "../../types";
 
 type Position3 = { x: number; y: number; z: number };
-type HullEntry = {
-  mesh: THREE.Mesh;
-  geometry: ConvexGeometry;
-  material: THREE.MeshBasicMaterial;
+type FieldSeed = {
+  x: number;
+  y: number;
+  z: number;
+  radiusFactor: number;
+  strength: number;
 };
+
+const MC_RESOLUTION = 34;
+const MC_MAX_POLYS = 44_000;
+const MC_ISOLATION = 76;
+const TOPOLOGY_MAX_SEEDS = 680;
+const FALLBACK_MAX_SEEDS = 280;
+const MIN_SEEDS_TO_BUILD = 8;
+const FIT_PADDING = 0.16;
 
 export class TopologyShellLayer {
   private group = new THREE.Group();
-  private hulls: HullEntry[] = [];
   private visible = false;
+  private shellMesh: THREE.Mesh | null = null;
+  private shellGeometry: THREE.BufferGeometry | null = null;
+  private shellMaterial: THREE.MeshBasicMaterial | null = null;
+  private wireframe: THREE.LineSegments | null = null;
+  private wireframeGeometry: THREE.WireframeGeometry | null = null;
+  private wireframeMaterial: THREE.LineBasicMaterial | null = null;
 
   constructor(private scene: THREE.Scene) {
     this.group.visible = this.visible;
@@ -30,154 +39,319 @@ export class TopologyShellLayer {
     this.group.visible = visible;
   }
 
+  buildFromTopology(topology: GraphTopologyData | null, areas: GraphAreaLabel[]): void {
+    const seeds = buildTopologySeeds(topology, areas);
+    this.rebuildFromSeeds(seeds);
+  }
+
   buildFromPositions(positions: Position3[]): void {
-    const sampled = this.samplePositions(positions, MAX_SAMPLE_POINTS);
-    if (sampled.length < 4) {
-      this.disposeHulls();
+    const seeds = buildFallbackSeeds(positions);
+    this.rebuildFromSeeds(seeds);
+  }
+
+  private rebuildFromSeeds(seeds: FieldSeed[]): void {
+    if (seeds.length < MIN_SEEDS_TO_BUILD) {
+      this.disposeShell();
       return;
     }
 
-    const clusters = this.clusterByKMeans(sampled);
-    this.disposeHulls();
-
-    this.addHull(sampled, 0.08, 7);
-    for (let i = 0; i < clusters.length; i++) {
-      const cluster = clusters[i];
-      if (cluster.length < 4) continue;
-      const rankFade = 1 - i / Math.max(1, clusters.length);
-      const opacity = 0.14 + rankFade * 0.18;
-      this.addHull(cluster, opacity, 8);
+    const bounds = computeSeedBounds(seeds);
+    if (!bounds) {
+      this.disposeShell();
+      return;
     }
+
+    const marching = new MarchingCubes(
+      MC_RESOLUTION,
+      new THREE.MeshBasicMaterial(),
+      false,
+      false,
+      MC_MAX_POLYS,
+    );
+    marching.isolation = MC_ISOLATION;
+    marching.reset();
+
+    const extents = {
+      x: Math.max(bounds.maxX - bounds.minX, 1),
+      y: Math.max(bounds.maxY - bounds.minY, 1),
+      z: Math.max(bounds.maxZ - bounds.minZ, 1),
+    };
+    for (const seed of seeds) {
+      const nx = (seed.x - bounds.minX) / extents.x;
+      const ny = (seed.y - bounds.minY) / extents.y;
+      const nz = (seed.z - bounds.minZ) / extents.z;
+      if (nx <= 0 || nx >= 1 || ny <= 0 || ny >= 1 || nz <= 0 || nz >= 1) {
+        continue;
+      }
+
+      const radiusNorm = THREE.MathUtils.clamp(seed.radiusFactor, 0.012, 0.24);
+      const strength = THREE.MathUtils.clamp(seed.strength, 0.22, 1.35);
+      const subtract = strength / (radiusNorm * radiusNorm);
+      marching.addBall(nx, ny, nz, strength, subtract);
+    }
+
+    marching.blur(0.32);
+    marching.update();
+
+    const sourceGeometry = marching.geometry;
+    const drawCount = sourceGeometry.drawRange.count;
+    if (drawCount <= 0) {
+      sourceGeometry.dispose();
+      (marching.material as THREE.Material).dispose();
+      this.disposeShell();
+      return;
+    }
+
+    const srcPos = sourceGeometry.getAttribute("position");
+    const srcNormal = sourceGeometry.getAttribute("normal");
+    const pos = new Float32Array(drawCount * 3);
+    const normal = new Float32Array(drawCount * 3);
+    pos.set((srcPos.array as Float32Array).subarray(0, drawCount * 3));
+    normal.set((srcNormal.array as Float32Array).subarray(0, drawCount * 3));
+
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    geometry.setAttribute("normal", new THREE.BufferAttribute(normal, 3));
+    geometry.computeBoundingSphere();
+
+    sourceGeometry.dispose();
+    (marching.material as THREE.Material).dispose();
+
+    const center = new THREE.Vector3(
+      (bounds.minX + bounds.maxX) * 0.5,
+      (bounds.minY + bounds.maxY) * 0.5,
+      (bounds.minZ + bounds.maxZ) * 0.5,
+    );
+    const scale = new THREE.Vector3(extents.x * 0.5, extents.y * 0.5, extents.z * 0.5);
+
+    const shellMaterial = new THREE.MeshBasicMaterial({
+      color: 0x978f7f,
+      transparent: true,
+      opacity: 0.24,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      depthTest: false,
+      blending: THREE.CustomBlending,
+      blendSrc: THREE.SrcAlphaFactor,
+      blendDst: THREE.OneFactor,
+      blendSrcAlpha: THREE.OneFactor,
+      blendDstAlpha: THREE.OneFactor,
+    });
+    const shellMesh = new THREE.Mesh(geometry, shellMaterial);
+    shellMesh.position.copy(center);
+    shellMesh.scale.copy(scale);
+    shellMesh.renderOrder = 9;
+
+    const wireGeometry = new THREE.WireframeGeometry(geometry);
+    const wireMaterial = new THREE.LineBasicMaterial({
+      color: 0xc4bba5,
+      transparent: true,
+      opacity: 0.42,
+      depthWrite: false,
+      depthTest: false,
+      blending: THREE.CustomBlending,
+      blendSrc: THREE.SrcAlphaFactor,
+      blendDst: THREE.OneFactor,
+      blendSrcAlpha: THREE.OneFactor,
+      blendDstAlpha: THREE.OneFactor,
+    });
+    const wireframe = new THREE.LineSegments(wireGeometry, wireMaterial);
+    wireframe.position.copy(center);
+    wireframe.scale.copy(scale);
+    wireframe.renderOrder = 10;
+
+    this.disposeShell();
+
+    this.shellGeometry = geometry;
+    this.shellMaterial = shellMaterial;
+    this.shellMesh = shellMesh;
+    this.wireframeGeometry = wireGeometry;
+    this.wireframeMaterial = wireMaterial;
+    this.wireframe = wireframe;
+
+    this.group.add(shellMesh);
+    this.group.add(wireframe);
     this.group.visible = this.visible;
   }
 
-  private samplePositions(positions: Position3[], maxCount: number): Position3[] {
-    if (positions.length <= maxCount) return positions;
-    const stride = Math.ceil(positions.length / maxCount);
-    const sampled: Position3[] = [];
-    for (let i = 0; i < positions.length && sampled.length < maxCount; i += stride) {
-      sampled.push(positions[i]);
+  private disposeShell(): void {
+    if (this.shellMesh) {
+      this.group.remove(this.shellMesh);
+      this.shellMesh = null;
     }
-    return sampled;
-  }
-
-  private clusterByKMeans(points: Position3[]): Position3[][] {
-    if (points.length < MIN_CLUSTER_POINTS * 2) return [points];
-    const clusterCount = THREE.MathUtils.clamp(
-      Math.round(points.length / 60),
-      2,
-      MAX_BRANCH_HULLS,
-    );
-    const centers = this.initCenters(points, clusterCount);
-    const assignments = new Int16Array(points.length);
-
-    for (let iter = 0; iter < KMEANS_ITERATIONS; iter++) {
-      for (let i = 0; i < points.length; i++) {
-        const p = points[i];
-        let best = 0;
-        let bestD2 = Infinity;
-        for (let c = 0; c < centers.length; c++) {
-          const center = centers[c];
-          const dx = p.x - center.x;
-          const dy = p.y - center.y;
-          const dz = p.z - center.z;
-          const d2 = dx * dx + dy * dy + dz * dz;
-          if (d2 < bestD2) {
-            bestD2 = d2;
-            best = c;
-          }
-        }
-        assignments[i] = best;
-      }
-
-      const accum = Array.from({ length: clusterCount }, () => ({
-        x: 0,
-        y: 0,
-        z: 0,
-        count: 0,
-      }));
-      for (let i = 0; i < points.length; i++) {
-        const idx = assignments[i];
-        accum[idx].x += points[i].x;
-        accum[idx].y += points[i].y;
-        accum[idx].z += points[i].z;
-        accum[idx].count += 1;
-      }
-      for (let i = 0; i < centers.length; i++) {
-        if (accum[i].count === 0) continue;
-        centers[i] = {
-          x: accum[i].x / accum[i].count,
-          y: accum[i].y / accum[i].count,
-          z: accum[i].z / accum[i].count,
-        };
-      }
+    if (this.wireframe) {
+      this.group.remove(this.wireframe);
+      this.wireframe = null;
     }
-
-    const clusters = Array.from({ length: clusterCount }, () => [] as Position3[]);
-    for (let i = 0; i < points.length; i++) {
-      clusters[assignments[i]].push(points[i]);
-    }
-
-    const filtered = clusters
-      .filter((cluster) => cluster.length >= MIN_CLUSTER_POINTS)
-      .sort((a, b) => b.length - a.length);
-    return filtered.length > 0 ? filtered : [points];
-  }
-
-  private initCenters(points: Position3[], count: number): Position3[] {
-    const sorted = [...points].sort(
-      (a, b) => (a.x + a.y + a.z) - (b.x + b.y + b.z),
-    );
-    const centers: Position3[] = [];
-    for (let i = 0; i < count; i++) {
-      const idx = Math.min(
-        sorted.length - 1,
-        Math.floor(((i + 0.5) / count) * sorted.length),
-      );
-      centers.push(sorted[idx]);
-    }
-    return centers;
-  }
-
-  private addHull(points: Position3[], opacity: number, renderOrder: number): void {
-    if (points.length < 4) return;
-    try {
-      const geometry = new ConvexGeometry(
-        points.map((p) => new THREE.Vector3(p.x, p.y, p.z)),
-      );
-      const material = new THREE.MeshBasicMaterial({
-        color: 0x8a8678,
-        wireframe: true,
-        transparent: true,
-        opacity,
-        depthWrite: false,
-        depthTest: false,
-        blending: THREE.CustomBlending,
-        blendSrc: THREE.SrcAlphaFactor,
-        blendDst: THREE.OneFactor,
-        blendSrcAlpha: THREE.OneFactor,
-        blendDstAlpha: THREE.OneFactor,
-      });
-      const mesh = new THREE.Mesh(geometry, material);
-      mesh.renderOrder = renderOrder;
-      this.group.add(mesh);
-      this.hulls.push({ mesh, geometry, material });
-    } catch {
-      // Ignore degenerate sets where ConvexGeometry cannot build a hull.
-    }
-  }
-
-  private disposeHulls(): void {
-    for (const hull of this.hulls) {
-      this.group.remove(hull.mesh);
-      hull.geometry.dispose();
-      hull.material.dispose();
-    }
-    this.hulls = [];
+    this.shellGeometry?.dispose();
+    this.shellMaterial?.dispose();
+    this.wireframeGeometry?.dispose();
+    this.wireframeMaterial?.dispose();
+    this.shellGeometry = null;
+    this.shellMaterial = null;
+    this.wireframeGeometry = null;
+    this.wireframeMaterial = null;
   }
 
   dispose(): void {
-    this.disposeHulls();
+    this.disposeShell();
     this.scene.remove(this.group);
   }
+}
+
+function buildTopologySeeds(
+  topology: GraphTopologyData | null,
+  areas: GraphAreaLabel[],
+): FieldSeed[] {
+  if (!topology) return [];
+  const seeds: FieldSeed[] = [];
+  const bundles = [...(topology.bundles ?? [])].sort((a, b) => b.weight - a.weight);
+  const weightMax = Math.max(0.0001, bundles[0]?.weight ?? 1);
+  const areaCountMax = Math.max(1, ...areas.map((area) => area.nodeCount));
+
+  for (const area of areas) {
+    const density = Math.sqrt(Math.max(area.nodeCount, 1) / areaCountMax);
+    seeds.push({
+      x: area.x,
+      y: area.y,
+      z: area.z,
+      radiusFactor: 0.06 + density * 0.13,
+      strength: 0.7 + density * 0.45,
+    });
+  }
+
+  const maxBundles = bundles.length;
+  for (let i = 0; i < bundles.length && i < maxBundles; i++) {
+    const bundle = bundles[i];
+    const w = bundle.weight / weightMax;
+    const samples = THREE.MathUtils.clamp(Math.round(5 + w * 13), 5, 18);
+    for (let s = 0; s < samples; s++) {
+      const t = samples === 1 ? 0 : s / (samples - 1);
+      const p = sampleQuadraticBezier(bundle.path[0], bundle.path[1], bundle.path[2], t);
+      const blend = 1 - Math.abs(0.5 - t) * 2;
+      seeds.push({
+        x: p.x,
+        y: p.y,
+        z: p.z,
+        radiusFactor: 0.02 + w * 0.055 + blend * 0.02,
+        strength: 0.3 + w * 0.95,
+      });
+    }
+  }
+
+  // Keep low-weight strands meshed as real connectors so components do not
+  // appear disconnected after marching-cubes extraction.
+  for (let i = 0; i < bundles.length && i < maxBundles; i++) {
+    const bundle = bundles[i];
+    const w = bundle.weight / weightMax;
+    if (w >= 0.24) continue;
+    const reinforceSamples = THREE.MathUtils.clamp(
+      Math.round(5 + (0.24 - w) * 18),
+      5,
+      11,
+    );
+    for (let s = 1; s < reinforceSamples - 1; s++) {
+      const t = s / (reinforceSamples - 1);
+      const p = sampleQuadraticBezier(bundle.path[0], bundle.path[1], bundle.path[2], t);
+      const weakBoost = Math.max(0, 0.24 - w);
+      seeds.push({
+        x: p.x,
+        y: p.y,
+        z: p.z,
+        radiusFactor: 0.022 + weakBoost * 0.04,
+        strength: 0.32 + weakBoost * 0.65,
+      });
+    }
+  }
+
+  for (let i = 0; i < topology.scaffoldPoints.length; i += 2) {
+    const point = topology.scaffoldPoints[i];
+    seeds.push({
+      x: point.x,
+      y: point.y,
+      z: point.z,
+      radiusFactor: 0.014,
+      strength: 0.22,
+    });
+  }
+
+  if (seeds.length <= TOPOLOGY_MAX_SEEDS) return seeds;
+  const stride = Math.ceil(seeds.length / TOPOLOGY_MAX_SEEDS);
+  const sampled: FieldSeed[] = [];
+  for (let i = 0; i < seeds.length && sampled.length < TOPOLOGY_MAX_SEEDS; i += stride) {
+    sampled.push(seeds[i]);
+  }
+  return sampled;
+}
+
+function buildFallbackSeeds(positions: Position3[]): FieldSeed[] {
+  if (positions.length === 0) return [];
+  const stride = Math.max(1, Math.ceil(positions.length / FALLBACK_MAX_SEEDS));
+  const seeds: FieldSeed[] = [];
+  for (let i = 0; i < positions.length && seeds.length < FALLBACK_MAX_SEEDS; i += stride) {
+    const p = positions[i];
+    seeds.push({
+      x: p.x,
+      y: p.y,
+      z: p.z,
+      radiusFactor: 0.03,
+      strength: 0.34,
+    });
+  }
+  return seeds;
+}
+
+function computeSeedBounds(seeds: FieldSeed[]): {
+  minX: number;
+  minY: number;
+  minZ: number;
+  maxX: number;
+  maxY: number;
+  maxZ: number;
+} | null {
+  if (seeds.length === 0) return null;
+  let minX = Infinity;
+  let minY = Infinity;
+  let minZ = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  let maxZ = -Infinity;
+
+  for (const seed of seeds) {
+    if (seed.x < minX) minX = seed.x;
+    if (seed.y < minY) minY = seed.y;
+    if (seed.z < minZ) minZ = seed.z;
+    if (seed.x > maxX) maxX = seed.x;
+    if (seed.y > maxY) maxY = seed.y;
+    if (seed.z > maxZ) maxZ = seed.z;
+  }
+
+  const dx = Math.max(maxX - minX, 1);
+  const dy = Math.max(maxY - minY, 1);
+  const dz = Math.max(maxZ - minZ, 1);
+
+  return {
+    minX: minX - dx * FIT_PADDING,
+    minY: minY - dy * FIT_PADDING,
+    minZ: minZ - dz * FIT_PADDING,
+    maxX: maxX + dx * FIT_PADDING,
+    maxY: maxY + dy * FIT_PADDING,
+    maxZ: maxZ + dz * FIT_PADDING,
+  };
+}
+
+function sampleQuadraticBezier(
+  a: { x: number; y: number; z: number },
+  b: { x: number; y: number; z: number },
+  c: { x: number; y: number; z: number },
+  t: number,
+): { x: number; y: number; z: number } {
+  const u = 1 - t;
+  const uu = u * u;
+  const tt = t * t;
+  return {
+    x: uu * a.x + 2 * u * t * b.x + tt * c.x,
+    y: uu * a.y + 2 * u * t * b.y + tt * c.y,
+    z: uu * a.z + 2 * u * t * b.z + tt * c.z,
+  };
 }

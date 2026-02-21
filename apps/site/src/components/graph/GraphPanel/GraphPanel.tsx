@@ -1,5 +1,4 @@
 "use client";
-
 import { useEffect, useRef, useCallback, useState } from "react";
 import {
   GraphRenderer,
@@ -8,7 +7,6 @@ import {
   type GraphLayerVisibility,
 } from "../GraphRenderer";
 import { GraphTelemetryDock } from "./GraphTelemetryDock";
-
 import { useGraphData } from "../hooks/useGraphData";
 import { useChainOverlay } from "../hooks/useChainOverlay";
 import { usePointLabels } from "../hooks/usePointLabels";
@@ -16,23 +14,23 @@ import { OctreeTraversal } from "../systems/OctreeTraversal";
 import type { OctreeCell, OctreeCellPosition } from "../types";
 import { sampleCoverageByCells } from "../utils/positionSampling";
 import { decodeGraphViewToken } from "../utils/viewToken";
+import { useContourTopologyLayer } from "./useContourTopologyLayer";
+import { useGraphRuntimePolling } from "./useGraphRuntimePolling";
 import {
   CAMERA_MOVE_THRESHOLD,
   DEFAULT_LAYER_VISIBILITY,
   GraphDebugWindow,
   IDLE_DEBOUNCE_MS,
-  LABEL_POLL_MS,
   LOADING_DEBOUNCE_MS,
   MAX_ANCHOR_POSITIONS,
   MAX_CACHE_CELLS,
+  MAX_CONTOUR_POSITIONS,
   MAX_DYNAMIC_POSITIONS,
   MAX_FETCH_PER_TICK,
   MAX_VISIBLE_CELLS,
-  TELEMETRY_POLL_MS,
   TRAVERSAL_INTERVAL,
 } from "./config";
 import { useSampleChain } from "@/hooks/useSampleChain";
-
 export function GraphPanel() {
   const containerRef = useRef<HTMLDivElement>(null);
   const rendererRef = useRef<GraphRenderer | null>(null);
@@ -49,8 +47,9 @@ export function GraphPanel() {
   const visibleCellsRef = useRef<OctreeCell[]>([]);
   const visibleVersionRef = useRef(0);
   const lastRenderedVersionRef = useRef(-1);
-
-  const { root, fetchChild } = useGraphData();
+  const contourRevisionRef = useRef(-1);
+  const topologyLoadedRef = useRef(false);
+  const { root, fetchChild, fetchRootLayers } = useGraphData();
   const { data: sampledChain } = useSampleChain("random");
   const chainId = sampledChain?.chainId ?? null;
   const chainRef = chainId
@@ -70,7 +69,19 @@ export function GraphPanel() {
     DEFAULT_LAYER_VISIBILITY,
   );
   const { data: pointLabels } = usePointLabels(focusIds);
-
+  useContourTopologyLayer({
+    contourEnabled: layerVisibility.contour,
+    rendererRef,
+    topologyLoadedRef,
+    contourRevisionRef,
+    fetchRootLayers,
+  });
+  useGraphRuntimePolling({
+    rendererRef,
+    setFocusIds,
+    setTelemetry,
+    setChainTelemetry,
+  });
   const rebuildAnchorPositions = useCallback(() => {
     const cache = cellCacheRef.current;
     const pinnedCells: OctreeCell[] = [];
@@ -91,29 +102,39 @@ export function GraphPanel() {
       dynamicCells,
       MAX_DYNAMIC_POSITIONS,
     );
-
     const byId = new Map<string, OctreeCellPosition>();
     for (const pos of anchorPositionsRef.current) byId.set(pos.id, pos);
     for (const pos of dynamicPositions) byId.set(pos.id, pos);
     return Array.from(byId.values());
   }, []);
-
   const pushPositionsToRenderer = useCallback(() => {
     const renderer = rendererRef.current;
     if (!renderer) return;
     if (visibleVersionRef.current === lastRenderedVersionRef.current) return;
-
     const cells = visibleCellsRef.current;
     const allPositions = buildRenderPositions(cells);
-
+    const contourSourceCells: OctreeCell[] = [];
+    for (const id of pinnedCellIdsRef.current) {
+      const cell = cellCacheRef.current.get(id);
+      if (cell && cell.positions.length > 0) {
+        contourSourceCells.push(cell);
+      }
+    }
+    const contourPositions = sampleCoverageByCells(
+      contourSourceCells.length > 0 ? contourSourceCells : cells,
+      MAX_CONTOUR_POSITIONS,
+    );
     if (allPositions.length > 0) {
       renderer.setPositions(allPositions);
-      renderer.setTopologyShellPositions(anchorPositionsRef.current);
+      const contourRevision = cellCacheRef.current.size;
+      if (!topologyLoadedRef.current && contourRevision !== contourRevisionRef.current) {
+        renderer.setTopologyShellPositions(contourPositions.length > 0 ? contourPositions : allPositions);
+        contourRevisionRef.current = contourRevision;
+      }
       lastRenderedVersionRef.current = visibleVersionRef.current;
       if (!positionsReady) setPositionsReady(true);
     }
   }, [buildRenderPositions, positionsReady]);
-
   const scheduleRenderUpdate = useCallback(() => {
     if (renderDebounceRef.current) {
       clearTimeout(renderDebounceRef.current);
@@ -121,7 +142,6 @@ export function GraphPanel() {
     const delay = fetchingRef.current.size > 0
       ? LOADING_DEBOUNCE_MS
       : IDLE_DEBOUNCE_MS;
-
     renderDebounceRef.current = setTimeout(() => {
       pushPositionsToRenderer();
       renderDebounceRef.current = null;
@@ -138,7 +158,6 @@ export function GraphPanel() {
     const dy = cam.y - lastCamRef.current.y;
     const dz = cam.z - lastCamRef.current.z;
     const dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
-
     if (dist < CAMERA_MOVE_THRESHOLD && cellCacheRef.current.size > 1) return;
     lastCamRef.current = cam;
 
@@ -151,7 +170,6 @@ export function GraphPanel() {
       frustumTest,
       pivot.x, pivot.y, pivot.z,
     );
-
     const prioritizedCells = result.renderCells
       .map((cell) => {
         const px = cell.centroid.x - cam.x;
@@ -253,6 +271,7 @@ export function GraphPanel() {
     if (!renderer || !root) return;
 
     cellCacheRef.current.set(root.id, root);
+    topologyLoadedRef.current = false;
     rootIdRef.current = root.id;
     pinnedCellIdsRef.current = new Set([root.id, ...root.childIds]);
     seenAtRef.current.set(root.id, performance.now());
@@ -351,31 +370,10 @@ export function GraphPanel() {
   }, [overlayNodeIds, chainOverlay]);
 
   useEffect(() => {
-    const timer = setInterval(() => {
-      const renderer = rendererRef.current;
-      if (!renderer) return;
-      const ids = renderer.getFocusNodeIds(7);
-      const next = ids.join("|");
-      setFocusIds((prev) => (prev.join("|") === next ? prev : ids));
-    }, LABEL_POLL_MS);
-    return () => clearInterval(timer);
-  }, []);
-
-  useEffect(() => {
     const renderer = rendererRef.current;
     if (!renderer) return;
     renderer.setFocusLabels(pointLabels ?? []);
   }, [pointLabels]);
-
-  useEffect(() => {
-    const timer = setInterval(() => {
-      const renderer = rendererRef.current;
-      if (!renderer) return;
-      setTelemetry(renderer.getTelemetry());
-      setChainTelemetry(renderer.getVisibleChainTelemetry());
-    }, TELEMETRY_POLL_MS);
-    return () => clearInterval(timer);
-  }, []);
 
   return (
     <div

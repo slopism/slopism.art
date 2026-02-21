@@ -249,7 +249,7 @@ async function main() {
     headless: false,
     args: [
       "--use-gl=angle",
-      "--use-angle=swiftshader",
+      // "--use-angle=swiftshader",
       "--enable-webgl",
       "--ignore-gpu-blocklist",
     ],

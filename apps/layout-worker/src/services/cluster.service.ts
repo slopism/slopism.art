@@ -174,3 +174,32 @@ export async function fetchAllPositionedNodes(): Promise<
     clusterId: r.clusterId,
   }));
 }
+
+/**
+ * Fetch edges whose endpoints both have positions.
+ */
+export async function fetchAllPositionedEdges(): Promise<
+  { parentId: string; childId: string; creditScore: number }[]
+> {
+  const rows = await prisma.edge.findMany({
+    where: {
+      parent: {
+        layoutX: { not: null },
+        layoutY: { not: null },
+        layoutZ: { not: null },
+      },
+      child: {
+        layoutX: { not: null },
+        layoutY: { not: null },
+        layoutZ: { not: null },
+      },
+    },
+    select: {
+      parentId: true,
+      childId: true,
+      creditScore: true,
+    },
+  });
+
+  return rows;
+}

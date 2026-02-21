@@ -1,6 +1,9 @@
 import { prisma } from "@slopism/db";
 import type { OctreeNode } from "@prisma/client";
 
+export const OCTREE_LAYERS = ["nodes", "topology", "areas"] as const;
+export type OctreeLayer = (typeof OCTREE_LAYERS)[number];
+
 export type OctreeNodeResponse = {
   id: string;
   level: number;
@@ -18,6 +21,7 @@ export type OctreeNodeResponse = {
   nodeCount: number;
   activity: number;
   childIds: string[];
+  layers: OctreeLayer[];
   data: unknown;
 };
 
@@ -35,7 +39,9 @@ export type DeltaResponse = {
 
 function toOctreeNodeResponse(
   node: OctreeNode & { children: { id: string }[] },
+  layers: OctreeLayer[],
 ): OctreeNodeResponse {
+  const filtered = filterDataLayers(node.data, layers);
   return {
     id: node.id,
     level: node.level,
@@ -57,30 +63,74 @@ function toOctreeNodeResponse(
     nodeCount: node.nodeCount,
     activity: node.activity,
     childIds: node.children.map((c) => c.id),
-    data: node.data,
+    layers,
+    data: filtered,
   };
 }
 
+function asObject(data: unknown): Record<string, unknown> {
+  if (typeof data !== "object" || data === null) return {};
+  return data as Record<string, unknown>;
+}
+
+function getNodesLayer(data: Record<string, unknown>): unknown {
+  const fromNew = data.nodes;
+  if (typeof fromNew === "object" && fromNew !== null) {
+    return fromNew;
+  }
+  if ("positions" in data || "isLeaf" in data) {
+    return {
+      isLeaf: Boolean(data.isLeaf),
+      positions: Array.isArray(data.positions) ? data.positions : [],
+    };
+  }
+  return null;
+}
+
+function filterDataLayers(data: unknown, layers: OctreeLayer[]): object {
+  const input = asObject(data);
+  const out: Record<string, unknown> = {};
+  const wanted = new Set(layers);
+
+  if (wanted.has("nodes")) {
+    const nodes = getNodesLayer(input);
+    if (nodes) out.nodes = nodes;
+  }
+  if (wanted.has("topology") && "topology" in input) {
+    out.topology = input.topology;
+  }
+  if (wanted.has("areas") && "areas" in input) {
+    out.areas = input.areas;
+  }
+  if ("schemaVersion" in input) {
+    out.schemaVersion = input.schemaVersion;
+  }
+  return out;
+}
+
 /** Get the root octree node (level 0). Loaded once on client init. */
-export async function getRoot(): Promise<OctreeNodeResponse | null> {
+export async function getRoot(
+  layers: OctreeLayer[] = ["nodes"],
+): Promise<OctreeNodeResponse | null> {
   const root = await prisma.octreeNode.findFirst({
     where: { level: 0 },
     include: { children: { select: { id: true } } },
   });
   if (!root) return null;
-  return toOctreeNodeResponse(root);
+  return toOctreeNodeResponse(root, layers);
 }
 
 /** Get a single octree node by ID. */
 export async function getNode(
   id: string,
+  layers: OctreeLayer[] = ["nodes"],
 ): Promise<OctreeNodeResponse | null> {
   const node = await prisma.octreeNode.findUnique({
     where: { id },
     include: { children: { select: { id: true } } },
   });
   if (!node) return null;
-  return toOctreeNodeResponse(node);
+  return toOctreeNodeResponse(node, layers);
 }
 
 /** Get delta events since a timestamp. */
@@ -158,4 +208,17 @@ export async function getDelta(since: Date): Promise<DeltaResponse> {
   }
 
   return { events, octreeInvalidated };
+}
+
+export function parseOctreeLayers(raw: string | null): OctreeLayer[] {
+  if (!raw) return ["nodes"];
+  const wanted = new Set<OctreeLayer>();
+  const allowed = new Set<string>(OCTREE_LAYERS);
+  for (const token of raw.split(",")) {
+    const value = token.trim();
+    if (allowed.has(value)) {
+      wanted.add(value as OctreeLayer);
+    }
+  }
+  return wanted.size > 0 ? [...wanted] : ["nodes"];
 }

@@ -27,3 +27,51 @@ export type OctreeCell = {
   /** Each cell owns a set of positions (additive LOD, no duplicates across cells). */
   positions: OctreeCellPosition[];
 };
+
+export type GraphTopologyPoint = {
+  id: string;
+  x: number;
+  y: number;
+  z: number;
+};
+
+export type GraphTopologyBundle = {
+  id: string;
+  a: number;
+  b: number;
+  count: number;
+  weight: number;
+  avgCredit: number;
+  path: [
+    { x: number; y: number; z: number },
+    { x: number; y: number; z: number },
+    { x: number; y: number; z: number },
+  ];
+};
+
+export type GraphTopologyData = {
+  version: number;
+  bundles: GraphTopologyBundle[];
+  scaffoldPoints: GraphTopologyPoint[];
+  totalEdgeWeight: number;
+};
+
+export type GraphAreaLabel = {
+  id: string;
+  octant: number;
+  label: string;
+  x: number;
+  y: number;
+  z: number;
+  nodeCount: number;
+  density: number;
+};
+
+export type OctreeLayerData = {
+  nodes?: {
+    isLeaf: boolean;
+    positions: OctreeCellPosition[];
+  };
+  topology?: GraphTopologyData;
+  areas?: GraphAreaLabel[];
+};
