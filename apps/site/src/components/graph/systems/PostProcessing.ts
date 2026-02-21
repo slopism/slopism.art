@@ -6,16 +6,25 @@ import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 
 /**
  * Post-processing pipeline.
- * Bloom threshold set so only the gold chain blooms — everything else stays dark.
+ * When bloom is enabled, uses EffectComposer.
+ * When disabled, renders directly for correct transparent alpha.
  */
 export class PostProcessing {
   private composer: EffectComposer;
+  private renderer: THREE.WebGLRenderer;
+  private scene: THREE.Scene;
+  private camera: THREE.PerspectiveCamera;
+  private bloomEnabled: boolean;
 
   constructor(
     renderer: THREE.WebGLRenderer,
     scene: THREE.Scene,
     camera: THREE.PerspectiveCamera,
   ) {
+    this.renderer = renderer;
+    this.scene = scene;
+    this.camera = camera;
+
     this.composer = new EffectComposer(renderer);
 
     const renderPass = new RenderPass(scene, camera);
@@ -26,18 +35,25 @@ export class PostProcessing {
         renderer.domElement.width,
         renderer.domElement.height,
       ),
-      0.3, // strength — minimal glow, only on gold chain
-      0.1, // radius — very tight, no blurring of clusters
-      1.8, // threshold — only bright gold exceeds this
+      0.5, // strength
+      0.4, // radius
+      0.9, // threshold — only bright chain points bloom
     );
     this.composer.addPass(bloomPass);
 
     const outputPass = new OutputPass();
     this.composer.addPass(outputPass);
+
+    // Bloom is off by default until we sort out alpha compositing
+    this.bloomEnabled = false;
   }
 
   render(): void {
-    this.composer.render();
+    if (this.bloomEnabled) {
+      this.composer.render();
+    } else {
+      this.renderer.render(this.scene, this.camera);
+    }
   }
 
   resize(width: number, height: number): void {

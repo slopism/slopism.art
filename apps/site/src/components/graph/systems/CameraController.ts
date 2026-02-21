@@ -35,7 +35,7 @@ export class CameraController {
     centroid: { x: number; y: number; z: number },
     spread: number,
   ): void {
-    const distance = spread * 7;
+    const distance = spread * 6;
     this.camera.position.set(
       centroid.x,
       centroid.y + spread * 0.5,

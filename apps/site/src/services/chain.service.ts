@@ -123,6 +123,42 @@ export async function getChain(id: string): Promise<ChainResponse | null> {
   };
 }
 
+/** Sample a chain and return its node positions from the layout. */
+export async function getChainOverlay(
+  mode: FeedMode,
+): Promise<{
+  positions: { x: number; y: number; z: number }[];
+  nodeIds: string[];
+} | null> {
+  const candidate = await sampleChain(mode);
+  if (candidate.nodes.length === 0) return null;
+
+  const nodeIds = candidate.nodes.map((n) => n.node.id);
+
+  const nodes = await prisma.node.findMany({
+    where: { id: { in: nodeIds }, layoutX: { not: null } },
+    select: { id: true, layoutX: true, layoutY: true, layoutZ: true },
+  });
+
+  const posMap = new Map(
+    nodes.map((n) => [n.id, { x: n.layoutX!, y: n.layoutY!, z: n.layoutZ! }]),
+  );
+
+  // Build ordered positions — only include nodes that have layout coords
+  const orderedPositions: { x: number; y: number; z: number }[] = [];
+  const validIds: string[] = [];
+  for (const id of nodeIds) {
+    const pos = posMap.get(id);
+    if (pos) {
+      orderedPositions.push(pos);
+      validIds.push(id);
+    }
+  }
+
+  if (orderedPositions.length < 2) return null;
+  return { positions: orderedPositions, nodeIds: validIds };
+}
+
 export async function voteOnChain(
   chainId: string | null,
   nodeIds: string[],

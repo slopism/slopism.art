@@ -1,5 +1,3 @@
-export { CloudLayer } from "./CloudLayer";
-export { EdgeLayer } from "./EdgeLayer";
-export { NodeLayer } from "./NodeLayer";
+export { NebulaLayer } from "./NebulaLayer";
+export { DetailLayer } from "./DetailLayer";
 export { ChainLayer } from "./ChainLayer";
-export { LabelLayer } from "./LabelLayer";
