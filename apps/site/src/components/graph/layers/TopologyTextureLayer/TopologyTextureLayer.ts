@@ -5,6 +5,7 @@ import {
   createTopologyTextureMaterial,
   type TopologyTextureMaterial,
 } from "./topologyTextureShaders";
+import { buildHoleFillSeeds } from "./holeFill";
 
 type Position3 = { x: number; y: number; z: number };
 type FieldSeed = {
@@ -17,11 +18,11 @@ type FieldSeed = {
 
 const MC_RESOLUTION = 34;
 const MC_MAX_POLYS = 44_000;
-const MC_ISOLATION = 72;
+const MC_ISOLATION = 68;
 const TOPOLOGY_MAX_SEEDS = 680;
 const FALLBACK_MAX_SEEDS = 280;
 const MIN_SEEDS_TO_BUILD = 8;
-const FIT_PADDING = 0.16;
+const FIT_PADDING = 0.25;
 const CONNECTOR_MIN_WEIGHT = 0.22;
 
 export class TopologyTextureLayer {
@@ -91,13 +92,13 @@ export class TopologyTextureLayer {
         continue;
       }
 
-      const radiusNorm = THREE.MathUtils.clamp(seed.radiusFactor, 0.012, 0.24);
+      const radiusNorm = THREE.MathUtils.clamp(seed.radiusFactor, 0.016, 0.24);
       const strength = THREE.MathUtils.clamp(seed.strength, 0.22, 1.35);
       const subtract = strength / (radiusNorm * radiusNorm);
       marching.addBall(nx, ny, nz, strength, subtract);
     }
 
-    marching.blur(0.4);
+    marching.blur(0.56);
     marching.update();
 
     const sourceGeometry = marching.geometry;
@@ -132,6 +133,7 @@ export class TopologyTextureLayer {
     const scale = new THREE.Vector3(extents.x * 0.5, extents.y * 0.5, extents.z * 0.5);
 
     const shellMaterial = createTopologyTextureMaterial();
+    shellMaterial.uniforms.uShellCenter.value.copy(center);
     const shellMesh = new THREE.Mesh(geometry, shellMaterial);
     shellMesh.position.copy(center);
     shellMesh.scale.copy(scale);
@@ -253,6 +255,9 @@ function buildTopologySeeds(
       strength: 0.22,
     });
   }
+
+  const holeFillSeeds = buildHoleFillSeeds([...anchorSeeds, ...detailSeeds]);
+  anchorSeeds.push(...holeFillSeeds);
 
   const allSeeds = [...anchorSeeds, ...detailSeeds];
   if (allSeeds.length <= TOPOLOGY_MAX_SEEDS) return allSeeds;

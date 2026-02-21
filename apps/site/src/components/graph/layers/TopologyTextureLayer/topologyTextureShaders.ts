@@ -7,6 +7,7 @@ type TextureUniforms = {
   uFlow: { value: THREE.Vector3 };
   uBaseColor: { value: THREE.Color };
   uAccentColor: { value: THREE.Color };
+  uShellCenter: { value: THREE.Vector3 };
 };
 
 export type TopologyTextureMaterial = THREE.ShaderMaterial & {
@@ -35,6 +36,7 @@ const FRAGMENT_SHADER = /* glsl */ `
   uniform vec3 uFlow;
   uniform vec3 uBaseColor;
   uniform vec3 uAccentColor;
+  uniform vec3 uShellCenter;
 
   float hash13(vec3 p) {
     p = fract(p * 0.1031);
@@ -67,32 +69,43 @@ const FRAGMENT_SHADER = /* glsl */ `
 
   float fbm(vec3 p) {
     float total = 0.0;
-    float amp = 0.56;
+    float amp = 0.58;
     total += valueNoise3(p) * amp;
-    p = p * 2.02 + vec3(17.0, 3.0, 11.0);
-    amp *= 0.5;
+    p = p * 2.05 + vec3(11.0, 5.0, 17.0);
+    amp *= 0.48;
     total += valueNoise3(p) * amp;
-    p = p * 2.01 + vec3(7.0, 19.0, 5.0);
+    p = p * 2.01 + vec3(3.0, 19.0, 7.0);
     amp *= 0.5;
     total += valueNoise3(p) * amp;
     return total;
   }
 
   void main() {
-    vec3 flowPos = vWorldPos * uNoiseScale + uFlow * uTime;
-    float noise = fbm(flowPos);
-    float grain = hash13(floor(vWorldPos * 58.0) + vec3(uTime * 4.0));
-    float staticMask = smoothstep(0.36, 0.96, noise + grain * 0.24);
+    vec3 flow = uFlow * uTime * 0.18;
+    vec3 noisePos = vWorldPos * uNoiseScale + flow;
+    float cloud = fbm(noisePos);
+    float coverage = smoothstep(0.22, 0.82, cloud);
 
+    float micro = valueNoise3(noisePos * 5.4 + vec3(7.2, 1.3, 4.8));
+    float rough = smoothstep(0.2, 0.88, micro);
+
+    vec3 n = normalize(vWorldNormal);
     vec3 viewDir = normalize(cameraPosition - vWorldPos);
-    float ndv = abs(dot(normalize(vWorldNormal), viewDir));
-    float rim = pow(1.0 - ndv, 1.4);
+    float rim = pow(1.0 - max(dot(n, viewDir), 0.0), 1.8);
 
-    float alpha = (0.16 + staticMask * 0.52 + rim * 0.18) * uOpacity;
-    if (alpha <= 0.001) discard;
+    vec3 radial = normalize(vWorldPos - uShellCenter);
+    float convex = dot(n, radial);
+    float cavity = smoothstep(0.28, -0.48, convex);
+    float ridge = smoothstep(-0.22, 0.72, convex);
 
-    vec3 base = mix(uBaseColor, uAccentColor, smoothstep(0.25, 0.84, noise));
-    vec3 color = base + vec3(1.0, 0.77, 0.32) * rim * 0.055;
+    float alpha = uOpacity * (0.82 + coverage * 0.12 + rough * 0.06);
+    alpha *= 1.0 - cavity * 0.24;
+    alpha = clamp(alpha, uOpacity * 0.56, 1.0);
+
+    float mixValue = clamp(0.26 + coverage * 0.36 + ridge * 0.24 + rough * 0.08, 0.0, 1.0);
+    vec3 color = mix(uBaseColor, uAccentColor, mixValue);
+    color *= 1.0 - cavity * 0.58;
+    color += vec3(0.14, 0.22, 0.28) * rim * 0.16;
 
     gl_FragColor = vec4(color * alpha, alpha);
   }
@@ -102,22 +115,19 @@ export function createTopologyTextureMaterial(): TopologyTextureMaterial {
   return new THREE.ShaderMaterial({
     uniforms: {
       uTime: { value: 0 },
-      uOpacity: { value: 0.92 },
-      uNoiseScale: { value: 0.024 },
-      uFlow: { value: new THREE.Vector3(0.025, -0.018, 0.014) },
-      uBaseColor: { value: new THREE.Color(0x10131d) },
-      uAccentColor: { value: new THREE.Color(0x25585f) },
+      uOpacity: { value: 0.94 },
+      uNoiseScale: { value: 0.013 },
+      uFlow: { value: new THREE.Vector3(0.01, -0.006, 0.004) },
+      uBaseColor: { value: new THREE.Color(0x060b14) },
+      uAccentColor: { value: new THREE.Color(0x79cfd0) },
+      uShellCenter: { value: new THREE.Vector3(0, 0, 0) },
     },
     vertexShader: VERTEX_SHADER,
     fragmentShader: FRAGMENT_SHADER,
     transparent: true,
     side: THREE.DoubleSide,
-    depthWrite: false,
-    depthTest: false,
-    blending: THREE.CustomBlending,
-    blendSrc: THREE.SrcAlphaFactor,
-    blendDst: THREE.OneFactor,
-    blendSrcAlpha: THREE.OneFactor,
-    blendDstAlpha: THREE.OneFactor,
+    depthWrite: true,
+    depthTest: true,
+    blending: THREE.NormalBlending,
   }) as TopologyTextureMaterial;
 }
