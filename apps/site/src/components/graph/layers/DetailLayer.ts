@@ -15,6 +15,7 @@ const MAX_DETAIL_POINTS = 20_000;
 const UPDATE_INTERVAL_MS = 150;
 const AGE_SPEED = 2.0; // 0→1 in ~500ms
 const DETAIL_RADIUS_FACTOR = 0.4; // fraction of camera distance used as query radius
+const DEFAULT_DETAIL_OPACITY = 0.08;
 
 const vertexShader = /* glsl */ `
   attribute float aSize;
@@ -64,6 +65,7 @@ export class DetailLayer {
   private ageAttr: THREE.BufferAttribute | null = null;
   private activeCount = 0;
   private lastUpdateTime = 0;
+  private zoomOpacity = 0;
 
   constructor(private scene: THREE.Scene) {
     this.initGeometry();
@@ -74,6 +76,14 @@ export class DetailLayer {
     if (!this.material) return;
     this.material.uniforms.uPointScale.value = extent * 0.2;
     this.material.uniforms.uFogMax.value = extent * 3;
+  }
+
+  setZoomOpacity(opacity: number): void {
+    this.zoomOpacity = THREE.MathUtils.clamp(opacity, 0, 1);
+    if (!this.material) return;
+    this.material.uniforms.uGlobalOpacity.value =
+      DEFAULT_DETAIL_OPACITY * this.zoomOpacity;
+    if (this.points) this.points.visible = this.zoomOpacity > 0.0005;
   }
 
   private initGeometry(): void {
@@ -104,9 +114,9 @@ export class DetailLayer {
       blendSrcAlpha: THREE.OneFactor,
       blendDstAlpha: THREE.OneFactor,
       uniforms: {
-        uColor: { value: new THREE.Color(0x5abaaa) },
+        uColor: { value: new THREE.Color(0x8a8678) },
         uFogMax: { value: 800.0 },
-        uGlobalOpacity: { value: 0.08 },
+        uGlobalOpacity: { value: 0 },
         uPointScale: { value: 300.0 },
       },
       vertexShader,
@@ -116,6 +126,7 @@ export class DetailLayer {
     this.points = new THREE.Points(this.geometry, this.material);
     this.points.renderOrder = 2;
     this.points.frustumCulled = false;
+    this.points.visible = false;
     this.scene.add(this.points);
   }
 

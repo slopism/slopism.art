@@ -28,6 +28,8 @@ export class GraphRenderer {
   private storedPositions: Array<{ x: number; y: number; z: number }> = [];
   /** Cached extent for scale-aware layers. */
   private currentExtent = 50;
+  /** Root spread used for zoom crossfade behavior. */
+  private rootSpread = 50;
 
   constructor(container: HTMLElement) {
     this.container = container;
@@ -58,6 +60,7 @@ export class GraphRenderer {
     this.nebulaLayer = new NebulaLayer(this.scene);
     this.detailLayer = new DetailLayer(this.scene);
     this.chainLayer = new ChainLayer(this.scene);
+    this.nebulaLayer.resize(width, height);
 
     this.postProcessing = new PostProcessing(
       this.renderer,
@@ -93,6 +96,7 @@ export class GraphRenderer {
     centroid: { x: number; y: number; z: number },
     spread: number,
   ): void {
+    this.rootSpread = Math.max(spread, 1);
     this.cameraController?.frameBounds(centroid, spread);
   }
 
@@ -122,6 +126,7 @@ export class GraphRenderer {
     this.renderer.setSize(width, height);
     this.cameraController.resize(width, height);
     this.postProcessing.resize(width, height);
+    this.nebulaLayer?.resize(width, height);
   }
 
   dispose(): void {
@@ -181,11 +186,22 @@ export class GraphRenderer {
     const now = performance.now();
 
     this.cameraController?.update();
+    const crossfade = this.computeZoomCrossfade();
+    this.nebulaLayer?.setZoomOpacity(crossfade.nebulaOpacity);
+    this.detailLayer?.setZoomOpacity(crossfade.detailOpacity);
     this.nebulaLayer?.animate(delta);
     this.detailLayer?.animate(delta);
+    if (this.renderer && this.cameraController) {
+      this.nebulaLayer?.renderDensity(this.renderer, this.cameraController.camera);
+    }
 
     // Update detail points based on camera proximity
-    if (this.detailLayer && this.cameraController && this.storedPositions.length > 0) {
+    if (
+      this.detailLayer &&
+      this.cameraController &&
+      this.storedPositions.length > 0 &&
+      crossfade.detailOpacity > 0.01
+    ) {
       this.detailLayer.updateNearCamera(
         this.cameraController.camera,
         this.storedPositions,
@@ -195,4 +211,29 @@ export class GraphRenderer {
 
     this.postProcessing?.render();
   };
+
+  private computeZoomCrossfade(): { nebulaOpacity: number; detailOpacity: number } {
+    if (!this.cameraController) {
+      return { nebulaOpacity: 1, detailOpacity: 0 };
+    }
+    const position = this.cameraController.getPosition();
+    const target = this.cameraController.getTarget();
+    const dx = position.x - target.x;
+    const dy = position.y - target.y;
+    const dz = position.z - target.z;
+    const cameraDistance = Math.sqrt(dx * dx + dy * dy + dz * dz);
+
+    const spread = Math.max(this.rootSpread, this.currentExtent * 0.3, 1);
+    const minDistance = spread * 1.0;
+    const maxDistance = spread * 3.0;
+    const nebulaOpacity = this.smoothstep(minDistance, maxDistance, cameraDistance);
+    const detailOpacity = 1 - nebulaOpacity;
+    return { nebulaOpacity, detailOpacity };
+  }
+
+  private smoothstep(edge0: number, edge1: number, x: number): number {
+    if (edge1 <= edge0) return x < edge0 ? 0 : 1;
+    const t = Math.min(1, Math.max(0, (x - edge0) / (edge1 - edge0)));
+    return t * t * (3 - 2 * t);
+  }
 }

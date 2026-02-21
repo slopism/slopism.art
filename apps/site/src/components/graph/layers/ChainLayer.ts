@@ -10,7 +10,7 @@ import * as THREE from "three";
  * No traveling pulse — just static amber glow. Bloom handles the rest.
  */
 
-const CHAIN_AMBER = 0xffaa44;
+const CHAIN_AMBER = 0xd4a82a;
 
 const pointVertexShader = /* glsl */ `
   uniform float uGlowSize;
@@ -36,7 +36,7 @@ const pointFragmentShader = /* glsl */ `
     // Brighter core, soft edge — wider glow via pow 0.5
     float alpha = smoothstep(1.0, 0.0, d);
     alpha = pow(alpha, 0.5);
-    alpha *= 0.8;
+    alpha *= 0.56;
 
     // Premultiplied alpha output
     gl_FragColor = vec4(uColor * alpha, alpha);
@@ -56,7 +56,7 @@ export class ChainLayer {
 
   /** Set scale based on data extent for proper point sizing. */
   setScale(extent: number): void {
-    this.pointScale = extent * 4;
+    this.pointScale = extent * 2.7;
     if (this.nodeMaterial) {
       this.nodeMaterial.uniforms.uPointScale.value = this.pointScale;
     }
@@ -96,7 +96,7 @@ export class ChainLayer {
       blendDstAlpha: THREE.OneFactor,
       uniforms: {
         uColor: { value: new THREE.Color(CHAIN_AMBER) },
-        uGlowSize: { value: 8.0 },
+        uGlowSize: { value: 3.8 },
         uPointScale: { value: this.pointScale },
       },
       vertexShader: pointVertexShader,
@@ -118,7 +118,7 @@ export class ChainLayer {
       this.edgeMaterial = new THREE.LineBasicMaterial({
         color: CHAIN_AMBER,
         transparent: true,
-        opacity: 0.3,
+        opacity: 0.18,
         blending: THREE.CustomBlending,
         blendSrc: THREE.SrcAlphaFactor,
         blendDst: THREE.OneFactor,

@@ -7,16 +7,18 @@ type ChainOverlayData = {
   nodeIds: string[];
 };
 
-async function fetchChainOverlay(): Promise<ChainOverlayData> {
-  const res = await fetch("/api/v1/graph/chain-overlay");
+async function fetchChainOverlay(nodeIds: string[]): Promise<ChainOverlayData> {
+  const encodedIds = encodeURIComponent(nodeIds.join(","));
+  const res = await fetch(`/api/v1/graph/chain-overlay?nodeIds=${encodedIds}`);
   if (!res.ok) throw new Error(`Chain overlay fetch failed: ${res.status}`);
   return res.json();
 }
 
-export function useChainOverlay() {
+export function useChainOverlay(nodeIds: string[] | null) {
   return useQuery({
-    queryKey: ["chain-overlay"],
-    queryFn: fetchChainOverlay,
+    queryKey: ["chain-overlay", ...(nodeIds ?? [])],
+    queryFn: () => fetchChainOverlay(nodeIds ?? []),
+    enabled: (nodeIds?.length ?? 0) >= 2,
     staleTime: 60_000,
     gcTime: 5 * 60_000,
     retry: 1,

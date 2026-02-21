@@ -18,7 +18,7 @@ export const DEFAULT_SCORING_CONFIG: ScoringConfig = {
 /** Cached graph to avoid reloading from DB on every sample request. */
 let cachedGraph: Graph | null = null;
 let cacheTimestamp = 0;
-const CACHE_TTL_MS = 30_000; // 30 seconds
+const CACHE_TTL_MS = 5 * 60_000; // 5 minutes
 
 export async function loadGraph(): Promise<Graph> {
   const now = Date.now();
@@ -50,4 +50,10 @@ export async function loadGraph(): Promise<Graph> {
   cachedGraph = buildGraph(nodes, edges);
   cacheTimestamp = now;
   return cachedGraph;
+}
+
+/** Explicitly invalidate cached graph after mutations (votes/credit updates). */
+export function invalidateGraphCache(): void {
+  cachedGraph = null;
+  cacheTimestamp = 0;
 }

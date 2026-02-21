@@ -7,6 +7,7 @@ import { useGraphData } from "../hooks/useGraphData";
 import { useChainOverlay } from "../hooks/useChainOverlay";
 import { OctreeTraversal } from "../systems/OctreeTraversal";
 import type { OctreeCell, OctreeCellPosition } from "../types";
+import { useSampleChain } from "@/hooks/useSampleChain";
 
 /** How often to re-check camera for traversal (ms). */
 const TRAVERSAL_INTERVAL = 500;
@@ -38,7 +39,11 @@ export function GraphPanel() {
   const lastRenderedVersionRef = useRef(-1);
 
   const { root, fetchChild } = useGraphData();
-  const { data: chainOverlay } = useChainOverlay();
+  const { data: sampledChain } = useSampleChain("random");
+  const overlayNodeIds = sampledChain
+    ? sampledChain.nodes.map((entry) => entry.node.id)
+    : null;
+  const { data: chainOverlay } = useChainOverlay(overlayNodeIds);
   const [positionsReady, setPositionsReady] = useState(false);
 
   /** Push visible cells' positions to the renderer. */

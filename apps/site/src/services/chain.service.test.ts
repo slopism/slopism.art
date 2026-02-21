@@ -11,6 +11,7 @@ const {
     edge: { findMany: vi.fn(), updateMany: vi.fn() },
     chain: { findUnique: vi.fn(), create: vi.fn(), update: vi.fn() },
     vote: { upsert: vi.fn(), aggregate: vi.fn() },
+    $transaction: vi.fn(async (ops: unknown[]) => Promise.all(ops)),
   },
   mockSampleCandidates: vi.fn(),
   mockHashChain: vi.fn(),
@@ -27,6 +28,7 @@ vi.mock("@slopism/graph", () => ({
 
 vi.mock("./graph.service", () => ({
   loadGraph: vi.fn().mockResolvedValue("mock-graph"),
+  invalidateGraphCache: vi.fn(),
   DEFAULT_SCORING_CONFIG: {
     weights: {
       coherence: 0.3,

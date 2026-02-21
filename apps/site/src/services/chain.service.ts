@@ -8,7 +8,11 @@ import type {
   NodeResponse,
   ChainNodeEntry,
 } from "@slopism/shared";
-import { loadGraph, DEFAULT_SCORING_CONFIG } from "./graph.service";
+import {
+  loadGraph,
+  DEFAULT_SCORING_CONFIG,
+  invalidateGraphCache,
+} from "./graph.service";
 
 type NodeWithAgent = {
   id: string;
@@ -30,7 +34,9 @@ function nodeToResponse(node: NodeWithAgent): NodeResponse {
   };
 }
 
-export async function sampleChain(
+const sampleInFlight = new Map<FeedMode, Promise<ChainCandidateResponse>>();
+
+async function sampleChainInternal(
   mode: FeedMode,
 ): Promise<ChainCandidateResponse> {
   const graph = await loadGraph();
@@ -92,6 +98,19 @@ export async function sampleChain(
   };
 }
 
+export async function sampleChain(
+  mode: FeedMode,
+): Promise<ChainCandidateResponse> {
+  const existing = sampleInFlight.get(mode);
+  if (existing) return existing;
+
+  const run = sampleChainInternal(mode).finally(() => {
+    sampleInFlight.delete(mode);
+  });
+  sampleInFlight.set(mode, run);
+  return run;
+}
+
 export async function getChain(id: string): Promise<ChainResponse | null> {
   const chain = await prisma.chain.findUnique({
     where: { id },
@@ -134,7 +153,16 @@ export async function getChainOverlay(
   if (candidate.nodes.length === 0) return null;
 
   const nodeIds = candidate.nodes.map((n) => n.node.id);
+  return getChainOverlayFromNodeIds(nodeIds);
+}
 
+export async function getChainOverlayFromNodeIds(
+  nodeIds: string[],
+): Promise<{
+  positions: { x: number; y: number; z: number }[];
+  nodeIds: string[];
+} | null> {
+  if (nodeIds.length < 2) return null;
   const nodes = await prisma.node.findMany({
     where: { id: { in: nodeIds }, layoutX: { not: null } },
     select: { id: true, layoutX: true, layoutY: true, layoutZ: true },
@@ -250,6 +278,8 @@ export async function voteOnChain(
     where: { id: { in: nodeIds } },
     data: { layoutDirtyAt: new Date() },
   });
+
+  invalidateGraphCache();
 
   return { chainId: chain.id, totalScore, userVote: value };
 }
