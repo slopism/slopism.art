@@ -22,6 +22,7 @@ export class CameraController {
   private readonly forward = new THREE.Vector3();
   private readonly onControlStart = () => {
     this.userInteracting = true;
+    this.panTween = null;
     this.markUserInput();
   };
   private readonly onControlEnd = () => {
@@ -29,8 +30,17 @@ export class CameraController {
     this.markUserInput();
   };
   private readonly onWheel = () => {
+    this.panTween = null;
     this.markUserInput();
   };
+  private panTween: {
+    startCamera: THREE.Vector3;
+    endCamera: THREE.Vector3;
+    startTarget: THREE.Vector3;
+    endTarget: THREE.Vector3;
+    startedAt: number;
+    durationMs: number;
+  } | null = null;
 
   constructor(domElement: HTMLElement, aspect: number) {
     this.domElement = domElement;
@@ -91,6 +101,7 @@ export class CameraController {
   }
 
   update(): void {
+    this.applyPanTween();
     this.updateAutoRotateState();
     this.controls.update();
 
@@ -158,6 +169,14 @@ export class CameraController {
     };
   }
 
+  getFrameCenter(): { x: number; y: number; z: number } {
+    return {
+      x: this.frameCenter.x,
+      y: this.frameCenter.y,
+      z: this.frameCenter.z,
+    };
+  }
+
   getTelemetry(): {
     camera: { x: number; y: number; z: number };
     target: { x: number; y: number; z: number };
@@ -215,6 +234,71 @@ export class CameraController {
     this.markUserInput();
   }
 
+  animateCenterTo(
+    center: { x: number; y: number; z: number },
+    options?: { durationMs?: number },
+  ): void {
+    const nextTarget = new THREE.Vector3(center.x, center.y, center.z);
+    const currentTarget = this.controls.target.clone();
+    const delta = new THREE.Vector3().subVectors(nextTarget, currentTarget);
+    if (delta.lengthSq() < 1e-6) return;
+
+    const startCamera = this.camera.position.clone();
+    const endCamera = startCamera.clone().add(delta);
+    this.panTween = {
+      startCamera,
+      endCamera,
+      startTarget: currentTarget,
+      endTarget: nextTarget,
+      startedAt: performance.now(),
+      durationMs: THREE.MathUtils.clamp(options?.durationMs ?? 850, 120, 2000),
+    };
+    this.markUserInput();
+  }
+
+  animateFocusTo(
+    target: { x: number; y: number; z: number },
+    options?: {
+      direction?: { x: number; y: number; z: number };
+      distance?: number;
+      durationMs?: number;
+    },
+  ): void {
+    const nextTarget = new THREE.Vector3(target.x, target.y, target.z);
+    const currentTarget = this.controls.target.clone();
+    const startCamera = this.camera.position.clone();
+
+    const direction = options?.direction
+      ? new THREE.Vector3(
+        options.direction.x,
+        options.direction.y,
+        options.direction.z,
+      )
+      : startCamera.clone().sub(currentTarget);
+    if (direction.lengthSq() < 1e-8) {
+      direction.set(0, 0.2, 1);
+    }
+    direction.normalize();
+
+    const currentDistance = startCamera.distanceTo(currentTarget);
+    const desiredDistance = THREE.MathUtils.clamp(
+      options?.distance ?? currentDistance,
+      this.controls.minDistance + 0.1,
+      this.controls.maxDistance,
+    );
+    const endCamera = nextTarget.clone().addScaledVector(direction, desiredDistance);
+
+    this.panTween = {
+      startCamera,
+      endCamera,
+      startTarget: currentTarget,
+      endTarget: nextTarget,
+      startedAt: performance.now(),
+      durationMs: THREE.MathUtils.clamp(options?.durationMs ?? 850, 120, 2200),
+    };
+    this.markUserInput();
+  }
+
   /**
    * Build a frustum test callback from the current camera state.
    * Uses THREE.Frustum.intersectsBox to test axis-aligned bounding boxes.
@@ -251,5 +335,21 @@ export class CameraController {
     this.controls.removeEventListener("end", this.onControlEnd);
     this.domElement.removeEventListener("wheel", this.onWheel);
     this.controls.dispose();
+  }
+
+  private applyPanTween(): void {
+    const tween = this.panTween;
+    if (!tween || this.userInteracting) return;
+
+    const tRaw = (performance.now() - tween.startedAt) / tween.durationMs;
+    const t = THREE.MathUtils.clamp(tRaw, 0, 1);
+    const eased = t < 0.5 ? 2 * t * t : 1 - (Math.pow(-2 * t + 2, 2) / 2);
+
+    this.camera.position.lerpVectors(tween.startCamera, tween.endCamera, eased);
+    this.controls.target.lerpVectors(tween.startTarget, tween.endTarget, eased);
+
+    if (t >= 1) {
+      this.panTween = null;
+    }
   }
 }

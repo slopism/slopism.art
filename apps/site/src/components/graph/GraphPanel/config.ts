@@ -1,7 +1,7 @@
 import type { GraphLayerVisibility } from "../GraphRenderer";
 
-export const TRAVERSAL_INTERVAL = 500;
-export const CAMERA_MOVE_THRESHOLD = 5;
+export const TRAVERSAL_INTERVAL = 260;
+export const CAMERA_MOVE_THRESHOLD = 1.4;
 export const LOADING_DEBOUNCE_MS = 2000;
 export const IDLE_DEBOUNCE_MS = 200;
 export const LABEL_POLL_MS = 320;
@@ -13,6 +13,7 @@ export const MAX_RENDER_POSITIONS = 3_200;
 export const MAX_ANCHOR_POSITIONS = 1_500;
 export const MAX_DYNAMIC_POSITIONS = MAX_RENDER_POSITIONS - MAX_ANCHOR_POSITIONS;
 export const MAX_CONTOUR_POSITIONS = 2_400;
+export const OCTREE_SSE_THRESHOLD = 200;
 
 export const DEFAULT_LAYER_VISIBILITY: GraphLayerVisibility = {
   nebula: true,
@@ -23,6 +24,11 @@ export const DEFAULT_LAYER_VISIBILITY: GraphLayerVisibility = {
   contour: false,
   topologyTexture: false,
   topologyVolume: false,
+  topologyVolumeDissolve: false,
+  chainCutaway: false,
+  chainSubstitutions: false,
+  octreeSectionPoints: false,
+  octreeSectionEdges: false,
 };
 
 export type GraphDebugWindow = Window & {

@@ -13,6 +13,13 @@ import {
   DEFAULT_SCORING_CONFIG,
   invalidateGraphCache,
 } from "./graph.service";
+import {
+  getChainOverlayFromNodeIds as getChainOverlayFromNodeIdsInternal,
+} from "./chainOverlay.service";
+export {
+  getChainSubstitutionsFromNodeIds,
+  type ChainSubstitutionOverlay,
+} from "./chainOverlay.service";
 
 type NodeWithAgent = {
   id: string;
@@ -153,7 +160,7 @@ export async function getChainOverlay(
   if (candidate.nodes.length === 0) return null;
 
   const nodeIds = candidate.nodes.map((n) => n.node.id);
-  return getChainOverlayFromNodeIds(nodeIds);
+  return getChainOverlayFromNodeIdsInternal(nodeIds);
 }
 
 export async function getChainOverlayFromNodeIds(
@@ -162,29 +169,7 @@ export async function getChainOverlayFromNodeIds(
   positions: { x: number; y: number; z: number }[];
   nodeIds: string[];
 } | null> {
-  if (nodeIds.length < 2) return null;
-  const nodes = await prisma.node.findMany({
-    where: { id: { in: nodeIds }, layoutX: { not: null } },
-    select: { id: true, layoutX: true, layoutY: true, layoutZ: true },
-  });
-
-  const posMap = new Map(
-    nodes.map((n) => [n.id, { x: n.layoutX!, y: n.layoutY!, z: n.layoutZ! }]),
-  );
-
-  // Build ordered positions — only include nodes that have layout coords
-  const orderedPositions: { x: number; y: number; z: number }[] = [];
-  const validIds: string[] = [];
-  for (const id of nodeIds) {
-    const pos = posMap.get(id);
-    if (pos) {
-      orderedPositions.push(pos);
-      validIds.push(id);
-    }
-  }
-
-  if (orderedPositions.length < 2) return null;
-  return { positions: orderedPositions, nodeIds: validIds };
+  return getChainOverlayFromNodeIdsInternal(nodeIds);
 }
 
 export async function voteOnChain(

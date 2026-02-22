@@ -9,7 +9,9 @@ import {
 import { GraphTelemetryDock, type GraphTelemetryDockTab } from "./GraphTelemetryDock";
 import { useGraphData } from "../hooks/useGraphData";
 import { useChainOverlay } from "../hooks/useChainOverlay";
+import { useChainSubstitutions } from "../hooks/useChainSubstitutions";
 import { usePointLabels } from "../hooks/usePointLabels";
+import type { OctreeSectionEdgeSegment } from "../layers/OctreeSectionEdgesLayer";
 import { OctreeTraversal } from "../systems/OctreeTraversal";
 import type { OctreeCell, OctreeCellPosition } from "../types";
 import type {
@@ -41,10 +43,25 @@ import {
   MAX_CONTOUR_POSITIONS,
   MAX_DYNAMIC_POSITIONS,
   MAX_FETCH_PER_TICK,
+  OCTREE_SSE_THRESHOLD,
   MAX_VISIBLE_CELLS,
   TRAVERSAL_INTERVAL,
 } from "./config";
 import { useSampleChain } from "@/hooks/useSampleChain";
+import {
+  buildSectionEdgeSegments,
+  createSectionNodeKey,
+  selectSectionPoints,
+  type SectionEdgeResponse,
+  type SectionSamplingSettings,
+} from "./sectionSelection";
+
+const SECTION_POINT_LIMIT = 1_200;
+const SECTION_EDGE_NODE_LIMIT = 520;
+const SECTION_EDGE_LIMIT = 1_800;
+const SECTION_EDGE_FETCH_DEBOUNCE_MS = 280;
+const SECTION_EDGE_CACHE_LIMIT = 20;
+
 export function GraphPanel() {
   const containerRef = useRef<HTMLDivElement>(null);
   const rendererRef = useRef<GraphRenderer | null>(null);
@@ -58,6 +75,11 @@ export function GraphPanel() {
   const lastCamRef = useRef({ x: 0, y: 0, z: 0 });
   const traversalTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const renderDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const sectionEdgeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const sectionEdgeAbortRef = useRef<AbortController | null>(null);
+  const sectionEdgeKeyRef = useRef("");
+  const sectionEdgeCacheRef = useRef<Map<string, OctreeSectionEdgeSegment[]>>(new Map());
+  const layerVisibilityRef = useRef<GraphLayerVisibility>(DEFAULT_LAYER_VISIBILITY);
   const visibleCellsRef = useRef<OctreeCell[]>([]);
   const visibleVersionRef = useRef(0);
   const lastRenderedVersionRef = useRef(-1);
@@ -76,6 +98,7 @@ export function GraphPanel() {
     ? sampledChain.nodes.map((entry) => entry.node.id)
     : null;
   const { data: chainOverlay } = useChainOverlay(overlayNodeIds);
+  const { data: chainSubstitutions } = useChainSubstitutions(overlayNodeIds);
   const [positionsReady, setPositionsReady] = useState(false);
   const [focusIds, setFocusIds] = useState<string[]>([]);
   const [telemetry, setTelemetry] = useState<GraphTelemetry | null>(null);
@@ -91,6 +114,7 @@ export function GraphPanel() {
     contourEnabled: layerVisibility.contour,
     textureEnabled: layerVisibility.topologyTexture,
     volumeEnabled: layerVisibility.topologyVolume,
+    dissolveVolumeEnabled: layerVisibility.topologyVolumeDissolve,
     rendererRef,
     topologyLoadedRef,
     contourRevisionRef,
@@ -150,6 +174,105 @@ export function GraphPanel() {
   const onToggleLayer = useCallback((layer: keyof GraphLayerVisibility) => {
     setLayerVisibility((prev) => ({ ...prev, [layer]: !prev[layer] }));
   }, []);
+
+  const requestSectionEdges = useCallback((points: OctreeCellPosition[]) => {
+    const renderer = rendererRef.current;
+    if (!renderer) return;
+    if (!layerVisibilityRef.current.octreeSectionEdges) {
+      renderer.setOctreeSectionEdges([]);
+      return;
+    }
+
+    const { key, ids } = createSectionNodeKey(points, SECTION_EDGE_NODE_LIMIT);
+    if (!key) {
+      sectionEdgeKeyRef.current = "";
+      renderer.setOctreeSectionEdges([]);
+      return;
+    }
+    if (sectionEdgeKeyRef.current === key) return;
+    sectionEdgeKeyRef.current = key;
+
+    const cached = sectionEdgeCacheRef.current.get(key);
+    if (cached) {
+      renderer.setOctreeSectionEdges(cached);
+      return;
+    }
+
+    if (sectionEdgeTimerRef.current) {
+      clearTimeout(sectionEdgeTimerRef.current);
+      sectionEdgeTimerRef.current = null;
+    }
+    if (sectionEdgeAbortRef.current) {
+      sectionEdgeAbortRef.current.abort();
+      sectionEdgeAbortRef.current = null;
+    }
+
+    sectionEdgeTimerRef.current = setTimeout(() => {
+      const ctrl = new AbortController();
+      sectionEdgeAbortRef.current = ctrl;
+      void fetch("/api/v1/graph/edges", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ nodeIds: ids }),
+        signal: ctrl.signal,
+      })
+        .then(async (res) => {
+          if (!res.ok) return [];
+          return (await res.json()) as SectionEdgeResponse[];
+        })
+        .then((edges) => {
+          if (!layerVisibilityRef.current.octreeSectionEdges) return;
+          if (sectionEdgeKeyRef.current !== key) return;
+          const segments = buildSectionEdgeSegments(points, edges, SECTION_EDGE_LIMIT);
+          sectionEdgeCacheRef.current.set(key, segments);
+          if (sectionEdgeCacheRef.current.size > SECTION_EDGE_CACHE_LIMIT) {
+            const oldestKey = sectionEdgeCacheRef.current.keys().next().value;
+            if (oldestKey) sectionEdgeCacheRef.current.delete(oldestKey);
+          }
+          rendererRef.current?.setOctreeSectionEdges(segments);
+        })
+        .catch((err: unknown) => {
+          if (err instanceof DOMException && err.name === "AbortError") return;
+        })
+        .finally(() => {
+          if (sectionEdgeAbortRef.current === ctrl) {
+            sectionEdgeAbortRef.current = null;
+          }
+        });
+    }, SECTION_EDGE_FETCH_DEBOUNCE_MS);
+  }, []);
+
+  const updateSectionLayers = useCallback(
+    (
+      cells: OctreeCell[],
+      camera: { x: number; y: number; z: number },
+      pivot: { x: number; y: number; z: number },
+    ) => {
+      const renderer = rendererRef.current;
+      if (!renderer) return;
+      const visibility = layerVisibilityRef.current;
+      if (!visibility.octreeSectionPoints && !visibility.octreeSectionEdges) {
+        renderer.setOctreeSectionPoints([]);
+        renderer.setOctreeSectionEdges([]);
+        return;
+      }
+      const zoomLevel = renderer.getTelemetry()?.zoomLevel ?? 1;
+      const pointSettings: SectionSamplingSettings = renderer.getSectionPointSamplingSettings();
+      const edgeSettings: SectionSamplingSettings = renderer.getSectionEdgeSamplingSettings();
+
+      const sectionPoints = visibility.octreeSectionPoints
+        ? selectSectionPoints(cells, camera, pivot, SECTION_POINT_LIMIT, zoomLevel, pointSettings)
+        : [];
+      renderer.setOctreeSectionPoints(sectionPoints);
+
+      const edgeSamplePoints = visibility.octreeSectionEdges
+        ? selectSectionPoints(cells, camera, pivot, SECTION_POINT_LIMIT, zoomLevel, edgeSettings)
+        : [];
+      requestSectionEdges(edgeSamplePoints);
+    },
+    [requestSectionEdges],
+  );
+
   const rebuildAnchorPositions = useCallback(() => {
     const cache = cellCacheRef.current;
     const pinnedCells: OctreeCell[] = [];
@@ -266,13 +389,14 @@ export function GraphPanel() {
     }
     visibleVersionRef.current++;
     scheduleRenderUpdate();
+    updateSectionLayers(prioritizedCells, cam, pivot);
 
     if (result.fetchIds.length > 0) {
       loadChildren(result.fetchIds.slice(0, MAX_FETCH_PER_TICK));
     }
 
     pruneCellCache();
-  }, []);
+  }, [updateSectionLayers]);
 
   const pruneCellCache = useCallback(() => {
     const cache = cellCacheRef.current;
@@ -345,6 +469,8 @@ export function GraphPanel() {
     if (!renderer || !root) return;
 
     cellCacheRef.current.set(root.id, root);
+    sectionEdgeKeyRef.current = "";
+    sectionEdgeCacheRef.current.clear();
     topologyLoadedRef.current = false;
     rootIdRef.current = root.id;
     pinnedCellIdsRef.current = new Set([root.id, ...root.childIds]);
@@ -359,7 +485,11 @@ export function GraphPanel() {
     const container = containerRef.current;
     if (!container) return;
 
-    const traversal = new OctreeTraversal(container.clientHeight, 60);
+    const traversal = new OctreeTraversal(
+      container.clientHeight,
+      60,
+      OCTREE_SSE_THRESHOLD,
+    );
     traversalRef.current = traversal;
 
     lastCamRef.current = { x: 0, y: 0, z: 0 };
@@ -385,6 +515,7 @@ export function GraphPanel() {
     renderer.init();
     const persistedLayerVisibility = readLayerVisibility(DEFAULT_LAYER_VISIBILITY);
     setLayerVisibility(persistedLayerVisibility);
+    layerVisibilityRef.current = persistedLayerVisibility;
     renderer.setLayerVisibility(persistedLayerVisibility);
     const panels = renderer.getLayerControlPanels();
     const persistedControlValues = readLayerControlValues(panels);
@@ -417,6 +548,14 @@ export function GraphPanel() {
       if (renderDebounceRef.current) {
         clearTimeout(renderDebounceRef.current);
       }
+      if (sectionEdgeTimerRef.current) {
+        clearTimeout(sectionEdgeTimerRef.current);
+        sectionEdgeTimerRef.current = null;
+      }
+      if (sectionEdgeAbortRef.current) {
+        sectionEdgeAbortRef.current.abort();
+        sectionEdgeAbortRef.current = null;
+      }
       renderer.dispose();
       rendererRef.current = null;
       traversalRef.current = null;
@@ -433,10 +572,30 @@ export function GraphPanel() {
   }, [applyLayerControlValues]);
 
   useEffect(() => {
+    layerVisibilityRef.current = layerVisibility;
     rendererRef.current?.setLayerVisibility(layerVisibility);
+    if (!layerVisibility.octreeSectionPoints) {
+      rendererRef.current?.setOctreeSectionPoints([]);
+    }
+    if (!layerVisibility.octreeSectionEdges) {
+      if (sectionEdgeTimerRef.current) {
+        clearTimeout(sectionEdgeTimerRef.current);
+        sectionEdgeTimerRef.current = null;
+      }
+      if (sectionEdgeAbortRef.current) {
+        sectionEdgeAbortRef.current.abort();
+        sectionEdgeAbortRef.current = null;
+      }
+      sectionEdgeKeyRef.current = "";
+      rendererRef.current?.setOctreeSectionEdges([]);
+    }
+    if (layerVisibility.octreeSectionPoints || layerVisibility.octreeSectionEdges) {
+      lastCamRef.current = { x: 0, y: 0, z: 0 };
+      runTraversal();
+    }
     if (!preferencesHydratedRef.current) return;
     writeLayerVisibility(layerVisibility);
-  }, [layerVisibility]);
+  }, [layerVisibility, runTraversal]);
 
   useEffect(() => {
     if (!preferencesHydratedRef.current) return;
@@ -456,6 +615,12 @@ export function GraphPanel() {
 
     renderer.setChainPositions(chainOverlay.positions, chainOverlay.nodeIds);
   }, [chainOverlay, positionsReady]);
+
+  useEffect(() => {
+    const renderer = rendererRef.current;
+    if (!renderer) return;
+    renderer.setChainSubstitutionOverlay(chainSubstitutions ?? null);
+  }, [chainSubstitutions]);
 
   useEffect(() => {
     const renderer = rendererRef.current;

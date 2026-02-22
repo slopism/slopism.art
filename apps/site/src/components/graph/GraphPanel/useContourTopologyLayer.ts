@@ -27,6 +27,7 @@ type UseContourTopologyLayerArgs = {
   contourEnabled: boolean;
   textureEnabled: boolean;
   volumeEnabled: boolean;
+  dissolveVolumeEnabled: boolean;
   rendererRef: MutableRefObject<GraphRenderer | null>;
   topologyLoadedRef: MutableRefObject<boolean>;
   contourRevisionRef: MutableRefObject<number>;
@@ -37,12 +38,13 @@ export function useContourTopologyLayer({
   contourEnabled,
   textureEnabled,
   volumeEnabled = false,
+  dissolveVolumeEnabled = false,
   rendererRef,
   topologyLoadedRef,
   contourRevisionRef,
   fetchRootLayers,
 }: UseContourTopologyLayerArgs): void {
-  const volume = Boolean(volumeEnabled);
+  const volume = Boolean(volumeEnabled || dissolveVolumeEnabled);
   useEffect(() => {
     if (!contourEnabled && !textureEnabled && !volume) return;
     const renderer = rendererRef.current;

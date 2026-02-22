@@ -39,7 +39,7 @@ export class OctreeTraversal {
   private cachedRootId: string | null = null;
   private lastCacheSize = 0;
 
-  constructor(canvasHeight: number, fovY: number, sseThr = 300) {
+  constructor(canvasHeight: number, fovY: number, sseThr = 220) {
     this.sseThr = sseThr;
     this.screenFactor = canvasHeight / (2 * Math.tan((fovY * Math.PI) / 360));
   }
@@ -146,9 +146,9 @@ export class OctreeTraversal {
     //
     // Threshold multiplier:
     //   same side (dot >= 0): 1.0 (no penalty)
-    //   opposite side (dot < 0): 1.0 + |dot| * 4 → up to 5x threshold
+    //   opposite side (dot < 0): 1.0 + |dot| * 2.2 → up to 3.2x threshold
     //
-    // This means far-side cells need 5x the SSE to trigger refinement.
+    // This means far-side cells need 3.2x the SSE to trigger refinement.
     let thresholdMultiplier = 1.0;
     if (cell.level > 0) {
       const cellDx = cell.centroid.x - pivotX;
@@ -160,7 +160,7 @@ export class OctreeTraversal {
         const cellDist = Math.sqrt(cellDx * cellDx + cellDy * cellDy + cellDz * cellDz);
         const normDot = cellDist > 0.1 ? dot / cellDist : 0;
         // normDot ranges from -1 (directly behind) to 0 (perpendicular)
-        thresholdMultiplier = 1.0 + Math.abs(normDot) * 4;
+        thresholdMultiplier = 1.0 + Math.abs(normDot) * 2.2;
       }
     }
 

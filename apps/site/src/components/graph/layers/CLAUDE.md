@@ -27,6 +27,11 @@ Per-layer rendering units for the graph system.
 - `TopologyShellLayer`: debug shell of global topology
 - `TopologyTextureLayer`: alternate topology layer for texture/look experiments
 - `TopologyVolumeLayer`: interior volume rendering from topology heat cells
+- `TopologyVolumeDissolveLayer`: chain-integrated dissolve variant of volumetric topology
+- `ChainCutawayMaskLayer`: depth-only tunnel mask around the active chain
+- `ChainSubstitutionLayer`: strict/adjacent chain-neighbor candidate nodes
+- `OctreeSectionPointsLayer`: local octree points for close-section inspection
+- `OctreeSectionEdgesLayer`: local graph edges for close-section inspection
 
 ## Shared contract (lightweight)
 

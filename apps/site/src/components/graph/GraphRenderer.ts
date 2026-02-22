@@ -16,6 +16,17 @@ import {
 import { TopologyShellLayer } from "./layers/TopologyShellLayer";
 import { TopologyTextureLayer } from "./layers/TopologyTextureLayer";
 import { TopologyVolumeLayer } from "./layers/TopologyVolumeLayer";
+import { TopologyVolumeDissolveLayer } from "./layers/TopologyVolumeDissolveLayer";
+import { ChainCutawayMaskLayer } from "./layers/ChainCutawayMaskLayer";
+import {
+  ChainSubstitutionLayer,
+  type ChainSubstitutionOverlay,
+} from "./layers/ChainSubstitutionLayer";
+import { OctreeSectionPointsLayer } from "./layers/OctreeSectionPointsLayer";
+import {
+  OctreeSectionEdgesLayer,
+  type OctreeSectionEdgeSegment,
+} from "./layers/OctreeSectionEdgesLayer";
 import { PointLabelLayer, type PointLabel } from "./layers/PointLabelLayer";
 import { PostProcessing } from "./systems/PostProcessing";
 import { CameraController } from "./systems/CameraController";
@@ -216,6 +227,11 @@ export class GraphRenderer {
   private topologyShellLayer: TopologyShellLayer | null = null;
   private topologyTextureLayer: TopologyTextureLayer | null = null;
   private topologyVolumeLayer: TopologyVolumeLayer | null = null;
+  private topologyVolumeDissolveLayer: TopologyVolumeDissolveLayer | null = null;
+  private chainCutawayMaskLayer: ChainCutawayMaskLayer | null = null;
+  private chainSubstitutionLayer: ChainSubstitutionLayer | null = null;
+  private octreeSectionPointsLayer: OctreeSectionPointsLayer | null = null;
+  private octreeSectionEdgesLayer: OctreeSectionEdgesLayer | null = null;
   private pointLabelLayer: PointLabelLayer | null = null;
   private animationId: number | null = null;
   private timer = new THREE.Timer();
@@ -225,6 +241,7 @@ export class GraphRenderer {
   private rootSpread = 50;
   private focusChainNodeIds = new Set<string>();
   private chainFocusPositions: Array<{ id: string; index: number; x: number; y: number; z: number }> = [];
+  private lastChainSignature: string | null = null;
   private layerVisibility: GraphLayerVisibility = {
     nebula: true,
     chain: true,
@@ -234,6 +251,11 @@ export class GraphRenderer {
     contour: false,
     topologyTexture: false,
     topologyVolume: false,
+    topologyVolumeDissolve: false,
+    chainCutaway: false,
+    chainSubstitutions: false,
+    octreeSectionPoints: false,
+    octreeSectionEdges: false,
   };
   private volumeLighting: GraphVolumeLighting = DEFAULT_GRAPH_VOLUME_LIGHTING;
   private volumeTuning: GraphVolumeTuning = DEFAULT_GRAPH_VOLUME_TUNING;
@@ -279,8 +301,18 @@ export class GraphRenderer {
       this.scene,
       this.cameraController.camera,
     );
+    this.topologyVolumeDissolveLayer = new TopologyVolumeDissolveLayer(
+      this.scene,
+      this.cameraController.camera,
+    );
+    this.chainCutawayMaskLayer = new ChainCutawayMaskLayer(this.scene);
+    this.chainSubstitutionLayer = new ChainSubstitutionLayer(this.scene);
+    this.octreeSectionPointsLayer = new OctreeSectionPointsLayer(this.scene);
+    this.octreeSectionEdgesLayer = new OctreeSectionEdgesLayer(this.scene);
     this.topologyVolumeLayer.setLighting(this.volumeLighting);
     this.topologyVolumeLayer.setTuning(this.volumeTuning);
+    this.topologyVolumeDissolveLayer.setLighting(this.volumeLighting);
+    this.topologyVolumeDissolveLayer.setTuning(this.volumeTuning);
     this.pointLabelLayer = new PointLabelLayer(this.scene);
     this.applyAllLayerControlState();
     this.nebulaLayer.resize(width, height);
@@ -300,6 +332,11 @@ export class GraphRenderer {
     this.chainLayer?.setScale(extent);
     this.pointLabelLayer?.setScale(extent);
     this.topologyVolumeLayer?.setScale(extent);
+    this.topologyVolumeDissolveLayer?.setScale(extent);
+    this.chainCutawayMaskLayer?.setScale(extent);
+    this.chainSubstitutionLayer?.setScale(extent);
+    this.octreeSectionPointsLayer?.setScale(extent);
+    this.octreeSectionEdgesLayer?.setScale(extent);
     this.nebulaLayer.buildFromPositions(positions);
     this.storedPositions = positions.map((p) => ({
       id: p.id,
@@ -326,13 +363,55 @@ export class GraphRenderer {
   }
   setTopologyVolumePositions(positions: OctreeCellPosition[]): void {
     this.topologyVolumeLayer?.buildFromPositions(positions);
+    this.topologyVolumeDissolveLayer?.buildFromPositions(positions);
   }
   setTopologyVolumeData(topologyHeat: GraphTopologyHeatData | null): void {
     this.topologyVolumeLayer?.buildFromHeat(topologyHeat);
+    this.topologyVolumeDissolveLayer?.buildFromHeat(topologyHeat);
+  }
+  setChainSubstitutionOverlay(overlay: ChainSubstitutionOverlay | null): void {
+    this.chainSubstitutionLayer?.setOverlayData(overlay);
+  }
+  setOctreeSectionPoints(positions: OctreeCellPosition[]): void {
+    this.octreeSectionPointsLayer?.setPoints(positions);
+  }
+  setOctreeSectionEdges(segments: OctreeSectionEdgeSegment[]): void {
+    this.octreeSectionEdgesLayer?.setSegments(segments);
+  }
+  getSectionPointSamplingSettings(): {
+    startZoom: number;
+    radiusMul: number;
+    radiusMin: number;
+    radiusMax: number;
+    frontBias: number;
+  } {
+    return this.octreeSectionPointsLayer?.getSamplingSettings() ?? {
+      startZoom: 1.08,
+      radiusMul: 0.58,
+      radiusMin: 14,
+      radiusMax: 360,
+      frontBias: -0.35,
+    };
+  }
+  getSectionEdgeSamplingSettings(): {
+    startZoom: number;
+    radiusMul: number;
+    radiusMin: number;
+    radiusMax: number;
+    frontBias: number;
+  } {
+    return this.octreeSectionEdgesLayer?.getSamplingSettings() ?? {
+      startZoom: 1.06,
+      radiusMul: 0.58,
+      radiusMin: 14,
+      radiusMax: 360,
+      frontBias: -0.35,
+    };
   }
   setVolumeLighting(next: Partial<GraphVolumeLighting>): void {
     this.volumeLighting = { ...this.volumeLighting, ...next };
     this.topologyVolumeLayer?.setLighting(this.volumeLighting);
+    this.topologyVolumeDissolveLayer?.setLighting(this.volumeLighting);
   }
   getVolumeLighting(): GraphVolumeLighting {
     return { ...this.volumeLighting };
@@ -340,6 +419,7 @@ export class GraphRenderer {
   setVolumeTuning(next: Partial<GraphVolumeTuning>): void {
     this.volumeTuning = { ...this.volumeTuning, ...next };
     this.topologyVolumeLayer?.setTuning(this.volumeTuning);
+    this.topologyVolumeDissolveLayer?.setTuning(this.volumeTuning);
   }
   getVolumeTuning(): GraphVolumeTuning {
     return { ...this.volumeTuning };
@@ -531,6 +611,26 @@ export class GraphRenderer {
       const panel = this.topologyVolumeLayer.getControlPanel();
       if (panel) panels.push(panel);
     }
+    if (this.topologyVolumeDissolveLayer) {
+      const panel = this.topologyVolumeDissolveLayer.getControlPanel();
+      if (panel) panels.push(panel);
+    }
+    if (this.chainCutawayMaskLayer) {
+      const panel = this.chainCutawayMaskLayer.getControlPanel();
+      if (panel) panels.push(panel);
+    }
+    if (this.chainSubstitutionLayer) {
+      const panel = this.chainSubstitutionLayer.getControlPanel();
+      if (panel) panels.push(panel);
+    }
+    if (this.octreeSectionPointsLayer) {
+      const panel = this.octreeSectionPointsLayer.getControlPanel();
+      if (panel) panels.push(panel);
+    }
+    if (this.octreeSectionEdgesLayer) {
+      const panel = this.octreeSectionEdgesLayer.getControlPanel();
+      if (panel) panels.push(panel);
+    }
     return panels;
   }
   setLayerControlValue(
@@ -564,6 +664,23 @@ export class GraphRenderer {
         this.topologyVolumeLayer?.setControlValue(controlId, value);
         this.volumeLighting = this.topologyVolumeLayer?.getLighting() ?? this.volumeLighting;
         this.volumeTuning = this.topologyVolumeLayer?.getTuning() ?? this.volumeTuning;
+        return;
+      case "topologyVolumeDissolve":
+        this.topologyVolumeDissolveLayer?.setControlValue(controlId, value);
+        this.volumeLighting = this.topologyVolumeDissolveLayer?.getLighting() ?? this.volumeLighting;
+        this.volumeTuning = this.topologyVolumeDissolveLayer?.getTuning() ?? this.volumeTuning;
+        return;
+      case "chainCutaway":
+        this.chainCutawayMaskLayer?.setControlValue(controlId, value);
+        return;
+      case "chainSubstitutions":
+        this.chainSubstitutionLayer?.setControlValue(controlId, value);
+        return;
+      case "octreeSectionPoints":
+        this.octreeSectionPointsLayer?.setControlValue(controlId, value);
+        return;
+      case "octreeSectionEdges":
+        this.octreeSectionEdgesLayer?.setControlValue(controlId, value);
         return;
       default:
         return;
@@ -603,6 +720,23 @@ export class GraphRenderer {
         this.topologyVolumeLayer?.resetControls();
         this.volumeLighting = this.topologyVolumeLayer?.getLighting() ?? this.volumeLighting;
         this.volumeTuning = this.topologyVolumeLayer?.getTuning() ?? this.volumeTuning;
+        return;
+      case "topologyVolumeDissolve":
+        this.topologyVolumeDissolveLayer?.resetControls();
+        this.volumeLighting = this.topologyVolumeDissolveLayer?.getLighting() ?? this.volumeLighting;
+        this.volumeTuning = this.topologyVolumeDissolveLayer?.getTuning() ?? this.volumeTuning;
+        return;
+      case "chainCutaway":
+        this.chainCutawayMaskLayer?.resetControls();
+        return;
+      case "chainSubstitutions":
+        this.chainSubstitutionLayer?.resetControls();
+        return;
+      case "octreeSectionPoints":
+        this.octreeSectionPointsLayer?.resetControls();
+        return;
+      case "octreeSectionEdges":
+        this.octreeSectionEdgesLayer?.resetControls();
         return;
       default:
         return;
@@ -667,6 +801,11 @@ export class GraphRenderer {
     this.topologyShellLayer?.setVisible(this.layerVisibility.contour);
     this.topologyTextureLayer?.setVisible(this.layerVisibility.topologyTexture);
     this.topologyVolumeLayer?.setVisible(this.layerVisibility.topologyVolume);
+    this.topologyVolumeDissolveLayer?.setVisible(this.layerVisibility.topologyVolumeDissolve);
+    this.chainCutawayMaskLayer?.setVisible(this.layerVisibility.chainCutaway);
+    this.chainSubstitutionLayer?.setVisible(this.layerVisibility.chainSubstitutions);
+    this.octreeSectionPointsLayer?.setVisible(this.layerVisibility.octreeSectionPoints);
+    this.octreeSectionEdgesLayer?.setVisible(this.layerVisibility.octreeSectionEdges);
   }
   setChainPositions(
     positions: { x: number; y: number; z: number }[],
@@ -684,6 +823,23 @@ export class GraphRenderer {
       y: p.y,
       z: p.z,
     }));
+    const chainSignature = nodeIds && nodeIds.length > 0
+      ? nodeIds.join("|")
+      : `${positions.length}:${positions[0].x.toFixed(3)}:${positions[0].y.toFixed(3)}:${positions[0].z.toFixed(3)}`;
+    const shouldAnimateCenter = this.lastChainSignature !== null
+      && this.lastChainSignature !== chainSignature;
+    this.lastChainSignature = chainSignature;
+
+    if (shouldAnimateCenter && this.cameraController) {
+      const center = this.computeCenter(positions);
+      const direction = this.computeChainExternalDirection(center);
+      this.cameraController.animateFocusTo(center, {
+        direction,
+        durationMs: 920,
+      });
+    }
+    this.chainCutawayMaskLayer?.setChainPath(positions);
+    this.topologyVolumeDissolveLayer?.setChainPath(positions);
     this.chainTelemetryLayer?.setChainNodes(this.chainFocusPositions);
   }
   setFocusLabels(labels: PointLabel[]): void {
@@ -777,6 +933,16 @@ export class GraphRenderer {
     this.topologyTextureLayer = null;
     this.topologyVolumeLayer?.dispose();
     this.topologyVolumeLayer = null;
+    this.topologyVolumeDissolveLayer?.dispose();
+    this.topologyVolumeDissolveLayer = null;
+    this.chainCutawayMaskLayer?.dispose();
+    this.chainCutawayMaskLayer = null;
+    this.chainSubstitutionLayer?.dispose();
+    this.chainSubstitutionLayer = null;
+    this.octreeSectionPointsLayer?.dispose();
+    this.octreeSectionPointsLayer = null;
+    this.octreeSectionEdgesLayer?.dispose();
+    this.octreeSectionEdgesLayer = null;
     this.pointLabelLayer?.dispose();
     this.pointLabelLayer = null;
     this.postProcessing?.dispose();
@@ -1363,6 +1529,50 @@ export class GraphRenderer {
     return Math.max(maxX - minX, maxY - minY, maxZ - minZ, 1);
   }
 
+  private computeCenter(
+    positions: Array<{ x: number; y: number; z: number }>,
+  ): { x: number; y: number; z: number } {
+    if (positions.length === 0) {
+      return this.cameraController?.getTarget() ?? { x: 0, y: 0, z: 0 };
+    }
+    let sumX = 0;
+    let sumY = 0;
+    let sumZ = 0;
+    for (const p of positions) {
+      sumX += p.x;
+      sumY += p.y;
+      sumZ += p.z;
+    }
+    const inv = 1 / positions.length;
+    return { x: sumX * inv, y: sumY * inv, z: sumZ * inv };
+  }
+
+  private computeChainExternalDirection(
+    chainCenter: { x: number; y: number; z: number },
+  ): { x: number; y: number; z: number } {
+    if (!this.cameraController) return { x: 0, y: 0.2, z: 1 };
+
+    const frameCenter = this.cameraController.getFrameCenter();
+    const radial = new THREE.Vector3(
+      chainCenter.x - frameCenter.x,
+      chainCenter.y - frameCenter.y,
+      chainCenter.z - frameCenter.z,
+    );
+    if (radial.lengthSq() < 1e-6) {
+      const camera = this.cameraController.getPosition();
+      const target = this.cameraController.getTarget();
+      radial.set(
+        camera.x - target.x,
+        camera.y - target.y,
+        camera.z - target.z,
+      );
+    }
+    radial.y += Math.max(this.rootSpread * 0.015, 0.4);
+    if (radial.lengthSq() < 1e-8) radial.set(0, 0.2, 1);
+    radial.normalize();
+    return { x: radial.x, y: radial.y, z: radial.z };
+  }
+
   private loop = (): void => {
     if (!this.renderer) return;
 
@@ -1395,6 +1605,7 @@ export class GraphRenderer {
     this.detailLayer?.animate(delta);
     this.topologyTextureLayer?.animate(delta);
     this.topologyVolumeLayer?.animate(delta);
+    this.topologyVolumeDissolveLayer?.animate(delta);
     if (this.renderer && this.cameraController) {
       this.nebulaLayer?.renderDensity(this.renderer, this.cameraController.camera);
     }
@@ -1409,6 +1620,7 @@ export class GraphRenderer {
         this.cameraController.camera,
         this.storedPositions,
         now,
+        cameraDistance,
       );
     }
 

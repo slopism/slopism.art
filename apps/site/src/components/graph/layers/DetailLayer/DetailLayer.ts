@@ -75,6 +75,9 @@ export class DetailLayer {
   private maxActivePoints = MAX_DETAIL_POINTS;
   private basePointScale = 300;
   private baseFogMax = 800;
+  private minViewDot = -0.1;
+  private readonly tmpForward = new THREE.Vector3();
+  private readonly tmpCandidates: Array<{ index: number; d2: number }> = [];
 
   constructor(private scene: THREE.Scene) {
     this.initGeometry();
@@ -185,6 +188,7 @@ export class DetailLayer {
     camera: THREE.PerspectiveCamera,
     allPositions: StoredPosition[],
     timestamp: number,
+    orbitDistance: number,
   ): void {
     if (!this.enabled) return;
     if (timestamp - this.lastUpdateTime < UPDATE_INTERVAL_MS) return;
@@ -196,31 +200,41 @@ export class DetailLayer {
     const cy = camera.position.y;
     const cz = camera.position.z;
 
-    // Detail radius scales with camera distance to orbit target
-    const camDist = camera.position.length();
-    const radius = Math.max(10, camDist * this.radiusFactor);
+    const radius = Math.max(10, orbitDistance * this.radiusFactor);
     const r2 = radius * radius;
+    camera.getWorldDirection(this.tmpForward);
 
     const posBuf = this.positionAttr!.array as Float32Array;
     const sizeBuf = this.sizeAttr!.array as Float32Array;
     const ageBuf = this.ageAttr!.array as Float32Array;
 
-    let count = 0;
-    for (let i = 0; i < allPositions.length && count < this.maxActivePoints; i++) {
+    this.tmpCandidates.length = 0;
+    for (let i = 0; i < allPositions.length; i++) {
       const p = allPositions[i];
       const dx = p.x - cx;
       const dy = p.y - cy;
       const dz = p.z - cz;
       const d2 = dx * dx + dy * dy + dz * dz;
 
-      if (d2 < r2) {
-        posBuf[count * 3] = p.x;
-        posBuf[count * 3 + 1] = p.y;
-        posBuf[count * 3 + 2] = p.z;
-        sizeBuf[count] = 1.0 + (d2 / r2) * 3.0; // closer = smaller, farther = bigger
-        ageBuf[count] = 0; // fresh — will fade in
-        count++;
-      }
+      if (d2 >= r2) continue;
+      const invLen = 1 / Math.sqrt(Math.max(d2, 1e-6));
+      const viewDot =
+        (dx * this.tmpForward.x + dy * this.tmpForward.y + dz * this.tmpForward.z)
+        * invLen;
+      if (viewDot < this.minViewDot) continue;
+      this.tmpCandidates.push({ index: i, d2 });
+    }
+    this.tmpCandidates.sort((a, b) => a.d2 - b.d2);
+
+    const count = Math.min(this.maxActivePoints, this.tmpCandidates.length);
+    for (let i = 0; i < count; i++) {
+      const source = allPositions[this.tmpCandidates[i].index];
+      const d2 = this.tmpCandidates[i].d2;
+      posBuf[i * 3] = source.x;
+      posBuf[i * 3 + 1] = source.y;
+      posBuf[i * 3 + 2] = source.z;
+      sizeBuf[i] = 0.9 + (d2 / r2) * 3.2;
+      ageBuf[i] = 0;
     }
 
     this.activeCount = count;
