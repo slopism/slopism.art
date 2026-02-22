@@ -19,9 +19,19 @@ import { TopologyVolumeLayer } from "./layers/TopologyVolumeLayer";
 import { PointLabelLayer, type PointLabel } from "./layers/PointLabelLayer";
 import { PostProcessing } from "./systems/PostProcessing";
 import { CameraController } from "./systems/CameraController";
-import type { GraphLayerVisibility, GraphTelemetry } from "./graphDebugTypes";
+import type {
+  GraphLayerVisibility,
+  GraphTelemetry,
+  GraphVolumeLighting,
+} from "./graphDebugTypes";
+import { DEFAULT_GRAPH_VOLUME_LIGHTING } from "./graphDebugTypes";
 import type { GraphViewSnapshot } from "./utils/viewToken";
-export type { ChainNodeTelemetry, GraphLayerVisibility, GraphTelemetry };
+export type {
+  ChainNodeTelemetry,
+  GraphLayerVisibility,
+  GraphTelemetry,
+  GraphVolumeLighting,
+};
 export class GraphRenderer {
   private renderer: THREE.WebGLRenderer | null = null;
   private scene: THREE.Scene | null = null;
@@ -53,6 +63,7 @@ export class GraphRenderer {
     topologyTexture: false,
     topologyVolume: false,
   };
+  private volumeLighting: GraphVolumeLighting = DEFAULT_GRAPH_VOLUME_LIGHTING;
 
   constructor(container: HTMLElement) {
     this.container = container;
@@ -88,6 +99,7 @@ export class GraphRenderer {
       this.scene,
       this.cameraController.camera,
     );
+    this.topologyVolumeLayer.setLighting(this.volumeLighting);
     this.pointLabelLayer = new PointLabelLayer(this.scene);
     this.nebulaLayer.resize(width, height);
 
@@ -135,6 +147,13 @@ export class GraphRenderer {
   }
   setTopologyVolumeData(topologyHeat: GraphTopologyHeatData | null): void {
     this.topologyVolumeLayer?.buildFromHeat(topologyHeat);
+  }
+  setVolumeLighting(next: Partial<GraphVolumeLighting>): void {
+    this.volumeLighting = { ...this.volumeLighting, ...next };
+    this.topologyVolumeLayer?.setLighting(this.volumeLighting);
+  }
+  getVolumeLighting(): GraphVolumeLighting {
+    return { ...this.volumeLighting };
   }
   frameBounds(
     centroid: { x: number; y: number; z: number },

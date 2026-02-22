@@ -5,7 +5,9 @@ import {
   type GraphTelemetry,
   type ChainNodeTelemetry,
   type GraphLayerVisibility,
+  type GraphVolumeLighting,
 } from "../GraphRenderer";
+import { DEFAULT_GRAPH_VOLUME_LIGHTING } from "../graphDebugTypes";
 import { GraphTelemetryDock } from "./GraphTelemetryDock";
 import { useGraphData } from "../hooks/useGraphData";
 import { useChainOverlay } from "../hooks/useChainOverlay";
@@ -67,6 +69,9 @@ export function GraphPanel() {
   const [chainTelemetry, setChainTelemetry] = useState<ChainNodeTelemetry[]>([]);
   const [layerVisibility, setLayerVisibility] = useState<GraphLayerVisibility>(
     DEFAULT_LAYER_VISIBILITY,
+  );
+  const [volumeLighting, setVolumeLighting] = useState<GraphVolumeLighting>(
+    DEFAULT_GRAPH_VOLUME_LIGHTING,
   );
   const { data: pointLabels } = usePointLabels(focusIds);
   useContourTopologyLayer({
@@ -363,6 +368,10 @@ export function GraphPanel() {
   }, [layerVisibility]);
 
   useEffect(() => {
+    rendererRef.current?.setVolumeLighting(volumeLighting);
+  }, [volumeLighting]);
+
+  useEffect(() => {
     const renderer = rendererRef.current;
     if (!renderer || !chainOverlay) return;
     if (chainOverlay.positions.length < 2) return;
@@ -395,9 +404,13 @@ export function GraphPanel() {
         chainNodeCount={chainNodeCount}
         nodeTelemetry={chainTelemetry}
         layerVisibility={layerVisibility}
+        volumeLighting={volumeLighting}
         onToggleLayer={(layer) =>
           setLayerVisibility((prev) => ({ ...prev, [layer]: !prev[layer] }))
         }
+        onVolumeLightingChange={(next) =>
+          setVolumeLighting((prev) => ({ ...prev, ...next }))}
+        onResetVolumeLighting={() => setVolumeLighting(DEFAULT_GRAPH_VOLUME_LIGHTING)}
       />
     </div>
   );

@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { GraphTopologyHeatData, OctreeCellPosition } from "../../types";
+import type { GraphVolumeLighting } from "../../graphDebugTypes";
 import {
   buildHeatGrid,
   computeSeedBounds,
@@ -16,6 +17,13 @@ const FALLBACK_SOURCE_POINTS = 3_600;
 const MIN_GRID_SIZE = 16;
 const MAX_GRID_SIZE = 44;
 const FALLBACK_GRID_SIZE = 24;
+const DEFAULT_LIGHTING: GraphVolumeLighting = {
+  enabled: true,
+  ambient: 0.76,
+  key: 0.46,
+  rim: 0.07,
+  spec: 1.0,
+};
 
 export class TopologyVolumeLayer {
   private group = new THREE.Group();
@@ -25,6 +33,7 @@ export class TopologyVolumeLayer {
   private material: TopologyVolumeMaterial | null = null;
   private texture: THREE.Data3DTexture | null = null;
   private viewProj = new THREE.Matrix4();
+  private lighting: GraphVolumeLighting = DEFAULT_LIGHTING;
 
   constructor(
     private scene: THREE.Scene,
@@ -46,6 +55,22 @@ export class TopologyVolumeLayer {
     this.material.uniforms.uDensityBoost.value = densityBoost;
     this.material.uniforms.uStepCount.value = stepCount;
     this.material.uniforms.uOpacity.value = 1.0;
+  }
+
+  setLighting(next: Partial<GraphVolumeLighting>): void {
+    this.lighting = {
+      ...this.lighting,
+      ...next,
+      ambient: clamp((next.ambient ?? this.lighting.ambient), 0, 1.4),
+      key: clamp((next.key ?? this.lighting.key), 0, 1.4),
+      rim: clamp((next.rim ?? this.lighting.rim), 0, 0.5),
+      spec: clamp((next.spec ?? this.lighting.spec), 0, 2),
+    };
+    this.applyLightingUniforms();
+  }
+
+  getLighting(): GraphVolumeLighting {
+    return { ...this.lighting };
   }
 
   animate(delta: number): void {
@@ -131,6 +156,7 @@ export class TopologyVolumeLayer {
     } else {
       this.material.uniforms.uVolumeTex.value = texture;
     }
+    this.applyLightingUniforms();
 
     if (!this.geometry) this.geometry = new THREE.BoxGeometry(1, 1, 1);
     if (!this.mesh) {
@@ -171,6 +197,15 @@ export class TopologyVolumeLayer {
     this.viewProj.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse);
     this.material.uniforms.uModel.value.copy(this.mesh.matrixWorld);
     this.material.uniforms.uViewProj.value.copy(this.viewProj);
+  }
+
+  private applyLightingUniforms(): void {
+    if (!this.material) return;
+    this.material.uniforms.uLightEnabled.value = this.lighting.enabled ? 1 : 0;
+    this.material.uniforms.uAmbient.value = this.lighting.ambient;
+    this.material.uniforms.uLightStrength.value = this.lighting.key;
+    this.material.uniforms.uRimStrength.value = this.lighting.rim;
+    this.material.uniforms.uSpecStrength.value = this.lighting.spec;
   }
 
   private clearVolume(): void {

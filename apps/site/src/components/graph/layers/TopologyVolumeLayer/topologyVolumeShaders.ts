@@ -13,6 +13,13 @@ type VolumeUniforms = {
   uStrandScale: { value: number };
   uStrandStrength: { value: number };
   uFlow: { value: THREE.Vector3 };
+  uLightDir: { value: THREE.Vector3 };
+  uLightColor: { value: THREE.Color };
+  uLightEnabled: { value: number };
+  uAmbient: { value: number };
+  uLightStrength: { value: number };
+  uRimStrength: { value: number };
+  uSpecStrength: { value: number };
   uModel: { value: THREE.Matrix4 };
   uViewProj: { value: THREE.Matrix4 };
   uCameraPosLocal: { value: THREE.Vector3 };
@@ -53,6 +60,13 @@ const volumeFragmentShader = /* glsl */ `
   uniform float uStrandScale;
   uniform float uStrandStrength;
   uniform vec3 uFlow;
+  uniform vec3 uLightDir;
+  uniform vec3 uLightColor;
+  uniform float uLightEnabled;
+  uniform float uAmbient;
+  uniform float uLightStrength;
+  uniform float uRimStrength;
+  uniform float uSpecStrength;
   uniform mat4 uModel;
   uniform mat4 uViewProj;
   uniform vec3 uCameraPosLocal;
@@ -281,9 +295,21 @@ const volumeFragmentShader = /* glsl */ `
     color = mix(uBaseColor * 0.24, color, reveal);
     color *= mix(0.48, 1.0, reveal);
 
+    vec3 hitWorld = (uModel * vec4(hitPosLocal, 1.0)).xyz;
+    vec3 lightDir = normalize(uLightDir);
+    vec3 viewDir = normalize(cameraPosition - hitWorld);
+    float ndl = max(dot(gradN, lightDir), 0.0);
+    float rim = pow(1.0 - max(dot(gradN, viewDir), 0.0), 2.2);
+    float spec = pow(max(dot(reflect(-lightDir, gradN), viewDir), 0.0), 26.0);
+    spec *= (0.05 + strandMask * 0.08);
+
+    vec3 litColor = color;
+    litColor *= uLightColor * (uAmbient + ndl * uLightStrength);
+    litColor += uLightColor * rim * uRimStrength * (0.35 + detailMask * 0.65);
+    litColor += uLightColor * spec * uSpecStrength;
+    color = mix(color, litColor, clamp(uLightEnabled, 0.0, 1.0));
     color = clamp((color - vec3(0.06)) * 1.24 + vec3(0.06), 0.0, 1.0);
 
-    vec3 hitWorld = (uModel * vec4(hitPosLocal, 1.0)).xyz;
     vec4 clipPos = uViewProj * vec4(hitWorld, 1.0);
     float ndcDepth = clipPos.z / max(clipPos.w, 1e-6);
     gl_FragDepth = clamp(ndcDepth * 0.5 + 0.5, 0.0, 1.0);
@@ -308,6 +334,13 @@ export function createTopologyVolumeMaterial(
       uStrandScale: { value: 38.0 },
       uStrandStrength: { value: 0.66 },
       uFlow: { value: new THREE.Vector3(0.005, -0.003, 0.002) },
+      uLightDir: { value: new THREE.Vector3(0.34, 0.68, 0.44).normalize() },
+      uLightColor: { value: new THREE.Color(0xf1f7ff) },
+      uLightEnabled: { value: 1 },
+      uAmbient: { value: 0.76 },
+      uLightStrength: { value: 0.46 },
+      uRimStrength: { value: 0.07 },
+      uSpecStrength: { value: 1.0 },
       uModel: { value: new THREE.Matrix4() },
       uViewProj: { value: new THREE.Matrix4() },
       uCameraPosLocal: { value: new THREE.Vector3(0, 0, 2) },

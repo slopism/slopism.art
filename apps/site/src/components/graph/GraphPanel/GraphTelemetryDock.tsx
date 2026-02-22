@@ -1,10 +1,12 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import type { ChangeEvent } from "react";
 import type {
   ChainNodeTelemetry,
   GraphLayerVisibility,
   GraphTelemetry,
+  GraphVolumeLighting,
 } from "../GraphRenderer";
 import {
   encodeGraphViewToken,
@@ -17,7 +19,10 @@ type GraphTelemetryDockProps = {
   chainNodeCount: number;
   nodeTelemetry: ChainNodeTelemetry[];
   layerVisibility: GraphLayerVisibility;
+  volumeLighting: GraphVolumeLighting;
   onToggleLayer: (layer: keyof GraphLayerVisibility) => void;
+  onVolumeLightingChange: (next: Partial<GraphVolumeLighting>) => void;
+  onResetVolumeLighting: () => void;
 };
 
 function toDegrees(rad: number): number {
@@ -41,7 +46,10 @@ export function GraphTelemetryDock({
   chainNodeCount,
   nodeTelemetry,
   layerVisibility,
+  volumeLighting,
   onToggleLayer,
+  onVolumeLightingChange,
+  onResetVolumeLighting,
 }: GraphTelemetryDockProps) {
   const [copied, setCopied] = useState(false);
 
@@ -77,6 +85,17 @@ export function GraphTelemetryDock({
     await navigator.clipboard.writeText(payload.token);
     setCopied(true);
     setTimeout(() => setCopied(false), 1200);
+  };
+
+  const setLighting = (
+    key: "ambient" | "key" | "rim" | "spec",
+    min: number,
+    max: number,
+    event: ChangeEvent<HTMLInputElement>,
+  ) => {
+    onVolumeLightingChange({
+      [key]: clampNumber(event.target.valueAsNumber, min, max),
+    });
   };
 
   return (
@@ -136,6 +155,60 @@ export function GraphTelemetryDock({
               </button>
             ))}
           </div>
+          <div className="pt-1 text-app-subtle">vol lighting:</div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() =>
+                onVolumeLightingChange({ enabled: !volumeLighting.enabled })}
+              className={`rounded-full border px-2 py-0.5 text-[9px] uppercase tracking-[0.1em] ${
+                volumeLighting.enabled
+                  ? "border-app-accent-dim bg-app-accent/20 text-app-ink"
+                  : "border-app-border bg-app-bg/70 text-app-muted"
+              }`}
+            >
+              {volumeLighting.enabled ? "lit" : "flat"}
+            </button>
+            <button
+              type="button"
+              onClick={onResetVolumeLighting}
+              className="rounded-full border border-app-border bg-app-bg/70 px-2 py-0.5 text-[9px] uppercase tracking-[0.1em] text-app-muted"
+            >
+              reset
+            </button>
+          </div>
+          <LightingSlider
+            label="amb"
+            value={volumeLighting.ambient}
+            min={0}
+            max={1.4}
+            step={0.01}
+            onChange={(event) => setLighting("ambient", 0, 1.4, event)}
+          />
+          <LightingSlider
+            label="key"
+            value={volumeLighting.key}
+            min={0}
+            max={1.4}
+            step={0.01}
+            onChange={(event) => setLighting("key", 0, 1.4, event)}
+          />
+          <LightingSlider
+            label="rim"
+            value={volumeLighting.rim}
+            min={0}
+            max={0.5}
+            step={0.005}
+            onChange={(event) => setLighting("rim", 0, 0.5, event)}
+          />
+          <LightingSlider
+            label="spec"
+            value={volumeLighting.spec}
+            min={0}
+            max={2}
+            step={0.01}
+            onChange={(event) => setLighting("spec", 0, 2, event)}
+          />
           {nodeLines.length > 0 ? (
             <>
               <div className="pt-1 text-app-subtle">rendered nodes:</div>
@@ -157,6 +230,44 @@ export function GraphTelemetryDock({
           {copied ? "copied" : "copy token"}
         </button>
       </div>
+    </div>
+  );
+}
+
+function clampNumber(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value));
+}
+
+type LightingSliderProps = {
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  step: number;
+  onChange: (event: ChangeEvent<HTMLInputElement>) => void;
+};
+
+function LightingSlider({
+  label,
+  value,
+  min,
+  max,
+  step,
+  onChange,
+}: LightingSliderProps) {
+  return (
+    <div className="grid grid-cols-[42px_1fr_34px] items-center gap-1.5 pt-0.5">
+      <span className="text-app-subtle">{label}</span>
+      <input
+        type="range"
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        onChange={onChange}
+        className="h-3 w-full accent-app-accent"
+      />
+      <span className="text-right text-app-ink/90">{format(value, 2)}</span>
     </div>
   );
 }
