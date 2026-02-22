@@ -24,6 +24,7 @@ export class TopologyVolumeLayer {
   private geometry: THREE.BoxGeometry | null = null;
   private material: TopologyVolumeMaterial | null = null;
   private texture: THREE.Data3DTexture | null = null;
+  private viewProj = new THREE.Matrix4();
 
   constructor(
     private scene: THREE.Scene,
@@ -44,13 +45,14 @@ export class TopologyVolumeLayer {
     const stepCount = extent > 800 ? 78 : 90;
     this.material.uniforms.uDensityBoost.value = densityBoost;
     this.material.uniforms.uStepCount.value = stepCount;
-    this.material.uniforms.uOpacity.value = 1.08;
+    this.material.uniforms.uOpacity.value = 1.0;
   }
 
   animate(delta: number): void {
     if (!this.material) return;
     this.material.uniforms.uTime.value += delta;
     this.syncCameraLocal();
+    this.syncMatrices();
   }
 
   buildFromHeat(topologyHeat: GraphTopologyHeatData | null): void {
@@ -150,14 +152,25 @@ export class TopologyVolumeLayer {
 
     this.mesh.position.set(centerX, centerY, centerZ);
     this.mesh.scale.set(sizeX, sizeY, sizeZ);
+    this.mesh.updateMatrixWorld(true);
     this.mesh.visible = this.visible;
     this.syncCameraLocal();
+    this.syncMatrices();
   }
 
   private syncCameraLocal(): void {
     if (!this.mesh || !this.material) return;
     const localCamera = this.mesh.worldToLocal(this.camera.position.clone());
     this.material.uniforms.uCameraPosLocal.value.copy(localCamera);
+  }
+
+  private syncMatrices(): void {
+    if (!this.mesh || !this.material) return;
+    this.mesh.updateMatrixWorld(true);
+    this.camera.updateMatrixWorld();
+    this.viewProj.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse);
+    this.material.uniforms.uModel.value.copy(this.mesh.matrixWorld);
+    this.material.uniforms.uViewProj.value.copy(this.viewProj);
   }
 
   private clearVolume(): void {
