@@ -210,7 +210,7 @@ const volumeFragmentShader = /* glsl */ `
       float density = max(flux - uThreshold, 0.0);
       density = pow(density, 0.72);
       density *= (0.38 + branch * 0.82) * uDensityBoost;
-      if (firstHitT < 0.0 && density > 0.03) {
+      if (firstHitT < 0.0 && density > 0.012) {
         firstHitT = sampleT;
       }
       densityPeak = max(densityPeak, density);
@@ -220,7 +220,7 @@ const volumeFragmentShader = /* glsl */ `
         bestPosLocal = pLocal;
       }
 
-      float a = 1.0 - exp(-density * stepLen * 14.0);
+      float a = 1.0 - exp(-density * stepLen * 8.4);
       vec3 color = mix(uBaseColor, uAccentColor, smoothstep(0.36, 0.98, flux));
       color = mix(color, uAccentColor, smoothstep(0.5, 1.0, curation) * 0.08);
 
@@ -233,16 +233,16 @@ const volumeFragmentShader = /* glsl */ `
     alpha = clamp(alpha * 1.35, 0.0, 1.0);
     vec3 hitPosLocal = firstHitT > 0.0
       ? (rayOrigin + rayDir * firstHitT)
-      : bestPosLocal;
+      : (rayOrigin + rayDir * tStart);
     float densityNorm = clamp(densityPeak * 0.42, 0.0, 1.0);
-    float mixValue = clamp(0.08 + densityNorm * 0.34 + branchPeak * 0.08, 0.0, 0.62);
+    float mixValue = clamp(0.035 + densityNorm * 0.22 + branchPeak * 0.05, 0.0, 0.42);
     vec3 color = mix(uBaseColor, uAccentColor, mixValue);
-    color = mix(color, accum, 0.3);
+    color = mix(color, accum, 0.18);
 
     vec3 flowPos = hitPosLocal + uFlow * uTime * 0.18;
     float cloud = fbm3(flowPos * (uNoiseScale * 0.35));
     cloud = clamp((cloud - 0.5) * uNoiseContrast + 0.5, 0.0, 1.0);
-    color *= mix(0.5, 1.14, cloud);
+    color *= mix(0.44, 1.1, cloud);
 
     float aoStep = max(stepLen * 1.9, 0.012);
     float centerD = sampleFieldDensity(hitPosLocal);
@@ -254,8 +254,8 @@ const volumeFragmentShader = /* glsl */ `
       sampleFieldDensity(hitPosLocal + vec3(0.0, 0.0,  aoStep)) +
       sampleFieldDensity(hitPosLocal + vec3(0.0, 0.0, -aoStep));
     neighD /= 6.0;
-    float cavity = clamp((neighD - centerD * 0.62) * 1.45, 0.0, 1.0);
-    color *= mix(1.0, 0.08, cavity);
+    float cavity = clamp((neighD - centerD * 0.62) * 1.58, 0.0, 1.0);
+    color *= mix(1.0, 0.18, cavity);
 
     float gradStep = max(aoStep * 0.75, 0.008);
     vec3 grad = vec3(
@@ -272,19 +272,18 @@ const volumeFragmentShader = /* glsl */ `
     float dots = worleyDots(hitPosLocal + uFlow * uTime * 0.09);
     float dotMask = dots * smoothstep(0.26, 0.9, cloud) * (1.0 - cavity * 0.4);
     vec3 highlightColor = mix(uAccentColor, vec3(0.9, 0.98, 1.0), 0.72);
-    color = mix(color, highlightColor, dotMask * uDotStrength);
-    color = mix(color * 0.78, highlightColor * 1.06, strandMask * uStrandStrength);
+    color = mix(color, highlightColor, dotMask * uDotStrength * 1.05);
+    color = mix(color * 0.74, highlightColor * 1.1, strandMask * uStrandStrength * 1.08);
 
-    vec3 hitWorld = (uModel * vec4(hitPosLocal, 1.0)).xyz;
-    vec3 lightDir = normalize(vec3(0.34, 0.68, 0.44));
-    float diffuse = max(dot(gradN, lightDir), 0.0);
-    vec3 viewDir = normalize(cameraPosition - hitWorld);
-    float rim = pow(1.0 - max(dot(gradN, viewDir), 0.0), 2.0);
-    color *= (0.72 + diffuse * 0.42);
-    color += highlightColor * rim * 0.2 * (0.35 + dotMask * 0.45 + strandMask * 0.6);
+    float detailMask = clamp(dotMask * 0.95 + strandMask * 1.12 + cloud * 0.22, 0.0, 1.0);
+    float reveal = clamp(max(detailMask, densityNorm * 0.42), 0.0, 1.0);
+    reveal = max(reveal, 0.28);
+    color = mix(uBaseColor * 0.24, color, reveal);
+    color *= mix(0.48, 1.0, reveal);
 
     color = clamp((color - vec3(0.06)) * 1.24 + vec3(0.06), 0.0, 1.0);
 
+    vec3 hitWorld = (uModel * vec4(hitPosLocal, 1.0)).xyz;
     vec4 clipPos = uViewProj * vec4(hitWorld, 1.0);
     float ndcDepth = clipPos.z / max(clipPos.w, 1e-6);
     gl_FragDepth = clamp(ndcDepth * 0.5 + 0.5, 0.0, 1.0);
@@ -299,15 +298,15 @@ export function createTopologyVolumeMaterial(
     uniforms: {
       uTime: { value: 0 },
       uOpacity: { value: 1.0 },
-      uStepCount: { value: 84 },
-      uDensityBoost: { value: 2.2 },
+      uStepCount: { value: 72 },
+      uDensityBoost: { value: 1.6 },
       uThreshold: { value: 0.012 },
       uNoiseScale: { value: 26.0 },
       uNoiseContrast: { value: 1.95 },
       uDotScale: { value: 142.0 },
-      uDotStrength: { value: 0.56 },
+      uDotStrength: { value: 0.62 },
       uStrandScale: { value: 38.0 },
-      uStrandStrength: { value: 0.58 },
+      uStrandStrength: { value: 0.66 },
       uFlow: { value: new THREE.Vector3(0.005, -0.003, 0.002) },
       uModel: { value: new THREE.Matrix4() },
       uViewProj: { value: new THREE.Matrix4() },
