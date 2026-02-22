@@ -28,7 +28,7 @@ export type PointLabel = {
   kind?: LabelKind;
 };
 
-const MAX_LABELS = 8;
+const DEFAULT_MAX_LABELS = 8;
 const NODE_STYLE: LabelStyle = {
   font: "500 10px 'Space Grotesk', sans-serif",
   maxWidthPx: 150,
@@ -192,6 +192,12 @@ export class PointLabelLayer {
   private visible = false;
   private right = new THREE.Vector3(1, 0, 0);
   private up = new THREE.Vector3(0, 1, 0);
+  private nodeScale = 1;
+  private clusterScale = 1;
+  private maxLabels = DEFAULT_MAX_LABELS;
+  private nodeOffsetScale = 1;
+  private clusterOffsetScale = 1;
+  private labelOpacity = 1;
 
   constructor(private scene: THREE.Scene) {}
 
@@ -206,8 +212,37 @@ export class PointLabelLayer {
     }
   }
 
+  setNodeScale(scale: number): void {
+    this.nodeScale = THREE.MathUtils.clamp(scale, 0.4, 3);
+  }
+
+  setClusterScale(scale: number): void {
+    this.clusterScale = THREE.MathUtils.clamp(scale, 0.4, 3);
+  }
+
+  setMaxLabels(maxLabels: number): void {
+    this.maxLabels = THREE.MathUtils.clamp(Math.round(maxLabels), 1, 40);
+  }
+
+  setNodeOffsetScale(scale: number): void {
+    this.nodeOffsetScale = THREE.MathUtils.clamp(scale, 0.2, 3);
+  }
+
+  setClusterOffsetScale(scale: number): void {
+    this.clusterOffsetScale = THREE.MathUtils.clamp(scale, 0.2, 3);
+  }
+
+  setLabelOpacity(opacity: number): void {
+    this.labelOpacity = THREE.MathUtils.clamp(opacity, 0.2, 1);
+    for (const sprite of this.sprites.values()) {
+      const material = sprite.material as THREE.SpriteMaterial;
+      material.opacity = this.labelOpacity;
+      material.needsUpdate = true;
+    }
+  }
+
   setLabels(labels: PointLabel[]): void {
-    const next = labels.slice(0, MAX_LABELS);
+    const next = labels.slice(0, this.maxLabels);
     const keep = new Set(next.map((l) => l.id));
 
     for (const [id, sprite] of this.sprites.entries()) {
@@ -236,6 +271,9 @@ export class PointLabelLayer {
         this.scene.add(sprite);
       }
       if (!sprite) continue;
+      const material = sprite.material as THREE.SpriteMaterial;
+      material.opacity = this.labelOpacity;
+      material.needsUpdate = true;
       sprite.visible = this.visible;
       const anchor = sprite.userData.anchor as THREE.Vector3;
       anchor.set(label.x, label.y, label.z);
@@ -252,8 +290,16 @@ export class PointLabelLayer {
       const style = getStyle(sprite.userData.kind as LabelKind);
       const anchor = sprite.userData.anchor as THREE.Vector3;
       const dist = anchor.distanceTo(camera.position);
+      const kind = sprite.userData.kind as LabelKind;
+      const styleScale = kind === "cluster" ? this.clusterScale : this.nodeScale;
+      const offsetScale = kind === "cluster"
+        ? this.clusterOffsetScale
+        : this.nodeOffsetScale;
       const worldHeight = THREE.MathUtils.clamp(
-        dist * style.worldPerDistance * (sprite.userData.kind === "cluster" ? this.extentScale : 1),
+        dist
+          * style.worldPerDistance
+          * styleScale
+          * (kind === "cluster" ? this.extentScale : 1),
         style.minWorldHeight,
         style.maxWorldHeight,
       );
@@ -262,8 +308,8 @@ export class PointLabelLayer {
         : 2.5;
       sprite.scale.set(worldHeight * aspect, worldHeight, 1);
       sprite.position.copy(anchor)
-        .addScaledVector(this.right, worldHeight * style.offsetX)
-        .addScaledVector(this.up, worldHeight * style.offsetY);
+        .addScaledVector(this.right, worldHeight * style.offsetX * offsetScale)
+        .addScaledVector(this.up, worldHeight * style.offsetY * offsetScale);
     }
   }
 

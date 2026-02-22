@@ -13,6 +13,8 @@ const DEFAULT_GLOBAL_OPACITY = 0.72;
 const DENSITY_BASE_RESOLUTION = 320;
 const DENSITY_JITTER_COUNT = 6;
 const BASE_DENSITY_POINT_SIZE = 2.8;
+const DEFAULT_DENSITY_ALPHA = 0.36;
+const DEFAULT_CONTOUR_OPACITY = 0.66;
 function mulberry32(seed: number): () => number {
   let state = seed | 0;
   return () => {
@@ -45,6 +47,22 @@ export class NebulaLayer {
   private rootSpread = 100;
   private baseVisible = true;
   private contourVisible = false;
+  private opacityMultiplier = 1;
+  private pointSizeMultiplier = 1;
+  private contourOpacity = DEFAULT_CONTOUR_OPACITY;
+  private densityAlpha = DEFAULT_DENSITY_ALPHA;
+  private nearFadeStartFactor = 0.06;
+  private nearFadeEndFactor = 0.16;
+  private densityMin = 0.005;
+  private densityMax = 0.24;
+  private densityGamma = 1.05;
+  private staticMix = 0.46;
+  private tintStrength = 1;
+  private scanlineStrength = 0.05;
+  private contourEdgeMin = 0.012;
+  private contourEdgeMax = 0.05;
+  private contourDensityMin = 0.012;
+  private contourDensityMax = 0.06;
   constructor(private scene: THREE.Scene) {
     this.densityScene = new THREE.Scene();
     this.blurMaterial = new THREE.ShaderMaterial({
@@ -73,6 +91,12 @@ export class NebulaLayer {
         uDensity: { value: null },
         uGlobalOpacity: { value: 0 },
         uTime: { value: 0 },
+        uDensityMin: { value: this.densityMin },
+        uDensityMax: { value: this.densityMax },
+        uDensityGamma: { value: this.densityGamma },
+        uStaticMix: { value: this.staticMix },
+        uTintStrength: { value: this.tintStrength },
+        uScanlineStrength: { value: this.scanlineStrength },
       },
       vertexShader: passVertexShader,
       fragmentShader: compositeFragmentShader,
@@ -90,7 +114,11 @@ export class NebulaLayer {
         uDensity: { value: null },
         uTexelSize: { value: new THREE.Vector2(1, 1) },
         uColor: { value: new THREE.Color(0xe8e4dc) },
-        uOpacity: { value: 0.66 },
+        uOpacity: { value: this.contourOpacity },
+        uEdgeMin: { value: this.contourEdgeMin },
+        uEdgeMax: { value: this.contourEdgeMax },
+        uContourMin: { value: this.contourDensityMin },
+        uContourMax: { value: this.contourDensityMax },
       },
       vertexShader: passVertexShader,
       fragmentShader: contourFragmentShader,
@@ -148,6 +176,83 @@ export class NebulaLayer {
     this.contourQuad.visible = visible;
   }
 
+  setOpacityMultiplier(multiplier: number): void {
+    this.opacityMultiplier = THREE.MathUtils.clamp(multiplier, 0, 2.5);
+    this.applyOpacity();
+  }
+
+  setPointSizeMultiplier(multiplier: number): void {
+    this.pointSizeMultiplier = THREE.MathUtils.clamp(multiplier, 0.4, 3.0);
+  }
+
+  setContourOpacity(opacity: number): void {
+    this.contourOpacity = THREE.MathUtils.clamp(opacity, 0, 1);
+    this.contourMaterial.uniforms.uOpacity.value = this.contourOpacity;
+  }
+
+  setDensityAlpha(alpha: number): void {
+    this.densityAlpha = THREE.MathUtils.clamp(alpha, 0.05, 2);
+    if (!this.densityMaterial) return;
+    this.densityMaterial.uniforms.uDensityAlpha.value = this.densityAlpha;
+  }
+
+  setNearFadeFactors(start: number, end: number): void {
+    const clampedStart = THREE.MathUtils.clamp(start, 0.01, 0.8);
+    const clampedEnd = THREE.MathUtils.clamp(end, clampedStart + 0.01, 1.4);
+    this.nearFadeStartFactor = clampedStart;
+    this.nearFadeEndFactor = clampedEnd;
+  }
+
+  setDensityCurve(min: number, max: number, gamma: number): void {
+    const clampedMin = THREE.MathUtils.clamp(min, 0, 0.2);
+    const clampedMax = THREE.MathUtils.clamp(max, clampedMin + 0.005, 1);
+    this.densityMin = clampedMin;
+    this.densityMax = clampedMax;
+    this.densityGamma = THREE.MathUtils.clamp(gamma, 0.3, 3);
+    this.compositeMaterial.uniforms.uDensityMin.value = this.densityMin;
+    this.compositeMaterial.uniforms.uDensityMax.value = this.densityMax;
+    this.compositeMaterial.uniforms.uDensityGamma.value = this.densityGamma;
+  }
+
+  setStaticMix(mixAmount: number): void {
+    this.staticMix = THREE.MathUtils.clamp(mixAmount, 0, 0.95);
+    this.compositeMaterial.uniforms.uStaticMix.value = this.staticMix;
+  }
+
+  setTintStrength(strength: number): void {
+    this.tintStrength = THREE.MathUtils.clamp(strength, 0, 2);
+    this.compositeMaterial.uniforms.uTintStrength.value = this.tintStrength;
+  }
+
+  setScanlineStrength(strength: number): void {
+    this.scanlineStrength = THREE.MathUtils.clamp(strength, 0, 0.5);
+    this.compositeMaterial.uniforms.uScanlineStrength.value = this.scanlineStrength;
+  }
+
+  setContourThresholds(
+    edgeMin: number,
+    edgeMax: number,
+    contourMin: number,
+    contourMax: number,
+  ): void {
+    this.contourEdgeMin = THREE.MathUtils.clamp(edgeMin, 0.001, 0.1);
+    this.contourEdgeMax = THREE.MathUtils.clamp(
+      edgeMax,
+      this.contourEdgeMin + 0.001,
+      0.2,
+    );
+    this.contourDensityMin = THREE.MathUtils.clamp(contourMin, 0.001, 0.2);
+    this.contourDensityMax = THREE.MathUtils.clamp(
+      contourMax,
+      this.contourDensityMin + 0.001,
+      0.4,
+    );
+    this.contourMaterial.uniforms.uEdgeMin.value = this.contourEdgeMin;
+    this.contourMaterial.uniforms.uEdgeMax.value = this.contourEdgeMax;
+    this.contourMaterial.uniforms.uContourMin.value = this.contourDensityMin;
+    this.contourMaterial.uniforms.uContourMax.value = this.contourDensityMax;
+  }
+
   setCameraContext(
     cameraPos: THREE.Vector3,
     rootSpread: number,
@@ -156,8 +261,11 @@ export class NebulaLayer {
     if (!this.densityMaterial) return;
     this.rootSpread = Math.max(rootSpread, 1);
     this.densityMaterial.uniforms.uCameraPos.value.copy(cameraPos);
-    const nearStart = Math.max(6, this.rootSpread * 0.06);
-    const nearEnd = Math.max(nearStart + 2, this.rootSpread * 0.16);
+    const nearStart = Math.max(6, this.rootSpread * this.nearFadeStartFactor);
+    const nearEnd = Math.max(
+      nearStart + 2,
+      this.rootSpread * this.nearFadeEndFactor,
+    );
     this.densityMaterial.uniforms.uNearFadeStart.value = nearStart;
     this.densityMaterial.uniforms.uNearFadeEnd.value = nearEnd;
 
@@ -167,7 +275,7 @@ export class NebulaLayer {
       this.rootSpread * 1.2,
     );
     this.densityMaterial.uniforms.uPointSize.value =
-      BASE_DENSITY_POINT_SIZE * (1 + nearT * 1.25);
+      BASE_DENSITY_POINT_SIZE * this.pointSizeMultiplier * (1 + nearT * 1.25);
   }
   resize(width: number, height: number): void {
     const targetSize = this.computeDensitySize(width, height);
@@ -254,7 +362,7 @@ export class NebulaLayer {
 
   private applyOpacity(): void {
     const opacity = this.baseVisible
-      ? this.fadeProgress * this.zoomOpacity * DEFAULT_GLOBAL_OPACITY
+      ? this.fadeProgress * this.zoomOpacity * DEFAULT_GLOBAL_OPACITY * this.opacityMultiplier
       : 0;
     this.compositeMaterial.uniforms.uGlobalOpacity.value = opacity;
     this.compositeQuad.visible = opacity > 0.0005;
@@ -315,6 +423,7 @@ export class NebulaLayer {
         uCameraPos: { value: new THREE.Vector3(0, 0, 0) },
         uNearFadeStart: { value: this.rootSpread * 0.1 },
         uNearFadeEnd: { value: this.rootSpread * 0.24 },
+        uDensityAlpha: { value: this.densityAlpha },
       },
       vertexShader: densityVertexShader,
       fragmentShader: densityFragmentShader,

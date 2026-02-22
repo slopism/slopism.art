@@ -11,6 +11,8 @@ import * as THREE from "three";
  */
 
 const CHAIN_AMBER = 0xd4a82a;
+const DEFAULT_CHAIN_GLOW_SIZE = 3.8;
+const DEFAULT_CHAIN_EDGE_OPACITY = 0.18;
 
 const pointVertexShader = /* glsl */ `
   uniform float uGlowSize;
@@ -27,6 +29,7 @@ const pointVertexShader = /* glsl */ `
 
 const pointFragmentShader = /* glsl */ `
   uniform vec3 uColor;
+  uniform float uAlpha;
   varying float vDist;
 
   void main() {
@@ -36,7 +39,7 @@ const pointFragmentShader = /* glsl */ `
     // Brighter core, soft edge — wider glow via pow 0.5
     float alpha = smoothstep(1.0, 0.0, d);
     alpha = pow(alpha, 0.5);
-    alpha *= 0.56;
+    alpha *= uAlpha;
 
     // Premultiplied alpha output
     gl_FragColor = vec4(uColor * alpha, alpha);
@@ -51,13 +54,19 @@ export class ChainLayer {
   private edgeGeometry: THREE.BufferGeometry | null = null;
   private edgeMaterial: THREE.LineBasicMaterial | null = null;
   private pointScale = 400.0;
+  private basePointScale = 400.0;
   private visible = true;
+  private glowSize = DEFAULT_CHAIN_GLOW_SIZE;
+  private edgeOpacity = DEFAULT_CHAIN_EDGE_OPACITY;
+  private pointScaleMultiplier = 1;
+  private nodeAlpha = 0.56;
 
   constructor(private scene: THREE.Scene) {}
 
   /** Set scale based on data extent for proper point sizing. */
   setScale(extent: number): void {
-    this.pointScale = extent * 2.7;
+    this.basePointScale = extent * 2.7;
+    this.pointScale = this.basePointScale * this.pointScaleMultiplier;
     if (this.nodeMaterial) {
       this.nodeMaterial.uniforms.uPointScale.value = this.pointScale;
     }
@@ -67,6 +76,35 @@ export class ChainLayer {
     this.visible = visible;
     if (this.nodePoints) this.nodePoints.visible = visible;
     if (this.edgeLine) this.edgeLine.visible = visible;
+  }
+
+  setGlowSize(size: number): void {
+    this.glowSize = THREE.MathUtils.clamp(size, 0.5, 12);
+    if (this.nodeMaterial) {
+      this.nodeMaterial.uniforms.uGlowSize.value = this.glowSize;
+    }
+  }
+
+  setEdgeOpacity(opacity: number): void {
+    this.edgeOpacity = THREE.MathUtils.clamp(opacity, 0, 1);
+    if (this.edgeMaterial) {
+      this.edgeMaterial.opacity = this.edgeOpacity;
+    }
+  }
+
+  setPointScaleMultiplier(multiplier: number): void {
+    this.pointScaleMultiplier = THREE.MathUtils.clamp(multiplier, 0.2, 4);
+    this.pointScale = this.basePointScale * this.pointScaleMultiplier;
+    if (this.nodeMaterial) {
+      this.nodeMaterial.uniforms.uPointScale.value = this.pointScale;
+    }
+  }
+
+  setNodeAlpha(alpha: number): void {
+    this.nodeAlpha = THREE.MathUtils.clamp(alpha, 0, 1);
+    if (this.nodeMaterial) {
+      this.nodeMaterial.uniforms.uAlpha.value = this.nodeAlpha;
+    }
   }
 
   /** Update from raw 3D positions (octree/DB path). */
@@ -103,8 +141,9 @@ export class ChainLayer {
       blendDstAlpha: THREE.OneFactor,
       uniforms: {
         uColor: { value: new THREE.Color(CHAIN_AMBER) },
-        uGlowSize: { value: 3.8 },
+        uGlowSize: { value: this.glowSize },
         uPointScale: { value: this.pointScale },
+        uAlpha: { value: this.nodeAlpha },
       },
       vertexShader: pointVertexShader,
       fragmentShader: pointFragmentShader,
@@ -126,7 +165,7 @@ export class ChainLayer {
       this.edgeMaterial = new THREE.LineBasicMaterial({
         color: CHAIN_AMBER,
         transparent: true,
-        opacity: 0.18,
+        opacity: this.edgeOpacity,
         blending: THREE.CustomBlending,
         blendSrc: THREE.SrcAlphaFactor,
         blendDst: THREE.OneFactor,

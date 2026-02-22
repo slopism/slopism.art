@@ -29,7 +29,7 @@ export type ChainNodeTelemetry = {
   relZ: number;
 };
 
-const MAX_TELEMETRY_NODES = 7;
+const DEFAULT_MAX_TELEMETRY_NODES = 7;
 
 function formatTelemetry(entry: VisibleTelemetry): string {
   const line1 = `#${entry.index + 1} d:${entry.distance.toFixed(1)}`;
@@ -48,6 +48,9 @@ export class ChainTelemetryLayer {
   private worldPos = new THREE.Vector3();
   private ndc = new THREE.Vector3();
   private camSpace = new THREE.Vector3();
+  private textScale = 1;
+  private maxTelemetryNodes = DEFAULT_MAX_TELEMETRY_NODES;
+  private labelOpacity = 1;
 
   constructor(private scene: THREE.Scene) {}
 
@@ -64,6 +67,23 @@ export class ChainTelemetryLayer {
     if (!visible) {
       this.removeUnused(new Set());
       this.lastVisible = [];
+    }
+  }
+
+  setTextScale(scale: number): void {
+    this.textScale = THREE.MathUtils.clamp(scale, 0.4, 3);
+  }
+
+  setMaxTelemetryNodes(maxNodes: number): void {
+    this.maxTelemetryNodes = THREE.MathUtils.clamp(Math.round(maxNodes), 1, 24);
+  }
+
+  setLabelOpacity(opacity: number): void {
+    this.labelOpacity = THREE.MathUtils.clamp(opacity, 0.2, 1);
+    for (const sprite of this.sprites.values()) {
+      const material = sprite.material as THREE.SpriteMaterial;
+      material.opacity = this.labelOpacity;
+      material.needsUpdate = true;
     }
   }
 
@@ -110,7 +130,7 @@ export class ChainTelemetryLayer {
       })
       .filter((entry): entry is VisibleTelemetry => Boolean(entry))
       .sort((a, b) => a.distance - b.distance)
-      .slice(0, MAX_TELEMETRY_NODES);
+      .slice(0, this.maxTelemetryNodes);
     this.lastVisible = visible.map((entry) => ({
       id: entry.id,
       index: entry.index,
@@ -134,7 +154,11 @@ export class ChainTelemetryLayer {
         this.updateSpriteTexture(sprite, text);
       }
 
-      const height = THREE.MathUtils.clamp(entry.distance * 0.05, 1.2, 40);
+      const height = THREE.MathUtils.clamp(
+        entry.distance * 0.05 * this.textScale,
+        1.2,
+        40,
+      );
       const aspect = typeof sprite.userData.aspect === "number"
         ? sprite.userData.aspect
         : 3.0;
@@ -161,6 +185,7 @@ export class ChainTelemetryLayer {
       transparent: true,
       depthWrite: false,
       depthTest: false,
+      opacity: this.labelOpacity,
     });
     const sprite = new THREE.Sprite(material);
     sprite.renderOrder = 13;

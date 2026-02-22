@@ -85,7 +85,7 @@ export function GraphPanel() {
   );
   const [layerControlPanels, setLayerControlPanels] = useState<LayerControlPanel[]>([]);
   const [layerControlValues, setLayerControlValues] = useState<LayerControlValueMap>({});
-  const [activeDockTab, setActiveDockTab] = useState<GraphTelemetryDockTab>("topologyVolume");
+  const [activeDockTab, setActiveDockTab] = useState<GraphTelemetryDockTab>("nebula");
   const { data: pointLabels } = usePointLabels(focusIds);
   useContourTopologyLayer({
     contourEnabled: layerVisibility.contour,
@@ -389,7 +389,7 @@ export function GraphPanel() {
     const panels = renderer.getLayerControlPanels();
     const persistedControlValues = readLayerControlValues(panels);
     applyLayerControlValues(renderer, panels, persistedControlValues);
-    setActiveDockTab(readActiveTab("topologyVolume"));
+    setActiveDockTab(readActiveTab("nebula"));
     preferencesHydratedRef.current = true;
 
     const globalWindow = window as GraphDebugWindow;

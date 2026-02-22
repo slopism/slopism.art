@@ -40,17 +40,31 @@ export const DEFAULT_GRAPH_VOLUME_LIGHTING: GraphVolumeLighting = {
 export type GraphVolumeTuning = {
   densityMul: number;
   stepMul: number;
+  opacity: number;
   threshold: number;
+  noiseScale: number;
   noiseContrast: number;
+  dotScale: number;
   dotStrength: number;
+  strandScale: number;
   strandStrength: number;
+  flowX: number;
+  flowY: number;
+  flowZ: number;
 };
 
 export const DEFAULT_GRAPH_VOLUME_TUNING: GraphVolumeTuning = {
   densityMul: 1.0,
   stepMul: 1.0,
+  opacity: 1.0,
   threshold: 0.012,
+  noiseScale: 26.0,
   noiseContrast: 1.95,
+  dotScale: 142.0,
   dotStrength: 0.62,
+  strandScale: 38.0,
   strandStrength: 0.66,
+  flowX: 0.005,
+  flowY: -0.003,
+  flowZ: 0.002,
 };

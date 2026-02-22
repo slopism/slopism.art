@@ -32,10 +32,17 @@ const CONTROL_SCHEMA = [
   { id: "spec", label: "spec", kind: "slider" as const, min: 0, max: 2, step: 0.01 },
   { id: "densityMul", label: "density", kind: "slider" as const, min: 0.3, max: 2.5, step: 0.01 },
   { id: "stepMul", label: "steps", kind: "slider" as const, min: 0.5, max: 1.6, step: 0.01 },
+  { id: "opacity", label: "opacity", kind: "slider" as const, min: 0, max: 1, step: 0.01 },
   { id: "threshold", label: "threshold", kind: "slider" as const, min: 0.001, max: 0.08, step: 0.001 },
+  { id: "noiseScale", label: "noise", kind: "slider" as const, min: 4, max: 70, step: 0.1 },
   { id: "noiseContrast", label: "contrast", kind: "slider" as const, min: 0.5, max: 3, step: 0.01 },
+  { id: "dotScale", label: "dotScale", kind: "slider" as const, min: 20, max: 260, step: 1 },
   { id: "dotStrength", label: "dots", kind: "slider" as const, min: 0, max: 1.5, step: 0.01 },
+  { id: "strandScale", label: "strandSc", kind: "slider" as const, min: 8, max: 120, step: 1 },
   { id: "strandStrength", label: "strands", kind: "slider" as const, min: 0, max: 1.5, step: 0.01 },
+  { id: "flowX", label: "flowX", kind: "slider" as const, min: -0.05, max: 0.05, step: 0.001 },
+  { id: "flowY", label: "flowY", kind: "slider" as const, min: -0.05, max: 0.05, step: 0.001 },
+  { id: "flowZ", label: "flowZ", kind: "slider" as const, min: -0.05, max: 0.05, step: 0.001 },
 ];
 
 export class TopologyVolumeLayer extends GraphLayerBase {
@@ -84,10 +91,17 @@ export class TopologyVolumeLayer extends GraphLayerBase {
       ...next,
       densityMul: clamp(next.densityMul ?? this.tuning.densityMul, 0.3, 2.5),
       stepMul: clamp(next.stepMul ?? this.tuning.stepMul, 0.5, 1.6),
+      opacity: clamp(next.opacity ?? this.tuning.opacity, 0, 1),
       threshold: clamp(next.threshold ?? this.tuning.threshold, 0.001, 0.08),
+      noiseScale: clamp(next.noiseScale ?? this.tuning.noiseScale, 4, 70),
       noiseContrast: clamp(next.noiseContrast ?? this.tuning.noiseContrast, 0.5, 3),
+      dotScale: clamp(next.dotScale ?? this.tuning.dotScale, 20, 260),
       dotStrength: clamp(next.dotStrength ?? this.tuning.dotStrength, 0, 1.5),
+      strandScale: clamp(next.strandScale ?? this.tuning.strandScale, 8, 120),
       strandStrength: clamp(next.strandStrength ?? this.tuning.strandStrength, 0, 1.5),
+      flowX: clamp(next.flowX ?? this.tuning.flowX, -0.05, 0.05),
+      flowY: clamp(next.flowY ?? this.tuning.flowY, -0.05, 0.05),
+      flowZ: clamp(next.flowZ ?? this.tuning.flowZ, -0.05, 0.05),
     };
     this.applyTuningUniforms();
   }
@@ -116,10 +130,17 @@ export class TopologyVolumeLayer extends GraphLayerBase {
         spec: this.lighting.spec,
         densityMul: this.tuning.densityMul,
         stepMul: this.tuning.stepMul,
+        opacity: this.tuning.opacity,
         threshold: this.tuning.threshold,
+        noiseScale: this.tuning.noiseScale,
         noiseContrast: this.tuning.noiseContrast,
+        dotScale: this.tuning.dotScale,
         dotStrength: this.tuning.dotStrength,
+        strandScale: this.tuning.strandScale,
         strandStrength: this.tuning.strandStrength,
+        flowX: this.tuning.flowX,
+        flowY: this.tuning.flowY,
+        flowZ: this.tuning.flowZ,
       },
     };
   }
@@ -150,14 +171,35 @@ export class TopologyVolumeLayer extends GraphLayerBase {
       case "threshold":
         this.setTuning({ threshold: toNumber(value, this.tuning.threshold) });
         return;
+      case "opacity":
+        this.setTuning({ opacity: toNumber(value, this.tuning.opacity) });
+        return;
+      case "noiseScale":
+        this.setTuning({ noiseScale: toNumber(value, this.tuning.noiseScale) });
+        return;
       case "noiseContrast":
         this.setTuning({ noiseContrast: toNumber(value, this.tuning.noiseContrast) });
+        return;
+      case "dotScale":
+        this.setTuning({ dotScale: toNumber(value, this.tuning.dotScale) });
         return;
       case "dotStrength":
         this.setTuning({ dotStrength: toNumber(value, this.tuning.dotStrength) });
         return;
+      case "strandScale":
+        this.setTuning({ strandScale: toNumber(value, this.tuning.strandScale) });
+        return;
       case "strandStrength":
         this.setTuning({ strandStrength: toNumber(value, this.tuning.strandStrength) });
+        return;
+      case "flowX":
+        this.setTuning({ flowX: toNumber(value, this.tuning.flowX) });
+        return;
+      case "flowY":
+        this.setTuning({ flowY: toNumber(value, this.tuning.flowY) });
+        return;
+      case "flowZ":
+        this.setTuning({ flowZ: toNumber(value, this.tuning.flowZ) });
         return;
       default:
         return;
@@ -308,11 +350,19 @@ export class TopologyVolumeLayer extends GraphLayerBase {
       24,
       128,
     );
+    this.material.uniforms.uOpacity.value = this.tuning.opacity;
     this.material.uniforms.uThreshold.value = this.tuning.threshold;
+    this.material.uniforms.uNoiseScale.value = this.tuning.noiseScale;
     this.material.uniforms.uNoiseContrast.value = this.tuning.noiseContrast;
+    this.material.uniforms.uDotScale.value = this.tuning.dotScale;
     this.material.uniforms.uDotStrength.value = this.tuning.dotStrength;
+    this.material.uniforms.uStrandScale.value = this.tuning.strandScale;
     this.material.uniforms.uStrandStrength.value = this.tuning.strandStrength;
-    this.material.uniforms.uOpacity.value = 1.0;
+    this.material.uniforms.uFlow.value.set(
+      this.tuning.flowX,
+      this.tuning.flowY,
+      this.tuning.flowZ,
+    );
   }
 
   private clearVolume(): void {

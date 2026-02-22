@@ -44,7 +44,7 @@ export function writeLayerControlValues(values: LayerControlValueMap): void {
 }
 
 export function readActiveTab(
-  fallback: GraphTelemetryDockTab = "topologyVolume",
+  fallback: GraphTelemetryDockTab = "nebula",
 ): GraphTelemetryDockTab {
   const raw = readJSON<unknown>(STORAGE_KEYS.activeTab);
   if (typeof raw !== "string") return fallback;

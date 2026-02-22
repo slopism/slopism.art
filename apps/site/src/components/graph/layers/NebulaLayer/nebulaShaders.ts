@@ -19,6 +19,7 @@ export const densityFragmentShader = /* glsl */ `
   uniform vec3 uCameraPos;
   uniform float uNearFadeStart;
   uniform float uNearFadeEnd;
+  uniform float uDensityAlpha;
 
   void main() {
     float d = length(gl_PointCoord - 0.5) * 2.0;
@@ -27,7 +28,7 @@ export const densityFragmentShader = /* glsl */ `
     alpha = alpha * alpha;
     float camDist = distance(vWorldPos, uCameraPos);
     float nearMask = smoothstep(uNearFadeStart, uNearFadeEnd, camDist);
-    alpha *= vWeight * 0.36;
+    alpha *= vWeight * uDensityAlpha;
     alpha *= nearMask;
     gl_FragColor = vec4(vec3(alpha), alpha);
   }
@@ -62,6 +63,12 @@ export const compositeFragmentShader = /* glsl */ `
   uniform sampler2D uDensity;
   uniform float uGlobalOpacity;
   uniform float uTime;
+  uniform float uDensityMin;
+  uniform float uDensityMax;
+  uniform float uDensityGamma;
+  uniform float uStaticMix;
+  uniform float uTintStrength;
+  uniform float uScanlineStrength;
   varying vec2 vUv;
 
   float hash(vec2 p) {
@@ -70,16 +77,16 @@ export const compositeFragmentShader = /* glsl */ `
 
   void main() {
     float densityRaw = texture2D(uDensity, vUv).a;
-    float density = smoothstep(0.005, 0.24, densityRaw);
-    density = pow(density, 1.05);
+    float density = smoothstep(uDensityMin, uDensityMax, densityRaw);
+    density = pow(density, uDensityGamma);
 
     float coarseStatic = hash(floor(vUv * vec2(320.0, 210.0) + uTime * 22.0));
     float fineStatic = hash(vUv * vec2(1400.0, 950.0) + vec2(uTime * 55.0, -uTime * 38.0));
-    float scanline = 0.95 + 0.05 * sin(vUv.y * 1300.0 + uTime * 18.0);
+    float scanline = 1.0 - uScanlineStrength + uScanlineStrength * sin(vUv.y * 1300.0 + uTime * 18.0);
     float staticNoise = mix(coarseStatic, fineStatic, 0.64) * scanline;
     float staticMask = smoothstep(0.28, 0.98, staticNoise);
 
-    float body = density * mix(0.54, 1.0, staticMask);
+    float body = density * mix(1.0 - uStaticMix, 1.0, staticMask);
     float alpha = body * uGlobalOpacity;
     if (alpha <= 0.0001) discard;
 
@@ -91,7 +98,7 @@ export const compositeFragmentShader = /* glsl */ `
     vec3 warmTint = vec3(196.0 / 255.0, 122.0 / 255.0, 24.0 / 255.0) * 0.03;
     vec3 coolTint = vec3(30.0 / 255.0, 40.0 / 255.0, 68.0 / 255.0) * 0.05;
     vec3 tint = mix(coolTint, warmTint, smoothstep(0.25, 0.75, tintField));
-    vec3 finalColor = baseColor + tint * density;
+    vec3 finalColor = baseColor + tint * density * uTintStrength;
 
     gl_FragColor = vec4(finalColor * alpha, alpha);
   }
@@ -102,6 +109,10 @@ export const contourFragmentShader = /* glsl */ `
   uniform vec2 uTexelSize;
   uniform vec3 uColor;
   uniform float uOpacity;
+  uniform float uEdgeMin;
+  uniform float uEdgeMax;
+  uniform float uContourMin;
+  uniform float uContourMax;
   varying vec2 vUv;
 
   void main() {
@@ -116,8 +127,8 @@ export const contourFragmentShader = /* glsl */ `
     float gx = r - l;
     float gy = u - d;
     float edge = length(vec2(gx, gy));
-    edge = smoothstep(0.012, 0.05, edge);
-    edge *= smoothstep(0.012, 0.06, c);
+    edge = smoothstep(uEdgeMin, uEdgeMax, edge);
+    edge *= smoothstep(uContourMin, uContourMax, c);
 
     float alpha = edge * uOpacity;
     if (alpha <= 0.0001) discard;

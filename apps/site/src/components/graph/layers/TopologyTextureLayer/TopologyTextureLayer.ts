@@ -31,6 +31,16 @@ export class TopologyTextureLayer {
   private shellMesh: THREE.Mesh | null = null;
   private shellGeometry: THREE.BufferGeometry | null = null;
   private shellMaterial: TopologyTextureMaterial | null = null;
+  private textureOpacity = 0.94;
+  private noiseScale = 0.013;
+  private microScale = 5.4;
+  private flow = new THREE.Vector3(0.01, -0.006, 0.004);
+  private flowSpeed = 0.18;
+  private coverageMin = 0.22;
+  private coverageMax = 0.82;
+  private rimStrength = 0.16;
+  private cavityStrength = 0.58;
+  private ridgeStrength = 0.24;
 
   constructor(private scene: THREE.Scene) {
     this.group.visible = this.visible;
@@ -40,6 +50,71 @@ export class TopologyTextureLayer {
   setVisible(visible: boolean): void {
     this.visible = visible;
     this.group.visible = visible;
+  }
+
+  setTextureOpacity(opacity: number): void {
+    this.textureOpacity = THREE.MathUtils.clamp(opacity, 0, 1);
+    if (this.shellMaterial) {
+      this.shellMaterial.uniforms.uOpacity.value = this.textureOpacity;
+    }
+  }
+
+  setNoiseScale(scale: number): void {
+    this.noiseScale = THREE.MathUtils.clamp(scale, 0.003, 0.08);
+    if (this.shellMaterial) {
+      this.shellMaterial.uniforms.uNoiseScale.value = this.noiseScale;
+    }
+  }
+
+  setMicroScale(scale: number): void {
+    this.microScale = THREE.MathUtils.clamp(scale, 1, 14);
+    if (this.shellMaterial) {
+      this.shellMaterial.uniforms.uMicroScale.value = this.microScale;
+    }
+  }
+
+  setFlow(flow: { x: number; y: number; z: number }): void {
+    this.flow.set(flow.x, flow.y, flow.z);
+    if (this.shellMaterial) {
+      this.shellMaterial.uniforms.uFlow.value.copy(this.flow);
+    }
+  }
+
+  setFlowSpeed(speed: number): void {
+    this.flowSpeed = THREE.MathUtils.clamp(speed, 0, 1.2);
+    if (this.shellMaterial) {
+      this.shellMaterial.uniforms.uFlowSpeed.value = this.flowSpeed;
+    }
+  }
+
+  setCoverageRange(min: number, max: number): void {
+    this.coverageMin = THREE.MathUtils.clamp(min, 0, 0.95);
+    this.coverageMax = THREE.MathUtils.clamp(max, this.coverageMin + 0.01, 1);
+    if (this.shellMaterial) {
+      this.shellMaterial.uniforms.uCoverageMin.value = this.coverageMin;
+      this.shellMaterial.uniforms.uCoverageMax.value = this.coverageMax;
+    }
+  }
+
+  setRimStrength(strength: number): void {
+    this.rimStrength = THREE.MathUtils.clamp(strength, 0, 1);
+    if (this.shellMaterial) {
+      this.shellMaterial.uniforms.uRimStrength.value = this.rimStrength;
+    }
+  }
+
+  setCavityStrength(strength: number): void {
+    this.cavityStrength = THREE.MathUtils.clamp(strength, 0, 1.5);
+    if (this.shellMaterial) {
+      this.shellMaterial.uniforms.uCavityStrength.value = this.cavityStrength;
+    }
+  }
+
+  setRidgeStrength(strength: number): void {
+    this.ridgeStrength = THREE.MathUtils.clamp(strength, 0, 1.5);
+    if (this.shellMaterial) {
+      this.shellMaterial.uniforms.uRidgeStrength.value = this.ridgeStrength;
+    }
   }
 
   animate(delta: number): void {
@@ -133,6 +208,16 @@ export class TopologyTextureLayer {
     const scale = new THREE.Vector3(extents.x * 0.5, extents.y * 0.5, extents.z * 0.5);
 
     const shellMaterial = createTopologyTextureMaterial();
+    shellMaterial.uniforms.uOpacity.value = this.textureOpacity;
+    shellMaterial.uniforms.uNoiseScale.value = this.noiseScale;
+    shellMaterial.uniforms.uMicroScale.value = this.microScale;
+    shellMaterial.uniforms.uFlow.value.copy(this.flow);
+    shellMaterial.uniforms.uFlowSpeed.value = this.flowSpeed;
+    shellMaterial.uniforms.uCoverageMin.value = this.coverageMin;
+    shellMaterial.uniforms.uCoverageMax.value = this.coverageMax;
+    shellMaterial.uniforms.uRimStrength.value = this.rimStrength;
+    shellMaterial.uniforms.uCavityStrength.value = this.cavityStrength;
+    shellMaterial.uniforms.uRidgeStrength.value = this.ridgeStrength;
     shellMaterial.uniforms.uShellCenter.value.copy(center);
     const shellMesh = new THREE.Mesh(geometry, shellMaterial);
     shellMesh.position.copy(center);

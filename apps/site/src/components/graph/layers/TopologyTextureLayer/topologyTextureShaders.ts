@@ -4,6 +4,13 @@ type TextureUniforms = {
   uTime: { value: number };
   uOpacity: { value: number };
   uNoiseScale: { value: number };
+  uMicroScale: { value: number };
+  uFlowSpeed: { value: number };
+  uCoverageMin: { value: number };
+  uCoverageMax: { value: number };
+  uRimStrength: { value: number };
+  uCavityStrength: { value: number };
+  uRidgeStrength: { value: number };
   uFlow: { value: THREE.Vector3 };
   uBaseColor: { value: THREE.Color };
   uAccentColor: { value: THREE.Color };
@@ -33,6 +40,13 @@ const FRAGMENT_SHADER = /* glsl */ `
   uniform float uTime;
   uniform float uOpacity;
   uniform float uNoiseScale;
+  uniform float uMicroScale;
+  uniform float uFlowSpeed;
+  uniform float uCoverageMin;
+  uniform float uCoverageMax;
+  uniform float uRimStrength;
+  uniform float uCavityStrength;
+  uniform float uRidgeStrength;
   uniform vec3 uFlow;
   uniform vec3 uBaseColor;
   uniform vec3 uAccentColor;
@@ -81,12 +95,12 @@ const FRAGMENT_SHADER = /* glsl */ `
   }
 
   void main() {
-    vec3 flow = uFlow * uTime * 0.18;
+    vec3 flow = uFlow * uTime * uFlowSpeed;
     vec3 noisePos = vWorldPos * uNoiseScale + flow;
     float cloud = fbm(noisePos);
-    float coverage = smoothstep(0.22, 0.82, cloud);
+    float coverage = smoothstep(uCoverageMin, uCoverageMax, cloud);
 
-    float micro = valueNoise3(noisePos * 5.4 + vec3(7.2, 1.3, 4.8));
+    float micro = valueNoise3(noisePos * uMicroScale + vec3(7.2, 1.3, 4.8));
     float rough = smoothstep(0.2, 0.88, micro);
 
     vec3 n = normalize(vWorldNormal);
@@ -104,8 +118,9 @@ const FRAGMENT_SHADER = /* glsl */ `
 
     float mixValue = clamp(0.26 + coverage * 0.36 + ridge * 0.24 + rough * 0.08, 0.0, 1.0);
     vec3 color = mix(uBaseColor, uAccentColor, mixValue);
-    color *= 1.0 - cavity * 0.58;
-    color += vec3(0.14, 0.22, 0.28) * rim * 0.16;
+    color *= 1.0 - cavity * uCavityStrength;
+    color += vec3(0.14, 0.22, 0.28) * rim * uRimStrength;
+    color = mix(color, uAccentColor, ridge * uRidgeStrength * 0.06);
 
     gl_FragColor = vec4(color * alpha, alpha);
   }
@@ -117,6 +132,13 @@ export function createTopologyTextureMaterial(): TopologyTextureMaterial {
       uTime: { value: 0 },
       uOpacity: { value: 0.94 },
       uNoiseScale: { value: 0.013 },
+      uMicroScale: { value: 5.4 },
+      uFlowSpeed: { value: 0.18 },
+      uCoverageMin: { value: 0.22 },
+      uCoverageMax: { value: 0.82 },
+      uRimStrength: { value: 0.16 },
+      uCavityStrength: { value: 0.58 },
+      uRidgeStrength: { value: 0.24 },
       uFlow: { value: new THREE.Vector3(0.01, -0.006, 0.004) },
       uBaseColor: { value: new THREE.Color(0x060b14) },
       uAccentColor: { value: new THREE.Color(0x79cfd0) },

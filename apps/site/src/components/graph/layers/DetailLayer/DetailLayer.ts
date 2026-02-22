@@ -13,8 +13,8 @@ import * as THREE from "three";
 
 const MAX_DETAIL_POINTS = 20_000;
 const UPDATE_INTERVAL_MS = 150;
-const AGE_SPEED = 2.0; // 0→1 in ~500ms
-const DETAIL_RADIUS_FACTOR = 0.4; // fraction of camera distance used as query radius
+const DEFAULT_AGE_SPEED = 2.0; // 0→1 in ~500ms
+const DEFAULT_DETAIL_RADIUS_FACTOR = 0.4; // fraction of camera distance used as query radius
 const DEFAULT_DETAIL_OPACITY = 0.08;
 
 const vertexShader = /* glsl */ `
@@ -67,6 +67,14 @@ export class DetailLayer {
   private lastUpdateTime = 0;
   private zoomOpacity = 0;
   private enabled = true;
+  private opacityMultiplier = 1;
+  private radiusFactor = DEFAULT_DETAIL_RADIUS_FACTOR;
+  private ageSpeed = DEFAULT_AGE_SPEED;
+  private pointScaleMultiplier = 1;
+  private fogMultiplier = 1;
+  private maxActivePoints = MAX_DETAIL_POINTS;
+  private basePointScale = 300;
+  private baseFogMax = 800;
 
   constructor(private scene: THREE.Scene) {
     this.initGeometry();
@@ -75,16 +83,47 @@ export class DetailLayer {
   /** Set scale uniforms based on data extent. */
   setScale(extent: number): void {
     if (!this.material) return;
-    this.material.uniforms.uPointScale.value = extent * 0.2;
-    this.material.uniforms.uFogMax.value = extent * 3;
+    this.basePointScale = extent * 0.2;
+    this.baseFogMax = extent * 3;
+    this.material.uniforms.uPointScale.value = this.basePointScale * this.pointScaleMultiplier;
+    this.material.uniforms.uFogMax.value = this.baseFogMax * this.fogMultiplier;
   }
 
   setZoomOpacity(opacity: number): void {
     this.zoomOpacity = THREE.MathUtils.clamp(opacity, 0, 1);
     if (!this.material) return;
     this.material.uniforms.uGlobalOpacity.value =
-      DEFAULT_DETAIL_OPACITY * this.zoomOpacity;
+      DEFAULT_DETAIL_OPACITY * this.opacityMultiplier * this.zoomOpacity;
     if (this.points) this.points.visible = this.enabled && this.zoomOpacity > 0.0005;
+  }
+
+  setOpacityMultiplier(multiplier: number): void {
+    this.opacityMultiplier = THREE.MathUtils.clamp(multiplier, 0, 3);
+    this.setZoomOpacity(this.zoomOpacity);
+  }
+
+  setRadiusFactor(factor: number): void {
+    this.radiusFactor = THREE.MathUtils.clamp(factor, 0.08, 1.5);
+  }
+
+  setAgeSpeed(speed: number): void {
+    this.ageSpeed = THREE.MathUtils.clamp(speed, 0.2, 6);
+  }
+
+  setPointScaleMultiplier(multiplier: number): void {
+    this.pointScaleMultiplier = THREE.MathUtils.clamp(multiplier, 0.3, 3.5);
+    if (!this.material) return;
+    this.material.uniforms.uPointScale.value = this.basePointScale * this.pointScaleMultiplier;
+  }
+
+  setFogMultiplier(multiplier: number): void {
+    this.fogMultiplier = THREE.MathUtils.clamp(multiplier, 0.2, 4);
+    if (!this.material) return;
+    this.material.uniforms.uFogMax.value = this.baseFogMax * this.fogMultiplier;
+  }
+
+  setMaxActivePoints(limit: number): void {
+    this.maxActivePoints = THREE.MathUtils.clamp(Math.round(limit), 200, MAX_DETAIL_POINTS);
   }
 
   setEnabled(enabled: boolean): void {
@@ -159,7 +198,7 @@ export class DetailLayer {
 
     // Detail radius scales with camera distance to orbit target
     const camDist = camera.position.length();
-    const radius = Math.max(10, camDist * DETAIL_RADIUS_FACTOR);
+    const radius = Math.max(10, camDist * this.radiusFactor);
     const r2 = radius * radius;
 
     const posBuf = this.positionAttr!.array as Float32Array;
@@ -167,7 +206,7 @@ export class DetailLayer {
     const ageBuf = this.ageAttr!.array as Float32Array;
 
     let count = 0;
-    for (let i = 0; i < allPositions.length && count < MAX_DETAIL_POINTS; i++) {
+    for (let i = 0; i < allPositions.length && count < this.maxActivePoints; i++) {
       const p = allPositions[i];
       const dx = p.x - cx;
       const dy = p.y - cy;
@@ -197,7 +236,7 @@ export class DetailLayer {
     if (this.activeCount === 0 || !this.ageAttr) return;
 
     const ageBuf = this.ageAttr.array as Float32Array;
-    const inc = delta * AGE_SPEED;
+    const inc = delta * this.ageSpeed;
     for (let i = 0; i < this.activeCount; i++) {
       if (ageBuf[i] < 1) ageBuf[i] = Math.min(1, ageBuf[i] + inc);
     }
