@@ -36,3 +36,21 @@ export const DEFAULT_GRAPH_VOLUME_LIGHTING: GraphVolumeLighting = {
   rim: 0.07,
   spec: 1.0,
 };
+
+export type GraphVolumeTuning = {
+  densityMul: number;
+  stepMul: number;
+  threshold: number;
+  noiseContrast: number;
+  dotStrength: number;
+  strandStrength: number;
+};
+
+export const DEFAULT_GRAPH_VOLUME_TUNING: GraphVolumeTuning = {
+  densityMul: 1.0,
+  stepMul: 1.0,
+  threshold: 0.012,
+  noiseContrast: 1.95,
+  dotStrength: 0.62,
+  strandStrength: 0.66,
+};

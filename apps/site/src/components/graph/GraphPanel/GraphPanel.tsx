@@ -5,19 +5,31 @@ import {
   type GraphTelemetry,
   type ChainNodeTelemetry,
   type GraphLayerVisibility,
-  type GraphVolumeLighting,
 } from "../GraphRenderer";
-import { DEFAULT_GRAPH_VOLUME_LIGHTING } from "../graphDebugTypes";
-import { GraphTelemetryDock } from "./GraphTelemetryDock";
+import { GraphTelemetryDock, type GraphTelemetryDockTab } from "./GraphTelemetryDock";
 import { useGraphData } from "../hooks/useGraphData";
 import { useChainOverlay } from "../hooks/useChainOverlay";
 import { usePointLabels } from "../hooks/usePointLabels";
 import { OctreeTraversal } from "../systems/OctreeTraversal";
 import type { OctreeCell, OctreeCellPosition } from "../types";
+import type {
+  LayerControlPanel,
+  LayerControlValue,
+} from "../controls/layerControls";
 import { sampleCoverageByCells } from "../utils/positionSampling";
 import { decodeGraphViewToken } from "../utils/viewToken";
 import { useContourTopologyLayer } from "./useContourTopologyLayer";
 import { useGraphRuntimePolling } from "./useGraphRuntimePolling";
+import {
+  getPanelValues,
+  readActiveTab,
+  readLayerControlValues,
+  readLayerVisibility,
+  writeActiveTab,
+  writeLayerControlValues,
+  writeLayerVisibility,
+  type LayerControlValueMap,
+} from "./graphViewStorage";
 import {
   CAMERA_MOVE_THRESHOLD,
   DEFAULT_LAYER_VISIBILITY,
@@ -51,6 +63,7 @@ export function GraphPanel() {
   const lastRenderedVersionRef = useRef(-1);
   const contourRevisionRef = useRef(-1);
   const topologyLoadedRef = useRef(false);
+  const preferencesHydratedRef = useRef(false);
   const { root, fetchChild, fetchRootLayers } = useGraphData();
   const { data: sampledChain } = useSampleChain("random");
   const chainId = sampledChain?.chainId ?? null;
@@ -70,9 +83,9 @@ export function GraphPanel() {
   const [layerVisibility, setLayerVisibility] = useState<GraphLayerVisibility>(
     DEFAULT_LAYER_VISIBILITY,
   );
-  const [volumeLighting, setVolumeLighting] = useState<GraphVolumeLighting>(
-    DEFAULT_GRAPH_VOLUME_LIGHTING,
-  );
+  const [layerControlPanels, setLayerControlPanels] = useState<LayerControlPanel[]>([]);
+  const [layerControlValues, setLayerControlValues] = useState<LayerControlValueMap>({});
+  const [activeDockTab, setActiveDockTab] = useState<GraphTelemetryDockTab>("topologyVolume");
   const { data: pointLabels } = usePointLabels(focusIds);
   useContourTopologyLayer({
     contourEnabled: layerVisibility.contour,
@@ -89,6 +102,54 @@ export function GraphPanel() {
     setTelemetry,
     setChainTelemetry,
   });
+  const syncLayerControlState = useCallback((renderer: GraphRenderer) => {
+    const panels = renderer.getLayerControlPanels();
+    setLayerControlPanels(panels);
+    setLayerControlValues(getPanelValues(panels));
+    return panels;
+  }, []);
+
+  const applyLayerControlValues = useCallback(
+    (
+      renderer: GraphRenderer,
+      panels: LayerControlPanel[],
+      values: LayerControlValueMap,
+    ) => {
+      for (const panel of panels) {
+        const panelValues = values[panel.id] ?? panel.values;
+        for (const control of panel.controls) {
+          const value = panelValues[control.id] ?? panel.values[control.id];
+          renderer.setLayerControlValue(panel.id, control.id, value);
+        }
+      }
+      syncLayerControlState(renderer);
+    },
+    [syncLayerControlState],
+  );
+
+  const onLayerControlChange = useCallback(
+    (panelId: string, controlId: string, value: LayerControlValue) => {
+      const renderer = rendererRef.current;
+      if (!renderer) return;
+      renderer.setLayerControlValue(panelId, controlId, value);
+      syncLayerControlState(renderer);
+    },
+    [syncLayerControlState],
+  );
+
+  const onResetPanel = useCallback(
+    (panelId: string) => {
+      const renderer = rendererRef.current;
+      if (!renderer) return;
+      renderer.resetLayerControlPanel(panelId);
+      syncLayerControlState(renderer);
+    },
+    [syncLayerControlState],
+  );
+
+  const onToggleLayer = useCallback((layer: keyof GraphLayerVisibility) => {
+    setLayerVisibility((prev) => ({ ...prev, [layer]: !prev[layer] }));
+  }, []);
   const rebuildAnchorPositions = useCallback(() => {
     const cache = cellCacheRef.current;
     const pinnedCells: OctreeCell[] = [];
@@ -322,7 +383,14 @@ export function GraphPanel() {
     const renderer = new GraphRenderer(container);
     rendererRef.current = renderer;
     renderer.init();
-    renderer.setLayerVisibility(layerVisibility);
+    const persistedLayerVisibility = readLayerVisibility(DEFAULT_LAYER_VISIBILITY);
+    setLayerVisibility(persistedLayerVisibility);
+    renderer.setLayerVisibility(persistedLayerVisibility);
+    const panels = renderer.getLayerControlPanels();
+    const persistedControlValues = readLayerControlValues(panels);
+    applyLayerControlValues(renderer, panels, persistedControlValues);
+    setActiveDockTab(readActiveTab("topologyVolume"));
+    preferencesHydratedRef.current = true;
 
     const globalWindow = window as GraphDebugWindow;
     globalWindow.__graphDebug = {
@@ -360,16 +428,25 @@ export function GraphPanel() {
       if (globalWindow.__graphDebug) {
         delete globalWindow.__graphDebug;
       }
+      preferencesHydratedRef.current = false;
     };
-  }, []);
+  }, [applyLayerControlValues]);
 
   useEffect(() => {
     rendererRef.current?.setLayerVisibility(layerVisibility);
+    if (!preferencesHydratedRef.current) return;
+    writeLayerVisibility(layerVisibility);
   }, [layerVisibility]);
 
   useEffect(() => {
-    rendererRef.current?.setVolumeLighting(volumeLighting);
-  }, [volumeLighting]);
+    if (!preferencesHydratedRef.current) return;
+    writeLayerControlValues(layerControlValues);
+  }, [layerControlValues]);
+
+  useEffect(() => {
+    if (!preferencesHydratedRef.current) return;
+    writeActiveTab(activeDockTab);
+  }, [activeDockTab]);
 
   useEffect(() => {
     const renderer = rendererRef.current;
@@ -404,13 +481,13 @@ export function GraphPanel() {
         chainNodeCount={chainNodeCount}
         nodeTelemetry={chainTelemetry}
         layerVisibility={layerVisibility}
-        volumeLighting={volumeLighting}
-        onToggleLayer={(layer) =>
-          setLayerVisibility((prev) => ({ ...prev, [layer]: !prev[layer] }))
-        }
-        onVolumeLightingChange={(next) =>
-          setVolumeLighting((prev) => ({ ...prev, ...next }))}
-        onResetVolumeLighting={() => setVolumeLighting(DEFAULT_GRAPH_VOLUME_LIGHTING)}
+        layerControlPanels={layerControlPanels}
+        layerControlValues={layerControlValues}
+        activeTab={activeDockTab}
+        onTabChange={setActiveDockTab}
+        onToggleLayer={onToggleLayer}
+        onLayerControlChange={onLayerControlChange}
+        onResetPanel={onResetPanel}
       />
     </div>
   );

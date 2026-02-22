@@ -23,14 +23,20 @@ import type {
   GraphLayerVisibility,
   GraphTelemetry,
   GraphVolumeLighting,
+  GraphVolumeTuning,
 } from "./graphDebugTypes";
-import { DEFAULT_GRAPH_VOLUME_LIGHTING } from "./graphDebugTypes";
+import {
+  DEFAULT_GRAPH_VOLUME_LIGHTING,
+  DEFAULT_GRAPH_VOLUME_TUNING,
+} from "./graphDebugTypes";
+import type { LayerControlPanel, LayerControlValue } from "./controls/layerControls";
 import type { GraphViewSnapshot } from "./utils/viewToken";
 export type {
   ChainNodeTelemetry,
   GraphLayerVisibility,
   GraphTelemetry,
   GraphVolumeLighting,
+  GraphVolumeTuning,
 };
 export class GraphRenderer {
   private renderer: THREE.WebGLRenderer | null = null;
@@ -64,6 +70,7 @@ export class GraphRenderer {
     topologyVolume: false,
   };
   private volumeLighting: GraphVolumeLighting = DEFAULT_GRAPH_VOLUME_LIGHTING;
+  private volumeTuning: GraphVolumeTuning = DEFAULT_GRAPH_VOLUME_TUNING;
 
   constructor(container: HTMLElement) {
     this.container = container;
@@ -100,6 +107,7 @@ export class GraphRenderer {
       this.cameraController.camera,
     );
     this.topologyVolumeLayer.setLighting(this.volumeLighting);
+    this.topologyVolumeLayer.setTuning(this.volumeTuning);
     this.pointLabelLayer = new PointLabelLayer(this.scene);
     this.nebulaLayer.resize(width, height);
 
@@ -154,6 +162,33 @@ export class GraphRenderer {
   }
   getVolumeLighting(): GraphVolumeLighting {
     return { ...this.volumeLighting };
+  }
+  setVolumeTuning(next: Partial<GraphVolumeTuning>): void {
+    this.volumeTuning = { ...this.volumeTuning, ...next };
+    this.topologyVolumeLayer?.setTuning(this.volumeTuning);
+  }
+  getVolumeTuning(): GraphVolumeTuning {
+    return { ...this.volumeTuning };
+  }
+  getLayerControlPanels(): LayerControlPanel[] {
+    if (!this.topologyVolumeLayer) return [];
+    return [this.topologyVolumeLayer.getControlPanel()];
+  }
+  setLayerControlValue(
+    panelId: string,
+    controlId: string,
+    value: LayerControlValue,
+  ): void {
+    if (panelId !== "topologyVolume") return;
+    this.topologyVolumeLayer?.setControlValue(controlId, value);
+    this.volumeLighting = this.topologyVolumeLayer?.getLighting() ?? this.volumeLighting;
+    this.volumeTuning = this.topologyVolumeLayer?.getTuning() ?? this.volumeTuning;
+  }
+  resetLayerControlPanel(panelId: string): void {
+    if (panelId !== "topologyVolume") return;
+    this.topologyVolumeLayer?.resetControls();
+    this.volumeLighting = this.topologyVolumeLayer?.getLighting() ?? this.volumeLighting;
+    this.volumeTuning = this.topologyVolumeLayer?.getTuning() ?? this.volumeTuning;
   }
   frameBounds(
     centroid: { x: number; y: number; z: number },

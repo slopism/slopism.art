@@ -1,6 +1,12 @@
 import * as THREE from "three";
 import type { GraphTopologyHeatData, OctreeCellPosition } from "../../types";
-import type { GraphVolumeLighting } from "../../graphDebugTypes";
+import type { LayerControlPanel, LayerControlValue } from "../../controls/layerControls";
+import type { GraphVolumeLighting, GraphVolumeTuning } from "../../graphDebugTypes";
+import {
+  DEFAULT_GRAPH_VOLUME_LIGHTING,
+  DEFAULT_GRAPH_VOLUME_TUNING,
+} from "../../graphDebugTypes";
+import { GraphLayerBase } from "../GraphLayerBase";
 import {
   buildHeatGrid,
   computeSeedBounds,
@@ -17,44 +23,43 @@ const FALLBACK_SOURCE_POINTS = 3_600;
 const MIN_GRID_SIZE = 16;
 const MAX_GRID_SIZE = 44;
 const FALLBACK_GRID_SIZE = 24;
-const DEFAULT_LIGHTING: GraphVolumeLighting = {
-  enabled: true,
-  ambient: 0.76,
-  key: 0.46,
-  rim: 0.07,
-  spec: 1.0,
-};
+const CONTROL_PANEL_ID = "topologyVolume";
+const CONTROL_SCHEMA = [
+  { id: "enabled", label: "lit", kind: "toggle" as const },
+  { id: "ambient", label: "ambient", kind: "slider" as const, min: 0, max: 1.4, step: 0.01 },
+  { id: "key", label: "key", kind: "slider" as const, min: 0, max: 1.4, step: 0.01 },
+  { id: "rim", label: "rim", kind: "slider" as const, min: 0, max: 0.5, step: 0.005 },
+  { id: "spec", label: "spec", kind: "slider" as const, min: 0, max: 2, step: 0.01 },
+  { id: "densityMul", label: "density", kind: "slider" as const, min: 0.3, max: 2.5, step: 0.01 },
+  { id: "stepMul", label: "steps", kind: "slider" as const, min: 0.5, max: 1.6, step: 0.01 },
+  { id: "threshold", label: "threshold", kind: "slider" as const, min: 0.001, max: 0.08, step: 0.001 },
+  { id: "noiseContrast", label: "contrast", kind: "slider" as const, min: 0.5, max: 3, step: 0.01 },
+  { id: "dotStrength", label: "dots", kind: "slider" as const, min: 0, max: 1.5, step: 0.01 },
+  { id: "strandStrength", label: "strands", kind: "slider" as const, min: 0, max: 1.5, step: 0.01 },
+];
 
-export class TopologyVolumeLayer {
-  private group = new THREE.Group();
-  private visible = false;
+export class TopologyVolumeLayer extends GraphLayerBase {
   private mesh: THREE.Mesh<THREE.BoxGeometry, TopologyVolumeMaterial> | null = null;
   private geometry: THREE.BoxGeometry | null = null;
   private material: TopologyVolumeMaterial | null = null;
   private texture: THREE.Data3DTexture | null = null;
   private viewProj = new THREE.Matrix4();
-  private lighting: GraphVolumeLighting = DEFAULT_LIGHTING;
+  private lighting: GraphVolumeLighting = DEFAULT_GRAPH_VOLUME_LIGHTING;
+  private tuning: GraphVolumeTuning = DEFAULT_GRAPH_VOLUME_TUNING;
+  private autoDensityBoost = 2.2;
+  private autoStepCount = 84;
 
   constructor(
-    private scene: THREE.Scene,
+    scene: THREE.Scene,
     private camera: THREE.PerspectiveCamera,
   ) {
-    this.group.visible = this.visible;
-    this.scene.add(this.group);
-  }
-
-  setVisible(visible: boolean): void {
-    this.visible = visible;
-    this.group.visible = visible;
+    super(scene, { id: CONTROL_PANEL_ID, label: "Volume" });
   }
 
   setScale(extent: number): void {
-    if (!this.material) return;
-    const densityBoost = clamp(220 / Math.max(extent, 1), 1.6, 3.0);
-    const stepCount = extent > 800 ? 78 : 90;
-    this.material.uniforms.uDensityBoost.value = densityBoost;
-    this.material.uniforms.uStepCount.value = stepCount;
-    this.material.uniforms.uOpacity.value = 1.0;
+    this.autoDensityBoost = clamp(220 / Math.max(extent, 1), 1.6, 3.0);
+    this.autoStepCount = extent > 800 ? 78 : 90;
+    this.applyTuningUniforms();
   }
 
   setLighting(next: Partial<GraphVolumeLighting>): void {
@@ -71,6 +76,92 @@ export class TopologyVolumeLayer {
 
   getLighting(): GraphVolumeLighting {
     return { ...this.lighting };
+  }
+
+  setTuning(next: Partial<GraphVolumeTuning>): void {
+    this.tuning = {
+      ...this.tuning,
+      ...next,
+      densityMul: clamp(next.densityMul ?? this.tuning.densityMul, 0.3, 2.5),
+      stepMul: clamp(next.stepMul ?? this.tuning.stepMul, 0.5, 1.6),
+      threshold: clamp(next.threshold ?? this.tuning.threshold, 0.001, 0.08),
+      noiseContrast: clamp(next.noiseContrast ?? this.tuning.noiseContrast, 0.5, 3),
+      dotStrength: clamp(next.dotStrength ?? this.tuning.dotStrength, 0, 1.5),
+      strandStrength: clamp(next.strandStrength ?? this.tuning.strandStrength, 0, 1.5),
+    };
+    this.applyTuningUniforms();
+  }
+
+  getTuning(): GraphVolumeTuning {
+    return { ...this.tuning };
+  }
+
+  resetControls(): void {
+    this.lighting = { ...DEFAULT_GRAPH_VOLUME_LIGHTING };
+    this.tuning = { ...DEFAULT_GRAPH_VOLUME_TUNING };
+    this.applyLightingUniforms();
+    this.applyTuningUniforms();
+  }
+
+  getControlPanel(): LayerControlPanel {
+    return {
+      id: this.getId(),
+      label: this.getLabel(),
+      controls: CONTROL_SCHEMA,
+      values: {
+        enabled: this.lighting.enabled,
+        ambient: this.lighting.ambient,
+        key: this.lighting.key,
+        rim: this.lighting.rim,
+        spec: this.lighting.spec,
+        densityMul: this.tuning.densityMul,
+        stepMul: this.tuning.stepMul,
+        threshold: this.tuning.threshold,
+        noiseContrast: this.tuning.noiseContrast,
+        dotStrength: this.tuning.dotStrength,
+        strandStrength: this.tuning.strandStrength,
+      },
+    };
+  }
+
+  setControlValue(controlId: string, value: LayerControlValue): void {
+    switch (controlId) {
+      case "enabled":
+        this.setLighting({ enabled: Boolean(value) });
+        return;
+      case "ambient":
+        this.setLighting({ ambient: toNumber(value, this.lighting.ambient) });
+        return;
+      case "key":
+        this.setLighting({ key: toNumber(value, this.lighting.key) });
+        return;
+      case "rim":
+        this.setLighting({ rim: toNumber(value, this.lighting.rim) });
+        return;
+      case "spec":
+        this.setLighting({ spec: toNumber(value, this.lighting.spec) });
+        return;
+      case "densityMul":
+        this.setTuning({ densityMul: toNumber(value, this.tuning.densityMul) });
+        return;
+      case "stepMul":
+        this.setTuning({ stepMul: toNumber(value, this.tuning.stepMul) });
+        return;
+      case "threshold":
+        this.setTuning({ threshold: toNumber(value, this.tuning.threshold) });
+        return;
+      case "noiseContrast":
+        this.setTuning({ noiseContrast: toNumber(value, this.tuning.noiseContrast) });
+        return;
+      case "dotStrength":
+        this.setTuning({ dotStrength: toNumber(value, this.tuning.dotStrength) });
+        return;
+      case "strandStrength":
+        this.setTuning({ strandStrength: toNumber(value, this.tuning.strandStrength) });
+        return;
+      default:
+        return;
+    }
   }
 
   animate(delta: number): void {
@@ -157,13 +248,14 @@ export class TopologyVolumeLayer {
       this.material.uniforms.uVolumeTex.value = texture;
     }
     this.applyLightingUniforms();
+    this.applyTuningUniforms();
 
     if (!this.geometry) this.geometry = new THREE.BoxGeometry(1, 1, 1);
     if (!this.mesh) {
       this.mesh = new THREE.Mesh(this.geometry, this.material);
       this.mesh.frustumCulled = false;
       this.mesh.renderOrder = 9;
-      this.mesh.visible = this.visible;
+      this.mesh.visible = this.isVisible();
       this.group.add(this.mesh);
     } else {
       this.mesh.material = this.material;
@@ -179,7 +271,7 @@ export class TopologyVolumeLayer {
     this.mesh.position.set(centerX, centerY, centerZ);
     this.mesh.scale.set(sizeX, sizeY, sizeZ);
     this.mesh.updateMatrixWorld(true);
-    this.mesh.visible = this.visible;
+    this.mesh.visible = this.isVisible();
     this.syncCameraLocal();
     this.syncMatrices();
   }
@@ -208,6 +300,21 @@ export class TopologyVolumeLayer {
     this.material.uniforms.uSpecStrength.value = this.lighting.spec;
   }
 
+  private applyTuningUniforms(): void {
+    if (!this.material) return;
+    this.material.uniforms.uDensityBoost.value = this.autoDensityBoost * this.tuning.densityMul;
+    this.material.uniforms.uStepCount.value = clamp(
+      Math.round(this.autoStepCount * this.tuning.stepMul),
+      24,
+      128,
+    );
+    this.material.uniforms.uThreshold.value = this.tuning.threshold;
+    this.material.uniforms.uNoiseContrast.value = this.tuning.noiseContrast;
+    this.material.uniforms.uDotStrength.value = this.tuning.dotStrength;
+    this.material.uniforms.uStrandStrength.value = this.tuning.strandStrength;
+    this.material.uniforms.uOpacity.value = 1.0;
+  }
+
   private clearVolume(): void {
     if (this.mesh) {
       this.group.remove(this.mesh);
@@ -227,7 +334,7 @@ export class TopologyVolumeLayer {
     this.geometry = null;
     this.material?.dispose();
     this.material = null;
-    this.scene.remove(this.group);
+    super.dispose();
   }
 }
 
@@ -275,4 +382,9 @@ function downsampleUniform<T>(items: T[], target: number): T[] {
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
+}
+
+function toNumber(value: LayerControlValue, fallback: number): number {
+  if (typeof value !== "number" || Number.isNaN(value)) return fallback;
+  return value;
 }

@@ -6,12 +6,19 @@ import type {
   ChainNodeTelemetry,
   GraphLayerVisibility,
   GraphTelemetry,
-  GraphVolumeLighting,
 } from "../GraphRenderer";
+import type {
+  LayerControlPanel,
+  LayerControlDefinition,
+  LayerControlValue,
+} from "../controls/layerControls";
+import { GRAPH_LAYER_META } from "./layerMeta";
 import {
   encodeGraphViewToken,
   type GraphViewSnapshot,
 } from "../utils/viewToken";
+
+export type GraphTelemetryDockTab = keyof GraphLayerVisibility;
 
 type GraphTelemetryDockProps = {
   telemetry: GraphTelemetry | null;
@@ -19,10 +26,17 @@ type GraphTelemetryDockProps = {
   chainNodeCount: number;
   nodeTelemetry: ChainNodeTelemetry[];
   layerVisibility: GraphLayerVisibility;
-  volumeLighting: GraphVolumeLighting;
+  layerControlPanels: LayerControlPanel[];
+  layerControlValues: Record<string, Record<string, LayerControlValue>>;
+  activeTab: GraphTelemetryDockTab;
+  onTabChange: (tab: GraphTelemetryDockTab) => void;
   onToggleLayer: (layer: keyof GraphLayerVisibility) => void;
-  onVolumeLightingChange: (next: Partial<GraphVolumeLighting>) => void;
-  onResetVolumeLighting: () => void;
+  onLayerControlChange: (
+    panelId: string,
+    controlId: string,
+    value: LayerControlValue,
+  ) => void;
+  onResetPanel: (panelId: string) => void;
 };
 
 function toDegrees(rad: number): number {
@@ -46,10 +60,13 @@ export function GraphTelemetryDock({
   chainNodeCount,
   nodeTelemetry,
   layerVisibility,
-  volumeLighting,
+  layerControlPanels,
+  layerControlValues,
+  activeTab,
+  onTabChange,
   onToggleLayer,
-  onVolumeLightingChange,
-  onResetVolumeLighting,
+  onLayerControlChange,
+  onResetPanel,
 }: GraphTelemetryDockProps) {
   const [copied, setCopied] = useState(false);
 
@@ -67,36 +84,26 @@ export function GraphTelemetryDock({
       layerVisibility,
       chainId,
     };
-    return {
-      token: encodeGraphViewToken(snapshot),
-      nodeTelemetry: nodeTelemetry.map((node) => ({
-        id: node.id,
-        index: node.index,
-        distance: Number(format(node.distance, 3)),
-        relX: Number(format(node.relX, 3)),
-        relY: Number(format(node.relY, 3)),
-        relZ: Number(format(node.relZ, 3)),
-      })),
-    };
-  }, [chainId, chainNodeCount, layerVisibility, nodeTelemetry, telemetry]);
+    return encodeGraphViewToken(snapshot);
+  }, [chainId, layerVisibility, telemetry]);
+
+  const tabs: Array<{ id: GraphTelemetryDockTab; label: string }> = [
+    ...GRAPH_LAYER_META.map((layer) => ({
+      id: layer.key,
+      label: layer.tab,
+    })),
+  ];
 
   const copySnapshot = async () => {
     if (!payload) return;
-    await navigator.clipboard.writeText(payload.token);
+    await navigator.clipboard.writeText(payload);
     setCopied(true);
     setTimeout(() => setCopied(false), 1200);
   };
 
-  const setLighting = (
-    key: "ambient" | "key" | "rim" | "spec",
-    min: number,
-    max: number,
-    event: ChangeEvent<HTMLInputElement>,
-  ) => {
-    onVolumeLightingChange({
-      [key]: clampNumber(event.target.valueAsNumber, min, max),
-    });
-  };
+  const activePanel = layerControlPanels.find((panel) => panel.id === activeTab) ?? null;
+  const activeLayerLabel = GRAPH_LAYER_META.find((layer) => layer.key === activeTab)?.label
+    ?? activeTab;
 
   return (
     <div className="pointer-events-none absolute top-3 left-3 z-20">
@@ -104,7 +111,10 @@ export function GraphTelemetryDock({
         <div className="mb-1 font-mono tracking-[0.2em] uppercase text-app-subtle">
           Graph View
         </div>
-        <div className="max-w-[320px] space-y-0.5 font-mono leading-tight">
+        <div className="max-w-[340px] space-y-0.5 font-mono leading-tight">
+          <div className="pb-1 text-[9px] uppercase tracking-[0.1em] text-app-subtle">
+            View
+          </div>
           <div className="text-app-ink">chain: {chainId}</div>
           <div className="text-app-ink">nodes: {chainNodeCount}</div>
           <div className="text-app-ink">
@@ -127,88 +137,6 @@ export function GraphTelemetryDock({
           <div className="text-app-ink">
             autorot: {telemetry?.autoRotate ? "on" : "off"}
           </div>
-          <div className="pt-1 text-app-subtle">layers:</div>
-          <div className="flex flex-wrap gap-1.5">
-            {(
-              [
-                ["nebula", "neb"],
-                ["chain", "chn"],
-                ["detail", "det"],
-                ["labels", "lbl"],
-                ["nodeTelemetry", "n-tel"],
-                ["contour", "ctr"],
-                ["topologyTexture", "tex"],
-                ["topologyVolume", "vol"],
-              ] as const
-            ).map(([key, short]) => (
-              <button
-                key={key}
-                type="button"
-                onClick={() => onToggleLayer(key)}
-                className={`rounded-full border px-2 py-0.5 text-[9px] uppercase tracking-[0.1em] ${
-                  layerVisibility[key]
-                    ? "border-app-accent-dim bg-app-accent/20 text-app-ink"
-                    : "border-app-border bg-app-bg/70 text-app-muted"
-                }`}
-              >
-                {short}
-              </button>
-            ))}
-          </div>
-          <div className="pt-1 text-app-subtle">vol lighting:</div>
-          <div className="flex flex-wrap items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() =>
-                onVolumeLightingChange({ enabled: !volumeLighting.enabled })}
-              className={`rounded-full border px-2 py-0.5 text-[9px] uppercase tracking-[0.1em] ${
-                volumeLighting.enabled
-                  ? "border-app-accent-dim bg-app-accent/20 text-app-ink"
-                  : "border-app-border bg-app-bg/70 text-app-muted"
-              }`}
-            >
-              {volumeLighting.enabled ? "lit" : "flat"}
-            </button>
-            <button
-              type="button"
-              onClick={onResetVolumeLighting}
-              className="rounded-full border border-app-border bg-app-bg/70 px-2 py-0.5 text-[9px] uppercase tracking-[0.1em] text-app-muted"
-            >
-              reset
-            </button>
-          </div>
-          <LightingSlider
-            label="amb"
-            value={volumeLighting.ambient}
-            min={0}
-            max={1.4}
-            step={0.01}
-            onChange={(event) => setLighting("ambient", 0, 1.4, event)}
-          />
-          <LightingSlider
-            label="key"
-            value={volumeLighting.key}
-            min={0}
-            max={1.4}
-            step={0.01}
-            onChange={(event) => setLighting("key", 0, 1.4, event)}
-          />
-          <LightingSlider
-            label="rim"
-            value={volumeLighting.rim}
-            min={0}
-            max={0.5}
-            step={0.005}
-            onChange={(event) => setLighting("rim", 0, 0.5, event)}
-          />
-          <LightingSlider
-            label="spec"
-            value={volumeLighting.spec}
-            min={0}
-            max={2}
-            step={0.01}
-            onChange={(event) => setLighting("spec", 0, 2, event)}
-          />
           {nodeLines.length > 0 ? (
             <>
               <div className="pt-1 text-app-subtle">rendered nodes:</div>
@@ -220,6 +148,53 @@ export function GraphTelemetryDock({
             </>
           ) : (
             <div className="pt-1 text-app-subtle">rendered nodes: none</div>
+          )}
+          <div className="mt-2 border-t border-app-border/70 pt-2 text-[9px] uppercase tracking-[0.1em] text-app-subtle">
+            Layers
+          </div>
+          <div className="mb-1 flex flex-wrap gap-1.5">
+            {tabs.map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => onTabChange(tab.id)}
+                className={`w-11 rounded-full border px-1 py-0.5 text-[9px] uppercase tracking-[0.08em] leading-none ${
+                  activeTab === tab.id
+                    ? "border-app-accent-dim bg-app-accent/20 text-app-ink"
+                    : "border-app-border bg-app-bg/70 text-app-muted"
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+          <div className="text-app-subtle">
+            layer: {activeLayerLabel}
+          </div>
+          <div className="grid grid-cols-[60px_1fr] items-center gap-1.5 pt-0.5">
+            <span className="text-app-subtle">visible</span>
+            <button
+              type="button"
+              onClick={() => onToggleLayer(activeTab)}
+              className={`w-fit rounded-full border px-2 py-0.5 text-[9px] uppercase tracking-[0.1em] ${
+                layerVisibility[activeTab]
+                  ? "border-app-accent-dim bg-app-accent/20 text-app-ink"
+                  : "border-app-border bg-app-bg/70 text-app-muted"
+              }`}
+            >
+              {layerVisibility[activeTab] ? "on" : "off"}
+            </button>
+          </div>
+          {activePanel ? (
+            <LayerControlPanelView
+              panel={activePanel}
+              values={layerControlValues[activePanel.id] ?? activePanel.values}
+              onChange={(controlId, value) =>
+                onLayerControlChange(activePanel.id, controlId, value)}
+              onReset={() => onResetPanel(activePanel.id)}
+            />
+          ) : (
+            <div className="pt-1 text-app-subtle">no controls for this layer yet</div>
           )}
         </div>
         <button
@@ -234,40 +209,111 @@ export function GraphTelemetryDock({
   );
 }
 
-function clampNumber(value: number, min: number, max: number): number {
-  return Math.min(max, Math.max(min, value));
-}
-
-type LightingSliderProps = {
-  label: string;
-  value: number;
-  min: number;
-  max: number;
-  step: number;
-  onChange: (event: ChangeEvent<HTMLInputElement>) => void;
+type LayerControlPanelViewProps = {
+  panel: LayerControlPanel;
+  values: Record<string, LayerControlValue>;
+  onChange: (controlId: string, value: LayerControlValue) => void;
+  onReset: () => void;
 };
 
-function LightingSlider({
-  label,
-  value,
-  min,
-  max,
-  step,
+function LayerControlPanelView({
+  panel,
+  values,
   onChange,
-}: LightingSliderProps) {
+  onReset,
+}: LayerControlPanelViewProps) {
   return (
-    <div className="grid grid-cols-[42px_1fr_34px] items-center gap-1.5 pt-0.5">
-      <span className="text-app-subtle">{label}</span>
+    <>
+      <div className="flex items-center justify-between pt-0.5">
+        <div className="text-app-subtle">{panel.label.toLowerCase()} controls</div>
+        <button
+          type="button"
+          onClick={onReset}
+          className="rounded-full border border-app-border bg-app-bg/70 px-2 py-0.5 text-[9px] uppercase tracking-[0.1em] text-app-muted"
+        >
+          reset
+        </button>
+      </div>
+      {panel.controls.map((control) => (
+        <LayerControlRow
+          key={control.id}
+          control={control}
+          value={values[control.id] ?? panel.values[control.id]}
+          onChange={onChange}
+        />
+      ))}
+    </>
+  );
+}
+
+type LayerControlRowProps = {
+  control: LayerControlDefinition;
+  value: LayerControlValue;
+  onChange: (controlId: string, value: LayerControlValue) => void;
+};
+
+function LayerControlRow({ control, value, onChange }: LayerControlRowProps) {
+  if (control.kind === "toggle") {
+    const current = Boolean(value);
+    return (
+      <div className="grid grid-cols-[60px_1fr] items-center gap-1.5 pt-0.5">
+        <span className="text-app-subtle">{control.label}</span>
+        <button
+          type="button"
+          onClick={() => onChange(control.id, !current)}
+          className={`w-fit rounded-full border px-2 py-0.5 text-[9px] uppercase tracking-[0.1em] ${
+            current
+              ? "border-app-accent-dim bg-app-accent/20 text-app-ink"
+              : "border-app-border bg-app-bg/70 text-app-muted"
+          }`}
+        >
+          {current ? "on" : "off"}
+        </button>
+      </div>
+    );
+  }
+  if (control.kind === "select") {
+    const current = String(value);
+    return (
+      <div className="grid grid-cols-[60px_1fr] items-center gap-1.5 pt-0.5">
+        <span className="text-app-subtle">{control.label}</span>
+        <select
+          value={current}
+          onChange={(event) => onChange(control.id, event.target.value)}
+          className="rounded border border-app-border bg-app-bg/70 px-1 py-0.5 text-[10px] text-app-ink"
+        >
+          {control.options.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+      </div>
+    );
+  }
+
+  const current = typeof value === "number" ? value : control.min;
+  const onSliderChange = (event: ChangeEvent<HTMLInputElement>) => {
+    onChange(control.id, clampNumber(event.target.valueAsNumber, control.min, control.max));
+  };
+
+  return (
+    <div className="grid grid-cols-[60px_1fr_34px] items-center gap-1.5 pt-0.5">
+      <span className="text-app-subtle">{control.label}</span>
       <input
         type="range"
-        min={min}
-        max={max}
-        step={step}
-        value={value}
-        onChange={onChange}
+        min={control.min}
+        max={control.max}
+        step={control.step}
+        value={current}
+        onChange={onSliderChange}
         className="h-3 w-full accent-app-accent"
       />
-      <span className="text-right text-app-ink/90">{format(value, 2)}</span>
+      <span className="text-right text-app-ink/90">{format(current, 2)}</span>
     </div>
   );
+}
+
+function clampNumber(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value));
 }

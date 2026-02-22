@@ -1,0 +1,19 @@
+import type { GraphLayerVisibility } from "../GraphRenderer";
+
+export const GRAPH_LAYER_META: Array<{
+  key: keyof GraphLayerVisibility;
+  label: string;
+  tab: string;
+}> = [
+  { key: "nebula", label: "Nebula", tab: "NEB" },
+  { key: "chain", label: "Chain", tab: "CHN" },
+  { key: "detail", label: "Detail", tab: "DET" },
+  { key: "labels", label: "Labels", tab: "LBL" },
+  { key: "nodeTelemetry", label: "Node Telemetry", tab: "NTEL" },
+  { key: "contour", label: "Contour", tab: "CTR" },
+  { key: "topologyTexture", label: "Topology Texture", tab: "TTX" },
+  { key: "topologyVolume", label: "Topology Volume", tab: "TVOL" },
+];
+
+export const GRAPH_LAYER_KEYS: Array<keyof GraphLayerVisibility> =
+  GRAPH_LAYER_META.map((entry) => entry.key);
