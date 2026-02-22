@@ -8,10 +8,15 @@ export const LABEL_POLL_MS = 320;
 export const TELEMETRY_POLL_MS = 180;
 export const MAX_FETCH_PER_TICK = 10;
 export const MAX_VISIBLE_CELLS = 140;
-export const MAX_CACHE_CELLS = 420;
-export const MAX_RENDER_POSITIONS = 3_200;
+export const MAX_CACHE_CELLS = 1200;
+export const MAX_RENDER_POSITIONS = 5_000;
 export const MAX_ANCHOR_POSITIONS = 1_500;
-export const MAX_DYNAMIC_POSITIONS = MAX_RENDER_POSITIONS - MAX_ANCHOR_POSITIONS;
+export const MAX_PERSISTENT_POSITIONS = 1_800;
+export const COARSE_PERSIST_LEVEL = 3;
+export const MAX_DYNAMIC_POSITIONS = Math.max(
+  600,
+  MAX_RENDER_POSITIONS - MAX_ANCHOR_POSITIONS - MAX_PERSISTENT_POSITIONS,
+);
 export const MAX_CONTOUR_POSITIONS = 2_400;
 export const OCTREE_SSE_THRESHOLD = 200;
 
@@ -25,10 +30,13 @@ export const DEFAULT_LAYER_VISIBILITY: GraphLayerVisibility = {
   topologyTexture: false,
   topologyVolume: false,
   topologyVolumeDissolve: false,
+  topologyVolumeCut: false,
   chainCutaway: false,
   chainSubstitutions: false,
   octreeSectionPoints: false,
   octreeSectionEdges: false,
+  stellarNodes: false,
+  stellarLinks: false,
 };
 
 export type GraphDebugWindow = Window & {

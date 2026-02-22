@@ -20,10 +20,13 @@ export type GraphLayerVisibility = {
   topologyTexture: boolean;
   topologyVolume: boolean;
   topologyVolumeDissolve: boolean;
+  topologyVolumeCut: boolean;
   chainCutaway: boolean;
   chainSubstitutions: boolean;
   octreeSectionPoints: boolean;
   octreeSectionEdges: boolean;
+  stellarNodes: boolean;
+  stellarLinks: boolean;
 };
 
 export type GraphVolumeLighting = {

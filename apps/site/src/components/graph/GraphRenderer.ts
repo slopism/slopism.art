@@ -17,6 +17,10 @@ import { TopologyShellLayer } from "./layers/TopologyShellLayer";
 import { TopologyTextureLayer } from "./layers/TopologyTextureLayer";
 import { TopologyVolumeLayer } from "./layers/TopologyVolumeLayer";
 import { TopologyVolumeDissolveLayer } from "./layers/TopologyVolumeDissolveLayer";
+import {
+  TopologyVolumeCutLayer,
+  type VolumeCutSelectionSettings,
+} from "./layers/TopologyVolumeCutLayer";
 import { ChainCutawayMaskLayer } from "./layers/ChainCutawayMaskLayer";
 import {
   ChainSubstitutionLayer,
@@ -27,6 +31,8 @@ import {
   OctreeSectionEdgesLayer,
   type OctreeSectionEdgeSegment,
 } from "./layers/OctreeSectionEdgesLayer";
+import { StellarNodesLayer } from "./layers/StellarNodesLayer";
+import { StellarLinksLayer } from "./layers/StellarLinksLayer";
 import { PointLabelLayer, type PointLabel } from "./layers/PointLabelLayer";
 import { PostProcessing } from "./systems/PostProcessing";
 import { CameraController } from "./systems/CameraController";
@@ -228,10 +234,13 @@ export class GraphRenderer {
   private topologyTextureLayer: TopologyTextureLayer | null = null;
   private topologyVolumeLayer: TopologyVolumeLayer | null = null;
   private topologyVolumeDissolveLayer: TopologyVolumeDissolveLayer | null = null;
+  private topologyVolumeCutLayer: TopologyVolumeCutLayer | null = null;
   private chainCutawayMaskLayer: ChainCutawayMaskLayer | null = null;
   private chainSubstitutionLayer: ChainSubstitutionLayer | null = null;
   private octreeSectionPointsLayer: OctreeSectionPointsLayer | null = null;
   private octreeSectionEdgesLayer: OctreeSectionEdgesLayer | null = null;
+  private stellarNodesLayer: StellarNodesLayer | null = null;
+  private stellarLinksLayer: StellarLinksLayer | null = null;
   private pointLabelLayer: PointLabelLayer | null = null;
   private animationId: number | null = null;
   private timer = new THREE.Timer();
@@ -252,10 +261,13 @@ export class GraphRenderer {
     topologyTexture: false,
     topologyVolume: false,
     topologyVolumeDissolve: false,
+    topologyVolumeCut: false,
     chainCutaway: false,
     chainSubstitutions: false,
     octreeSectionPoints: false,
     octreeSectionEdges: false,
+    stellarNodes: false,
+    stellarLinks: false,
   };
   private volumeLighting: GraphVolumeLighting = DEFAULT_GRAPH_VOLUME_LIGHTING;
   private volumeTuning: GraphVolumeTuning = DEFAULT_GRAPH_VOLUME_TUNING;
@@ -305,14 +317,22 @@ export class GraphRenderer {
       this.scene,
       this.cameraController.camera,
     );
+    this.topologyVolumeCutLayer = new TopologyVolumeCutLayer(
+      this.scene,
+      this.cameraController.camera,
+    );
     this.chainCutawayMaskLayer = new ChainCutawayMaskLayer(this.scene);
     this.chainSubstitutionLayer = new ChainSubstitutionLayer(this.scene);
     this.octreeSectionPointsLayer = new OctreeSectionPointsLayer(this.scene);
     this.octreeSectionEdgesLayer = new OctreeSectionEdgesLayer(this.scene);
+    this.stellarNodesLayer = new StellarNodesLayer(this.scene);
+    this.stellarLinksLayer = new StellarLinksLayer(this.scene);
     this.topologyVolumeLayer.setLighting(this.volumeLighting);
     this.topologyVolumeLayer.setTuning(this.volumeTuning);
     this.topologyVolumeDissolveLayer.setLighting(this.volumeLighting);
     this.topologyVolumeDissolveLayer.setTuning(this.volumeTuning);
+    this.topologyVolumeCutLayer.setLighting(this.volumeLighting);
+    this.topologyVolumeCutLayer.setTuning(this.volumeTuning);
     this.pointLabelLayer = new PointLabelLayer(this.scene);
     this.applyAllLayerControlState();
     this.nebulaLayer.resize(width, height);
@@ -333,15 +353,22 @@ export class GraphRenderer {
     this.pointLabelLayer?.setScale(extent);
     this.topologyVolumeLayer?.setScale(extent);
     this.topologyVolumeDissolveLayer?.setScale(extent);
+    this.topologyVolumeCutLayer?.setScale(extent);
     this.chainCutawayMaskLayer?.setScale(extent);
     this.chainSubstitutionLayer?.setScale(extent);
     this.octreeSectionPointsLayer?.setScale(extent);
     this.octreeSectionEdgesLayer?.setScale(extent);
+    this.stellarNodesLayer?.setScale(extent);
+    this.stellarLinksLayer?.setScale(extent);
     this.nebulaLayer.buildFromPositions(positions);
     this.storedPositions = positions.map((p) => ({
       id: p.id,
       x: p.x, y: p.y, z: p.z,
     }));
+  }
+  setStellarPositions(positions: OctreeCellPosition[]): void {
+    this.stellarNodesLayer?.setPoints(positions);
+    this.stellarLinksLayer?.setPoints(positions);
   }
   setTopologyShellPositions(positions: OctreeCellPosition[]): void {
     this.topologyShellLayer?.buildFromPositions(positions);
@@ -364,10 +391,15 @@ export class GraphRenderer {
   setTopologyVolumePositions(positions: OctreeCellPosition[]): void {
     this.topologyVolumeLayer?.buildFromPositions(positions);
     this.topologyVolumeDissolveLayer?.buildFromPositions(positions);
+    this.topologyVolumeCutLayer?.buildFromPositions(positions);
   }
   setTopologyVolumeData(topologyHeat: GraphTopologyHeatData | null): void {
     this.topologyVolumeLayer?.buildFromHeat(topologyHeat);
     this.topologyVolumeDissolveLayer?.buildFromHeat(topologyHeat);
+    this.topologyVolumeCutLayer?.buildFromHeat(topologyHeat);
+  }
+  setStellarTopologyData(topology: GraphTopologyData | null): void {
+    this.stellarLinksLayer?.setTopologyData(topology);
   }
   setChainSubstitutionOverlay(overlay: ChainSubstitutionOverlay | null): void {
     this.chainSubstitutionLayer?.setOverlayData(overlay);
@@ -408,10 +440,33 @@ export class GraphRenderer {
       frontBias: -0.35,
     };
   }
+  getChainPathForSampling(): Array<{ x: number; y: number; z: number }> {
+    return this.chainFocusPositions.map((p) => ({ x: p.x, y: p.y, z: p.z }));
+  }
+  getChainNodesForSampling(): OctreeCellPosition[] {
+    return this.chainFocusPositions.map((p) => ({
+      id: p.id,
+      x: p.x,
+      y: p.y,
+      z: p.z,
+      isBoundary: true,
+    }));
+  }
+  getVolumeCutSelectionSettings(): VolumeCutSelectionSettings {
+    return this.topologyVolumeCutLayer?.getSelectionSettings() ?? {
+      enabled: false,
+      radius: 0,
+      wallThickness: 0,
+      wedgeCos: -1,
+      taper: 1,
+      frontBias: -1,
+    };
+  }
   setVolumeLighting(next: Partial<GraphVolumeLighting>): void {
     this.volumeLighting = { ...this.volumeLighting, ...next };
     this.topologyVolumeLayer?.setLighting(this.volumeLighting);
     this.topologyVolumeDissolveLayer?.setLighting(this.volumeLighting);
+    this.topologyVolumeCutLayer?.setLighting(this.volumeLighting);
   }
   getVolumeLighting(): GraphVolumeLighting {
     return { ...this.volumeLighting };
@@ -420,6 +475,7 @@ export class GraphRenderer {
     this.volumeTuning = { ...this.volumeTuning, ...next };
     this.topologyVolumeLayer?.setTuning(this.volumeTuning);
     this.topologyVolumeDissolveLayer?.setTuning(this.volumeTuning);
+    this.topologyVolumeCutLayer?.setTuning(this.volumeTuning);
   }
   getVolumeTuning(): GraphVolumeTuning {
     return { ...this.volumeTuning };
@@ -615,6 +671,10 @@ export class GraphRenderer {
       const panel = this.topologyVolumeDissolveLayer.getControlPanel();
       if (panel) panels.push(panel);
     }
+    if (this.topologyVolumeCutLayer) {
+      const panel = this.topologyVolumeCutLayer.getControlPanel();
+      if (panel) panels.push(panel);
+    }
     if (this.chainCutawayMaskLayer) {
       const panel = this.chainCutawayMaskLayer.getControlPanel();
       if (panel) panels.push(panel);
@@ -629,6 +689,14 @@ export class GraphRenderer {
     }
     if (this.octreeSectionEdgesLayer) {
       const panel = this.octreeSectionEdgesLayer.getControlPanel();
+      if (panel) panels.push(panel);
+    }
+    if (this.stellarNodesLayer) {
+      const panel = this.stellarNodesLayer.getControlPanel();
+      if (panel) panels.push(panel);
+    }
+    if (this.stellarLinksLayer) {
+      const panel = this.stellarLinksLayer.getControlPanel();
       if (panel) panels.push(panel);
     }
     return panels;
@@ -670,6 +738,11 @@ export class GraphRenderer {
         this.volumeLighting = this.topologyVolumeDissolveLayer?.getLighting() ?? this.volumeLighting;
         this.volumeTuning = this.topologyVolumeDissolveLayer?.getTuning() ?? this.volumeTuning;
         return;
+      case "topologyVolumeCut":
+        this.topologyVolumeCutLayer?.setControlValue(controlId, value);
+        this.volumeLighting = this.topologyVolumeCutLayer?.getLighting() ?? this.volumeLighting;
+        this.volumeTuning = this.topologyVolumeCutLayer?.getTuning() ?? this.volumeTuning;
+        return;
       case "chainCutaway":
         this.chainCutawayMaskLayer?.setControlValue(controlId, value);
         return;
@@ -681,6 +754,12 @@ export class GraphRenderer {
         return;
       case "octreeSectionEdges":
         this.octreeSectionEdgesLayer?.setControlValue(controlId, value);
+        return;
+      case "stellarNodes":
+        this.stellarNodesLayer?.setControlValue(controlId, value);
+        return;
+      case "stellarLinks":
+        this.stellarLinksLayer?.setControlValue(controlId, value);
         return;
       default:
         return;
@@ -726,6 +805,11 @@ export class GraphRenderer {
         this.volumeLighting = this.topologyVolumeDissolveLayer?.getLighting() ?? this.volumeLighting;
         this.volumeTuning = this.topologyVolumeDissolveLayer?.getTuning() ?? this.volumeTuning;
         return;
+      case "topologyVolumeCut":
+        this.topologyVolumeCutLayer?.resetControls();
+        this.volumeLighting = this.topologyVolumeCutLayer?.getLighting() ?? this.volumeLighting;
+        this.volumeTuning = this.topologyVolumeCutLayer?.getTuning() ?? this.volumeTuning;
+        return;
       case "chainCutaway":
         this.chainCutawayMaskLayer?.resetControls();
         return;
@@ -737,6 +821,12 @@ export class GraphRenderer {
         return;
       case "octreeSectionEdges":
         this.octreeSectionEdgesLayer?.resetControls();
+        return;
+      case "stellarNodes":
+        this.stellarNodesLayer?.resetControls();
+        return;
+      case "stellarLinks":
+        this.stellarLinksLayer?.resetControls();
         return;
       default:
         return;
@@ -802,10 +892,13 @@ export class GraphRenderer {
     this.topologyTextureLayer?.setVisible(this.layerVisibility.topologyTexture);
     this.topologyVolumeLayer?.setVisible(this.layerVisibility.topologyVolume);
     this.topologyVolumeDissolveLayer?.setVisible(this.layerVisibility.topologyVolumeDissolve);
+    this.topologyVolumeCutLayer?.setVisible(this.layerVisibility.topologyVolumeCut);
     this.chainCutawayMaskLayer?.setVisible(this.layerVisibility.chainCutaway);
     this.chainSubstitutionLayer?.setVisible(this.layerVisibility.chainSubstitutions);
     this.octreeSectionPointsLayer?.setVisible(this.layerVisibility.octreeSectionPoints);
     this.octreeSectionEdgesLayer?.setVisible(this.layerVisibility.octreeSectionEdges);
+    this.stellarNodesLayer?.setVisible(this.layerVisibility.stellarNodes);
+    this.stellarLinksLayer?.setVisible(this.layerVisibility.stellarLinks);
   }
   setChainPositions(
     positions: { x: number; y: number; z: number }[],
@@ -840,6 +933,7 @@ export class GraphRenderer {
     }
     this.chainCutawayMaskLayer?.setChainPath(positions);
     this.topologyVolumeDissolveLayer?.setChainPath(positions);
+    this.topologyVolumeCutLayer?.setChainPath(positions);
     this.chainTelemetryLayer?.setChainNodes(this.chainFocusPositions);
   }
   setFocusLabels(labels: PointLabel[]): void {
@@ -935,6 +1029,8 @@ export class GraphRenderer {
     this.topologyVolumeLayer = null;
     this.topologyVolumeDissolveLayer?.dispose();
     this.topologyVolumeDissolveLayer = null;
+    this.topologyVolumeCutLayer?.dispose();
+    this.topologyVolumeCutLayer = null;
     this.chainCutawayMaskLayer?.dispose();
     this.chainCutawayMaskLayer = null;
     this.chainSubstitutionLayer?.dispose();
@@ -943,6 +1039,10 @@ export class GraphRenderer {
     this.octreeSectionPointsLayer = null;
     this.octreeSectionEdgesLayer?.dispose();
     this.octreeSectionEdgesLayer = null;
+    this.stellarNodesLayer?.dispose();
+    this.stellarNodesLayer = null;
+    this.stellarLinksLayer?.dispose();
+    this.stellarLinksLayer = null;
     this.pointLabelLayer?.dispose();
     this.pointLabelLayer = null;
     this.postProcessing?.dispose();
@@ -1606,6 +1706,8 @@ export class GraphRenderer {
     this.topologyTextureLayer?.animate(delta);
     this.topologyVolumeLayer?.animate(delta);
     this.topologyVolumeDissolveLayer?.animate(delta);
+    this.topologyVolumeCutLayer?.animate(delta);
+    this.stellarNodesLayer?.animate(delta);
     if (this.renderer && this.cameraController) {
       this.nebulaLayer?.renderDensity(this.renderer, this.cameraController.camera);
     }

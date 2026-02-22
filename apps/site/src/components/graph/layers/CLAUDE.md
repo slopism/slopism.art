@@ -28,10 +28,13 @@ Per-layer rendering units for the graph system.
 - `TopologyTextureLayer`: alternate topology layer for texture/look experiments
 - `TopologyVolumeLayer`: interior volume rendering from topology heat cells
 - `TopologyVolumeDissolveLayer`: chain-integrated dissolve variant of volumetric topology
+- `TopologyVolumeCutLayer`: chain cutaway volume with carved cavity and cut-wall shading
 - `ChainCutawayMaskLayer`: depth-only tunnel mask around the active chain
 - `ChainSubstitutionLayer`: strict/adjacent chain-neighbor candidate nodes
 - `OctreeSectionPointsLayer`: local octree points for close-section inspection
 - `OctreeSectionEdgesLayer`: local graph edges for close-section inspection
+- `StellarNodesLayer`: constellation-style cyan star node field
+- `StellarLinksLayer`: constellation-style branch/link web layer
 
 ## Shared contract (lightweight)
 

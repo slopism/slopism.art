@@ -28,21 +28,20 @@ const pointVertexShader = /* glsl */ `
 `;
 
 const pointFragmentShader = /* glsl */ `
-  uniform vec3 uColor;
+  uniform vec3 uInnerColor;
+  uniform vec3 uOuterColor;
   uniform float uAlpha;
   varying float vDist;
 
   void main() {
     float d = length(gl_PointCoord - 0.5) * 2.0;
     if (d > 1.0) discard;
-
-    // Brighter core, soft edge — wider glow via pow 0.5
-    float alpha = smoothstep(1.0, 0.0, d);
-    alpha = pow(alpha, 0.5);
-    alpha *= uAlpha;
-
-    // Premultiplied alpha output
-    gl_FragColor = vec4(uColor * alpha, alpha);
+    float core = pow(smoothstep(1.0, 0.0, d), 2.2);
+    float halo = pow(smoothstep(1.0, 0.0, d), 0.72);
+    float alpha = (core * 1.35 + halo * 0.3) * uAlpha;
+    vec3 color = mix(uOuterColor, uInnerColor, clamp(core * 1.18, 0.0, 1.0));
+    color = mix(color, vec3(1.0, 0.98, 0.9), core * 0.32);
+    gl_FragColor = vec4(color * alpha, alpha);
   }
 `;
 
@@ -140,7 +139,8 @@ export class ChainLayer {
       blendSrcAlpha: THREE.OneFactor,
       blendDstAlpha: THREE.OneFactor,
       uniforms: {
-        uColor: { value: new THREE.Color(CHAIN_AMBER) },
+        uInnerColor: { value: new THREE.Color(0xffd782) },
+        uOuterColor: { value: new THREE.Color(CHAIN_AMBER) },
         uGlowSize: { value: this.glowSize },
         uPointScale: { value: this.pointScale },
         uAlpha: { value: this.nodeAlpha },

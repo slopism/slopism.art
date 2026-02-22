@@ -28,6 +28,8 @@ type UseContourTopologyLayerArgs = {
   textureEnabled: boolean;
   volumeEnabled: boolean;
   dissolveVolumeEnabled: boolean;
+  cutVolumeEnabled: boolean;
+  stellarLinksEnabled: boolean;
   rendererRef: MutableRefObject<GraphRenderer | null>;
   topologyLoadedRef: MutableRefObject<boolean>;
   contourRevisionRef: MutableRefObject<number>;
@@ -39,20 +41,24 @@ export function useContourTopologyLayer({
   textureEnabled,
   volumeEnabled = false,
   dissolveVolumeEnabled = false,
+  cutVolumeEnabled = false,
+  stellarLinksEnabled = false,
   rendererRef,
   topologyLoadedRef,
   contourRevisionRef,
   fetchRootLayers,
 }: UseContourTopologyLayerArgs): void {
-  const volume = Boolean(volumeEnabled || dissolveVolumeEnabled);
+  const volume = Boolean(volumeEnabled || dissolveVolumeEnabled || cutVolumeEnabled);
+  const topologyRequested = Boolean(contourEnabled || textureEnabled || volume || stellarLinksEnabled);
   useEffect(() => {
-    if (!contourEnabled && !textureEnabled && !volume) return;
+    if (!topologyRequested) return;
     const renderer = rendererRef.current;
     if (!renderer) return;
 
     void fetchRootLayers(["topology", "areas", "topologyHeat"]).then((layers) => {
       const points = layers.topology?.scaffoldPoints ?? [];
       if (layers.topology) {
+        renderer.setStellarTopologyData(layers.topology);
         renderer.setTopologyShellData(layers.topology, layers.areas);
         renderer.setTopologyTextureData(layers.topology, layers.areas);
         if (layers.topologyHeat && layers.topologyHeat.cells.length > 0) {
@@ -63,11 +69,13 @@ export function useContourTopologyLayer({
           renderer.setTopologyVolumeData(null);
         }
       } else if (points.length > 0) {
+        renderer.setStellarTopologyData(null);
         const contourPositions = toContourPositions(points);
         renderer.setTopologyShellPositions(contourPositions);
         renderer.setTopologyTexturePositions(contourPositions);
         renderer.setTopologyVolumePositions(contourPositions);
       } else {
+        renderer.setStellarTopologyData(null);
         return;
       }
       topologyLoadedRef.current = true;
@@ -76,7 +84,7 @@ export function useContourTopologyLayer({
   }, [
     contourEnabled,
     textureEnabled,
-    volume,
+    topologyRequested,
     fetchRootLayers,
     rendererRef,
     topologyLoadedRef,

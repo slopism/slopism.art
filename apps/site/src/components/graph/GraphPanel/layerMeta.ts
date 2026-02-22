@@ -14,10 +14,13 @@ export const GRAPH_LAYER_META: Array<{
   { key: "topologyTexture", label: "Topology Texture", tab: "TTX" },
   { key: "topologyVolume", label: "Topology Volume", tab: "TVOL" },
   { key: "topologyVolumeDissolve", label: "Topology Volume Dissolve", tab: "TDIS" },
+  { key: "topologyVolumeCut", label: "Topology Volume Cut", tab: "VCUT" },
   { key: "chainCutaway", label: "Chain Cutaway", tab: "CUT" },
   { key: "chainSubstitutions", label: "Chain Substitutions", tab: "SWAP" },
   { key: "octreeSectionPoints", label: "Section Points", tab: "SNP" },
   { key: "octreeSectionEdges", label: "Section Edges", tab: "SNE" },
+  { key: "stellarNodes", label: "Stellar Nodes", tab: "STN" },
+  { key: "stellarLinks", label: "Stellar Links", tab: "STL" },
 ];
 
 export const GRAPH_LAYER_KEYS: Array<keyof GraphLayerVisibility> =

@@ -41,9 +41,11 @@ import {
   MAX_ANCHOR_POSITIONS,
   MAX_CACHE_CELLS,
   MAX_CONTOUR_POSITIONS,
+  MAX_PERSISTENT_POSITIONS,
   MAX_DYNAMIC_POSITIONS,
   MAX_FETCH_PER_TICK,
   OCTREE_SSE_THRESHOLD,
+  COARSE_PERSIST_LEVEL,
   MAX_VISIBLE_CELLS,
   TRAVERSAL_INTERVAL,
 } from "./config";
@@ -51,7 +53,9 @@ import { useSampleChain } from "@/hooks/useSampleChain";
 import {
   buildSectionEdgeSegments,
   createSectionNodeKey,
+  filterPointsForCutWall,
   selectSectionPoints,
+  type CutWallSamplingSettings,
   type SectionEdgeResponse,
   type SectionSamplingSettings,
 } from "./sectionSelection";
@@ -61,6 +65,20 @@ const SECTION_EDGE_NODE_LIMIT = 520;
 const SECTION_EDGE_LIMIT = 1_800;
 const SECTION_EDGE_FETCH_DEBOUNCE_MS = 280;
 const SECTION_EDGE_CACHE_LIMIT = 20;
+const STELLAR_POSITION_LIMIT = 9_600;
+const STELLAR_MAX_CELL_LEVEL = 5;
+
+function mergeSamplePoints(
+  primary: OctreeCellPosition[],
+  secondary: OctreeCellPosition[],
+  limit: number,
+): OctreeCellPosition[] {
+  if (limit <= 0) return [];
+  const byId = new Map<string, OctreeCellPosition>();
+  for (const p of secondary) byId.set(p.id, p);
+  for (const p of primary) byId.set(p.id, p);
+  return Array.from(byId.values()).slice(0, limit);
+}
 
 export function GraphPanel() {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -69,6 +87,7 @@ export function GraphPanel() {
   const rootIdRef = useRef<string | null>(null);
   const pinnedCellIdsRef = useRef<Set<string>>(new Set());
   const anchorPositionsRef = useRef<OctreeCellPosition[]>([]);
+  const persistentPositionsRef = useRef<OctreeCellPosition[]>([]);
   const seenAtRef = useRef<Map<string, number>>(new Map());
   const traversalRef = useRef<OctreeTraversal | null>(null);
   const fetchingRef = useRef<Set<string>>(new Set());
@@ -115,6 +134,8 @@ export function GraphPanel() {
     textureEnabled: layerVisibility.topologyTexture,
     volumeEnabled: layerVisibility.topologyVolume,
     dissolveVolumeEnabled: layerVisibility.topologyVolumeDissolve,
+    cutVolumeEnabled: layerVisibility.topologyVolumeCut,
+    stellarLinksEnabled: layerVisibility.stellarLinks,
     rendererRef,
     topologyLoadedRef,
     contourRevisionRef,
@@ -259,15 +280,71 @@ export function GraphPanel() {
       const zoomLevel = renderer.getTelemetry()?.zoomLevel ?? 1;
       const pointSettings: SectionSamplingSettings = renderer.getSectionPointSamplingSettings();
       const edgeSettings: SectionSamplingSettings = renderer.getSectionEdgeSamplingSettings();
+      const cutSettings: CutWallSamplingSettings = renderer.getVolumeCutSelectionSettings();
+      const chainPath = renderer.getChainPathForSampling();
+      const chainNodes = renderer.getChainNodesForSampling();
+      const pointZoom = cutSettings.enabled
+        ? Math.max(zoomLevel, pointSettings.startZoom)
+        : zoomLevel;
+      const edgeZoom = cutSettings.enabled
+        ? Math.max(zoomLevel, edgeSettings.startZoom)
+        : zoomLevel;
+      const pointQuerySettings = cutSettings.enabled
+        ? {
+          ...pointSettings,
+          radiusMul: Math.max(pointSettings.radiusMul, 1.2),
+          radiusMin: Math.max(pointSettings.radiusMin, 24),
+          frontBias: Math.min(pointSettings.frontBias, -0.9),
+        }
+        : pointSettings;
+      const edgeQuerySettings = cutSettings.enabled
+        ? {
+          ...edgeSettings,
+          radiusMul: Math.max(edgeSettings.radiusMul, 1.35),
+          radiusMin: Math.max(edgeSettings.radiusMin, 28),
+          frontBias: Math.min(edgeSettings.frontBias, -0.92),
+        }
+        : edgeSettings;
 
-      const sectionPoints = visibility.octreeSectionPoints
-        ? selectSectionPoints(cells, camera, pivot, SECTION_POINT_LIMIT, zoomLevel, pointSettings)
+      const rawSectionPoints = visibility.octreeSectionPoints
+        ? selectSectionPoints(
+          cells,
+          camera,
+          pivot,
+          SECTION_POINT_LIMIT,
+          pointZoom,
+          pointQuerySettings,
+        )
         : [];
+      const sectionPoints = filterPointsForCutWall(
+        rawSectionPoints,
+        camera,
+        chainPath,
+        SECTION_POINT_LIMIT,
+        cutSettings,
+      );
       renderer.setOctreeSectionPoints(sectionPoints);
 
-      const edgeSamplePoints = visibility.octreeSectionEdges
-        ? selectSectionPoints(cells, camera, pivot, SECTION_POINT_LIMIT, zoomLevel, edgeSettings)
+      const rawEdgePoints = visibility.octreeSectionEdges
+        ? selectSectionPoints(
+          cells,
+          camera,
+          pivot,
+          SECTION_POINT_LIMIT,
+          edgeZoom,
+          edgeQuerySettings,
+        )
         : [];
+      const edgeWallPoints = filterPointsForCutWall(
+        rawEdgePoints,
+        camera,
+        chainPath,
+        SECTION_POINT_LIMIT,
+        cutSettings,
+      );
+      const edgeSamplePoints = cutSettings.enabled
+        ? mergeSamplePoints(edgeWallPoints, chainNodes, SECTION_POINT_LIMIT)
+        : edgeWallPoints;
       requestSectionEdges(edgeSamplePoints);
     },
     [requestSectionEdges],
@@ -286,6 +363,19 @@ export function GraphPanel() {
     );
   }, []);
 
+  const rebuildPersistentPositions = useCallback(() => {
+    const coarseCells: OctreeCell[] = [];
+    for (const cell of cellCacheRef.current.values()) {
+      if (cell.level <= COARSE_PERSIST_LEVEL && cell.positions.length > 0) {
+        coarseCells.push(cell);
+      }
+    }
+    persistentPositionsRef.current = sampleCoverageByCells(
+      coarseCells,
+      MAX_PERSISTENT_POSITIONS,
+    );
+  }, []);
+
   const buildRenderPositions = useCallback((cells: OctreeCell[]) => {
     const pinnedIds = pinnedCellIdsRef.current;
     const dynamicCells = cells.filter((cell) => !pinnedIds.has(cell.id));
@@ -295,8 +385,18 @@ export function GraphPanel() {
     );
     const byId = new Map<string, OctreeCellPosition>();
     for (const pos of anchorPositionsRef.current) byId.set(pos.id, pos);
+    for (const pos of persistentPositionsRef.current) byId.set(pos.id, pos);
     for (const pos of dynamicPositions) byId.set(pos.id, pos);
     return Array.from(byId.values());
+  }, []);
+  const buildStellarPositions = useCallback(() => {
+    const candidateCells: OctreeCell[] = [];
+    for (const cell of cellCacheRef.current.values()) {
+      if (cell.level <= STELLAR_MAX_CELL_LEVEL && cell.positions.length > 0) {
+        candidateCells.push(cell);
+      }
+    }
+    return sampleCoverageByCells(candidateCells, STELLAR_POSITION_LIMIT);
   }, []);
   const pushPositionsToRenderer = useCallback(() => {
     const renderer = rendererRef.current;
@@ -304,6 +404,7 @@ export function GraphPanel() {
     if (visibleVersionRef.current === lastRenderedVersionRef.current) return;
     const cells = visibleCellsRef.current;
     const allPositions = buildRenderPositions(cells);
+    const stellarPositions = buildStellarPositions();
     const contourSourceCells: OctreeCell[] = [];
     for (const id of pinnedCellIdsRef.current) {
       const cell = cellCacheRef.current.get(id);
@@ -317,6 +418,9 @@ export function GraphPanel() {
     );
     if (allPositions.length > 0) {
       renderer.setPositions(allPositions);
+      renderer.setStellarPositions(
+        stellarPositions.length > 0 ? stellarPositions : allPositions,
+      );
       const contourRevision = cellCacheRef.current.size;
       if (!topologyLoadedRef.current && contourRevision !== contourRevisionRef.current) {
         renderer.setTopologyShellPositions(contourPositions.length > 0 ? contourPositions : allPositions);
@@ -331,7 +435,7 @@ export function GraphPanel() {
       lastRenderedVersionRef.current = visibleVersionRef.current;
       if (!positionsReady) setPositionsReady(true);
     }
-  }, [buildRenderPositions, positionsReady]);
+  }, [buildRenderPositions, buildStellarPositions, positionsReady]);
   const scheduleRenderUpdate = useCallback(() => {
     if (renderDebounceRef.current) {
       clearTimeout(renderDebounceRef.current);
@@ -406,6 +510,7 @@ export function GraphPanel() {
     const removable = Array.from(cache.keys())
       .filter((id) =>
         id !== rootId &&
+        (cache.get(id)?.level ?? Number.MAX_SAFE_INTEGER) > COARSE_PERSIST_LEVEL &&
         !pinnedCellIdsRef.current.has(id) &&
         !visibleIds.has(id) &&
         !fetchingRef.current.has(id),
@@ -448,6 +553,7 @@ export function GraphPanel() {
       if (addedAny) {
         lastCamRef.current = { x: 0, y: 0, z: 0 };
         rebuildAnchorPositions();
+        rebuildPersistentPositions();
       }
 
       if (fetchingRef.current.size === 0 && addedAny) {
@@ -461,7 +567,7 @@ export function GraphPanel() {
         }, IDLE_DEBOUNCE_MS);
       }
     },
-    [fetchChild, runTraversal, pushPositionsToRenderer, rebuildAnchorPositions],
+    [fetchChild, runTraversal, pushPositionsToRenderer, rebuildAnchorPositions, rebuildPersistentPositions],
   );
 
   useEffect(() => {
@@ -477,6 +583,7 @@ export function GraphPanel() {
     seenAtRef.current.set(root.id, performance.now());
     renderer.frameBounds(root.centroid, root.spread, root.bounds);
     rebuildAnchorPositions();
+    rebuildPersistentPositions();
 
     visibleCellsRef.current = [root];
     visibleVersionRef.current++;
@@ -504,7 +611,7 @@ export function GraphPanel() {
         traversalTimerRef.current = null;
       }
     };
-  }, [root, runTraversal, pushPositionsToRenderer, rebuildAnchorPositions, loadChildren]);
+  }, [root, runTraversal, pushPositionsToRenderer, rebuildAnchorPositions, rebuildPersistentPositions, loadChildren]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -562,6 +669,7 @@ export function GraphPanel() {
       rootIdRef.current = null;
       pinnedCellIdsRef.current.clear();
       anchorPositionsRef.current = [];
+      persistentPositionsRef.current = [];
       seenAtRef.current.clear();
       const globalWindow = window as GraphDebugWindow;
       if (globalWindow.__graphDebug) {

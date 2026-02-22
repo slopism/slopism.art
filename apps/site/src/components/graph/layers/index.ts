@@ -9,6 +9,7 @@ export { TopologyShellLayer } from "./TopologyShellLayer";
 export { TopologyTextureLayer } from "./TopologyTextureLayer";
 export { TopologyVolumeLayer } from "./TopologyVolumeLayer";
 export { TopologyVolumeDissolveLayer } from "./TopologyVolumeDissolveLayer";
+export { TopologyVolumeCutLayer } from "./TopologyVolumeCutLayer";
 export { ChainCutawayMaskLayer } from "./ChainCutawayMaskLayer";
 export {
   ChainSubstitutionLayer,
@@ -20,3 +21,5 @@ export {
   OctreeSectionEdgesLayer,
   type OctreeSectionEdgeSegment,
 } from "./OctreeSectionEdgesLayer";
+export { StellarNodesLayer } from "./StellarNodesLayer";
+export { StellarLinksLayer } from "./StellarLinksLayer";
