@@ -4,6 +4,7 @@ import type {
   RootTopologyArea,
   RootTopologyPayload,
 } from "../octree/topology.js";
+import type { RootTopologyHeatPayload } from "../octree/topologyHeat.js";
 
 /**
  * Write octree cells to the OctreeNode table.
@@ -90,6 +91,7 @@ interface OctreeNodeRow {
 type RootLayers = {
   topology: RootTopologyPayload;
   areas: RootTopologyArea[];
+  topologyHeat: RootTopologyHeatPayload;
 };
 
 /** Recursively flatten octree into rows array (mutating, avoids spread overhead). */
@@ -114,6 +116,7 @@ function flattenTree(
       nodes: nodesLayer,
       topology: rootLayers.topology,
       areas: rootLayers.areas,
+      topologyHeat: rootLayers.topologyHeat,
     }
     : {
       schemaVersion: 2,

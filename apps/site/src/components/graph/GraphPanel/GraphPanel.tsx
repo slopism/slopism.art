@@ -72,6 +72,7 @@ export function GraphPanel() {
   useContourTopologyLayer({
     contourEnabled: layerVisibility.contour,
     textureEnabled: layerVisibility.topologyTexture,
+    volumeEnabled: layerVisibility.topologyVolume,
     rendererRef,
     topologyLoadedRef,
     contourRevisionRef,
@@ -131,6 +132,9 @@ export function GraphPanel() {
       if (!topologyLoadedRef.current && contourRevision !== contourRevisionRef.current) {
         renderer.setTopologyShellPositions(contourPositions.length > 0 ? contourPositions : allPositions);
         renderer.setTopologyTexturePositions(
+          contourPositions.length > 0 ? contourPositions : allPositions,
+        );
+        renderer.setTopologyVolumePositions(
           contourPositions.length > 0 ? contourPositions : allPositions,
         );
         contourRevisionRef.current = contourRevision;

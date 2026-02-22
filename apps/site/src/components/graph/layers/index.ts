@@ -7,3 +7,4 @@ export { ChainTelemetryLayer } from "./ChainTelemetryLayer";
 export type { ChainNodeTelemetry } from "./ChainTelemetryLayer";
 export { TopologyShellLayer } from "./TopologyShellLayer";
 export { TopologyTextureLayer } from "./TopologyTextureLayer";
+export { TopologyVolumeLayer } from "./TopologyVolumeLayer";

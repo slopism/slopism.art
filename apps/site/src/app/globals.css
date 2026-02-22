@@ -38,6 +38,12 @@
   to   { opacity: 1; }
 }
 
+/* Deep field — extremely slow pan for atmospheric noise canvas */
+@keyframes deep-drift {
+  from { transform: scale(1.08) translate(0, 0); }
+  to   { transform: scale(1.08) translate(-24px, -14px); }
+}
+
 /* Entrance fade-up */
 .fade-up {
   animation: fade-up 800ms cubic-bezier(0.16, 1, 0.3, 1) both;

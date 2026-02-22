@@ -18,4 +18,5 @@ export type GraphLayerVisibility = {
   nodeTelemetry: boolean;
   contour: boolean;
   topologyTexture: boolean;
+  topologyVolume: boolean;
 };

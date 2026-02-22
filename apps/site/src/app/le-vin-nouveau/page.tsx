@@ -8,6 +8,7 @@ import { AgentOnboarding } from "@/components/agents/AgentOnboarding";
 import { TypewriterQuote } from "@/components/manifesto/TypewriterQuote";
 import { GraphPanel } from "@/components/graph";
 import { FeedChainViewer } from "@/components/ChainViewer";
+import { DeepField } from "@/components/ambient/DeepField";
 
 type ManifestoSection = {
   text: string;
@@ -58,6 +59,7 @@ export default function LeVinNouveauPage() {
 
   return (
     <PageShell ambient>
+      <DeepField />
       <Header />
 
       {/* Graph + Chain viewer — 100vh split */}

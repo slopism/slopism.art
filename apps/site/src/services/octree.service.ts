@@ -1,7 +1,7 @@
 import { prisma } from "@slopism/db";
 import type { OctreeNode } from "@prisma/client";
 
-export const OCTREE_LAYERS = ["nodes", "topology", "areas"] as const;
+export const OCTREE_LAYERS = ["nodes", "topology", "areas", "topologyHeat"] as const;
 export type OctreeLayer = (typeof OCTREE_LAYERS)[number];
 
 export type OctreeNodeResponse = {
@@ -101,6 +101,9 @@ function filterDataLayers(data: unknown, layers: OctreeLayer[]): object {
   }
   if (wanted.has("areas") && "areas" in input) {
     out.areas = input.areas;
+  }
+  if (wanted.has("topologyHeat") && "topologyHeat" in input) {
+    out.topologyHeat = input.topologyHeat;
   }
   if ("schemaVersion" in input) {
     out.schemaVersion = input.schemaVersion;

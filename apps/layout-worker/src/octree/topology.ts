@@ -1,4 +1,8 @@
 import type { Bounds } from "./build.js";
+import {
+  buildRootTopologyHeat,
+  type RootTopologyHeatPayload,
+} from "./topologyHeat.js";
 
 type PositionedNode = {
   id: string;
@@ -93,7 +97,11 @@ export function buildRootTopology(
   nodes: PositionedNode[],
   edges: PositionedEdge[],
   options?: BuildOptions,
-): { topology: RootTopologyPayload; areas: RootTopologyArea[] } {
+): {
+  topology: RootTopologyPayload;
+  areas: RootTopologyArea[];
+  topologyHeat: RootTopologyHeatPayload;
+} {
   const gridSize = options?.gridSize ?? suggestGridSize(nodes.length);
   const maxAreas = options?.maxAreas ?? DEFAULT_MAX_AREAS;
   const maxBundles = options?.maxBundles ?? DEFAULT_MAX_BUNDLES;
@@ -165,6 +173,7 @@ export function buildRootTopology(
     areas,
     maxScaffoldPoints,
   );
+  const topologyHeat = buildRootTopologyHeat(bounds, stitchedBundles);
 
   return {
     topology: {
@@ -174,6 +183,7 @@ export function buildRootTopology(
       totalEdgeWeight: stitchedBundles.reduce((sum, b) => sum + b.weight, 0),
     },
     areas,
+    topologyHeat,
   };
 }
 

@@ -119,6 +119,7 @@ export function GraphTelemetryDock({
                 ["nodeTelemetry", "n-tel"],
                 ["contour", "ctr"],
                 ["topologyTexture", "tex"],
+                ["topologyVolume", "vol"],
               ] as const
             ).map(([key, short]) => (
               <button

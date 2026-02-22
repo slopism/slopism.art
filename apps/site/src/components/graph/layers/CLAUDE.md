@@ -26,6 +26,7 @@ Per-layer rendering units for the graph system.
 - `ChainTelemetryLayer`: debug telemetry labels for chain nodes
 - `TopologyShellLayer`: debug shell of global topology
 - `TopologyTextureLayer`: alternate topology layer for texture/look experiments
+- `TopologyVolumeLayer`: interior volume rendering from topology heat cells
 
 ## Shared contract (lightweight)
 

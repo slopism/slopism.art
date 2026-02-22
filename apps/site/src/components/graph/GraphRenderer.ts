@@ -1,5 +1,10 @@
 import * as THREE from "three";
-import type { GraphAreaLabel, GraphTopologyData, OctreeCellPosition } from "./types";
+import type {
+  GraphAreaLabel,
+  GraphTopologyData,
+  GraphTopologyHeatData,
+  OctreeCellPosition,
+} from "./types";
 import type { FrustumTest } from "./systems/OctreeTraversal";
 import { NebulaLayer } from "./layers/NebulaLayer";
 import { DetailLayer } from "./layers/DetailLayer";
@@ -10,6 +15,7 @@ import {
 } from "./layers/ChainTelemetryLayer";
 import { TopologyShellLayer } from "./layers/TopologyShellLayer";
 import { TopologyTextureLayer } from "./layers/TopologyTextureLayer";
+import { TopologyVolumeLayer } from "./layers/TopologyVolumeLayer";
 import { PointLabelLayer, type PointLabel } from "./layers/PointLabelLayer";
 import { PostProcessing } from "./systems/PostProcessing";
 import { CameraController } from "./systems/CameraController";
@@ -27,6 +33,7 @@ export class GraphRenderer {
   private chainTelemetryLayer: ChainTelemetryLayer | null = null;
   private topologyShellLayer: TopologyShellLayer | null = null;
   private topologyTextureLayer: TopologyTextureLayer | null = null;
+  private topologyVolumeLayer: TopologyVolumeLayer | null = null;
   private pointLabelLayer: PointLabelLayer | null = null;
   private animationId: number | null = null;
   private timer = new THREE.Timer();
@@ -44,6 +51,7 @@ export class GraphRenderer {
     nodeTelemetry: true,
     contour: false,
     topologyTexture: false,
+    topologyVolume: false,
   };
 
   constructor(container: HTMLElement) {
@@ -76,6 +84,10 @@ export class GraphRenderer {
     this.chainTelemetryLayer = new ChainTelemetryLayer(this.scene);
     this.topologyShellLayer = new TopologyShellLayer(this.scene);
     this.topologyTextureLayer = new TopologyTextureLayer(this.scene);
+    this.topologyVolumeLayer = new TopologyVolumeLayer(
+      this.scene,
+      this.cameraController.camera,
+    );
     this.pointLabelLayer = new PointLabelLayer(this.scene);
     this.nebulaLayer.resize(width, height);
 
@@ -93,6 +105,7 @@ export class GraphRenderer {
     this.detailLayer?.setScale(extent);
     this.chainLayer?.setScale(extent);
     this.pointLabelLayer?.setScale(extent);
+    this.topologyVolumeLayer?.setScale(extent);
     this.nebulaLayer.buildFromPositions(positions);
     this.storedPositions = positions.map((p) => ({
       id: p.id,
@@ -116,6 +129,12 @@ export class GraphRenderer {
     areas: GraphAreaLabel[],
   ): void {
     this.topologyTextureLayer?.buildFromTopology(topology, areas);
+  }
+  setTopologyVolumePositions(positions: OctreeCellPosition[]): void {
+    this.topologyVolumeLayer?.buildFromPositions(positions);
+  }
+  setTopologyVolumeData(topologyHeat: GraphTopologyHeatData | null): void {
+    this.topologyVolumeLayer?.buildFromHeat(topologyHeat);
   }
   frameBounds(
     centroid: { x: number; y: number; z: number },
@@ -175,6 +194,7 @@ export class GraphRenderer {
     this.chainTelemetryLayer?.setVisible(this.layerVisibility.nodeTelemetry);
     this.topologyShellLayer?.setVisible(this.layerVisibility.contour);
     this.topologyTextureLayer?.setVisible(this.layerVisibility.topologyTexture);
+    this.topologyVolumeLayer?.setVisible(this.layerVisibility.topologyVolume);
   }
   setChainPositions(
     positions: { x: number; y: number; z: number }[],
@@ -283,6 +303,8 @@ export class GraphRenderer {
     this.topologyShellLayer = null;
     this.topologyTextureLayer?.dispose();
     this.topologyTextureLayer = null;
+    this.topologyVolumeLayer?.dispose();
+    this.topologyVolumeLayer = null;
     this.pointLabelLayer?.dispose();
     this.pointLabelLayer = null;
     this.postProcessing?.dispose();
@@ -351,6 +373,7 @@ export class GraphRenderer {
     this.nebulaLayer?.animate(delta);
     this.detailLayer?.animate(delta);
     this.topologyTextureLayer?.animate(delta);
+    this.topologyVolumeLayer?.animate(delta);
     if (this.renderer && this.cameraController) {
       this.nebulaLayer?.renderDensity(this.renderer, this.cameraController.camera);
     }

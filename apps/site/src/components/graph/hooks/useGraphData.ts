@@ -4,6 +4,7 @@ import { useCallback } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type {
   GraphAreaLabel,
+  GraphTopologyHeatData,
   GraphTopologyData,
   OctreeCell,
   OctreeCellPosition,
@@ -51,10 +52,26 @@ type TopologyLayerResponse = {
 };
 
 type AreaLayerResponse = GraphAreaLabel[];
+type TopologyHeatLayerResponse = {
+  version: number;
+  gridSize: number;
+  maxFlux: number;
+  cellCount: number;
+  cells: Array<{
+    id?: string;
+    x: number;
+    y: number;
+    z: number;
+    flux: number;
+    branchiness: number;
+    curation: number;
+  }>;
+};
 
 type RootLayerBundle = {
   topology: GraphTopologyData | null;
   areas: GraphAreaLabel[];
+  topologyHeat: GraphTopologyHeatData | null;
 };
 
 function asObject(data: unknown): Record<string, unknown> {
@@ -123,7 +140,7 @@ async function fetchRootNode(): Promise<OctreeCell | null> {
 }
 
 function parseRootLayers(root: OctreeApiResponse | null): RootLayerBundle {
-  if (!root) return { topology: null, areas: [] };
+  if (!root) return { topology: null, areas: [], topologyHeat: null };
   const data = asObject(root.data);
   const topologyRaw = data.topology as TopologyLayerResponse | undefined;
   const topology = topologyRaw
@@ -140,9 +157,28 @@ function parseRootLayers(root: OctreeApiResponse | null): RootLayerBundle {
     }
     : null;
   const areasRaw = data.areas as AreaLayerResponse | undefined;
+  const topologyHeatRaw = data.topologyHeat as TopologyHeatLayerResponse | undefined;
+  const topologyHeat = topologyHeatRaw
+    ? {
+      version: topologyHeatRaw.version,
+      gridSize: topologyHeatRaw.gridSize,
+      maxFlux: topologyHeatRaw.maxFlux ?? 0,
+      cellCount: topologyHeatRaw.cellCount ?? 0,
+      cells: (topologyHeatRaw.cells ?? []).map((cell, idx) => ({
+        id: cell.id ?? `heat_${idx}`,
+        x: cell.x,
+        y: cell.y,
+        z: cell.z,
+        flux: cell.flux,
+        branchiness: cell.branchiness,
+        curation: cell.curation,
+      })),
+    }
+    : null;
   return {
     topology,
     areas: Array.isArray(areasRaw) ? areasRaw : [],
+    topologyHeat,
   };
 }
 
@@ -163,7 +199,7 @@ export function useGraphData() {
     [],
   );
   const stableFetchRootLayers = useCallback(
-    async (layers: string[] = ["topology", "areas"]) => {
+    async (layers: string[] = ["topology", "areas", "topologyHeat"]) => {
       const root = await fetchRoot(layers);
       return parseRootLayers(root);
     },

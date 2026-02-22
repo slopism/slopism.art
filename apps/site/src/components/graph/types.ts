@@ -67,6 +67,24 @@ export type GraphAreaLabel = {
   density: number;
 };
 
+export type GraphTopologyHeatCell = {
+  id: string;
+  x: number;
+  y: number;
+  z: number;
+  flux: number;
+  branchiness: number;
+  curation: number;
+};
+
+export type GraphTopologyHeatData = {
+  version: number;
+  gridSize: number;
+  maxFlux: number;
+  cellCount: number;
+  cells: GraphTopologyHeatCell[];
+};
+
 export type OctreeLayerData = {
   nodes?: {
     isLeaf: boolean;
@@ -74,4 +92,5 @@ export type OctreeLayerData = {
   };
   topology?: GraphTopologyData;
   areas?: GraphAreaLabel[];
+  topologyHeat?: GraphTopologyHeatData;
 };
