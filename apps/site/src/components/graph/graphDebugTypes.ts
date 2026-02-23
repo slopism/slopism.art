@@ -23,6 +23,11 @@ export type GraphLayerVisibility = {
   topologyVolumeCut: boolean;
   chainCutaway: boolean;
   chainSubstitutions: boolean;
+  chainTextPins: boolean;
+  chainTextWhispers: boolean;
+  chainTextFull: boolean;
+  areaLabelsMacro: boolean;
+  areaLabelsMicro: boolean;
   octreeSectionPoints: boolean;
   octreeSectionEdges: boolean;
   stellarNodes: boolean;

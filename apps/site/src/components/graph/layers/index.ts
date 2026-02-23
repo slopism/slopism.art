@@ -23,3 +23,8 @@ export {
 } from "./OctreeSectionEdgesLayer";
 export { StellarNodesLayer } from "./StellarNodesLayer";
 export { StellarLinksLayer } from "./StellarLinksLayer";
+export {
+  TextBillboardLayer,
+  type TextBillboardEntry,
+  type TextBillboardStyle,
+} from "./TextBillboardLayer";

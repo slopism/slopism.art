@@ -34,6 +34,11 @@ import {
 import { StellarNodesLayer } from "./layers/StellarNodesLayer";
 import { StellarLinksLayer } from "./layers/StellarLinksLayer";
 import { PointLabelLayer, type PointLabel } from "./layers/PointLabelLayer";
+import {
+  TextBillboardLayer,
+  type TextBillboardEntry,
+  type TextBillboardStyle,
+} from "./layers/TextBillboardLayer";
 import { PostProcessing } from "./systems/PostProcessing";
 import { CameraController } from "./systems/CameraController";
 import type {
@@ -221,6 +226,96 @@ const DEFAULT_TOPOLOGY_TEXTURE_CONTROLS: TopologyTextureControls = {
   cavityStrength: 0.58,
   ridgeStrength: 0.24,
 };
+
+const CHAIN_TEXT_PINS_STYLE: TextBillboardStyle = {
+  font: "500 10px 'Space Grotesk', sans-serif",
+  maxWidthPx: 220,
+  maxLines: 3,
+  lineHeight: 12,
+  padX: 7,
+  padY: 5,
+  minWorldHeight: 0.24,
+  maxWorldHeight: 0.8,
+  worldPerDistance: 0.012,
+  offsetX: 0.9,
+  offsetY: 0.68,
+  renderOrder: 12.6,
+  bg: "rgba(12,18,33,0.50)",
+  border: "rgba(106,177,255,0.42)",
+  text: "rgba(225,241,255,0.96)",
+};
+
+const CHAIN_TEXT_WHISPERS_STYLE: TextBillboardStyle = {
+  font: "500 9px 'Space Mono', monospace",
+  maxWidthPx: 180,
+  maxLines: 2,
+  lineHeight: 11,
+  padX: 6,
+  padY: 4,
+  minWorldHeight: 0.18,
+  maxWorldHeight: 0.58,
+  worldPerDistance: 0.011,
+  offsetX: 0.84,
+  offsetY: 0.6,
+  renderOrder: 12.1,
+  bg: "rgba(9,15,29,0.38)",
+  border: "rgba(92,153,235,0.30)",
+  text: "rgba(191,222,252,0.90)",
+};
+
+const CHAIN_TEXT_FULL_STYLE: TextBillboardStyle = {
+  font: "500 10px 'Space Grotesk', sans-serif",
+  maxWidthPx: 320,
+  maxLines: 6,
+  lineHeight: 12,
+  padX: 8,
+  padY: 6,
+  minWorldHeight: 0.28,
+  maxWorldHeight: 1.3,
+  worldPerDistance: 0.013,
+  offsetX: 0.95,
+  offsetY: 0.72,
+  renderOrder: 13.2,
+  bg: "rgba(10,14,26,0.72)",
+  border: "rgba(117,188,255,0.44)",
+  text: "rgba(234,245,255,0.97)",
+};
+
+const AREA_LABEL_MACRO_STYLE: TextBillboardStyle = {
+  font: "600 12px 'Space Mono', monospace",
+  maxWidthPx: 170,
+  maxLines: 2,
+  lineHeight: 14,
+  padX: 8,
+  padY: 5,
+  minWorldHeight: 0.54,
+  maxWorldHeight: 1.7,
+  worldPerDistance: 0.018,
+  offsetX: 0.72,
+  offsetY: 0.8,
+  renderOrder: 11.8,
+  bg: "rgba(9,17,34,0.54)",
+  border: "rgba(109,172,255,0.38)",
+  text: "rgba(219,237,255,0.95)",
+};
+
+const AREA_LABEL_MICRO_STYLE: TextBillboardStyle = {
+  font: "600 10px 'Space Mono', monospace",
+  maxWidthPx: 150,
+  maxLines: 2,
+  lineHeight: 12,
+  padX: 7,
+  padY: 5,
+  minWorldHeight: 0.24,
+  maxWorldHeight: 0.92,
+  worldPerDistance: 0.013,
+  offsetX: 0.8,
+  offsetY: 0.72,
+  renderOrder: 12.2,
+  bg: "rgba(8,15,30,0.46)",
+  border: "rgba(99,158,239,0.30)",
+  text: "rgba(208,230,252,0.92)",
+};
 export class GraphRenderer {
   private renderer: THREE.WebGLRenderer | null = null;
   private scene: THREE.Scene | null = null;
@@ -242,6 +337,11 @@ export class GraphRenderer {
   private stellarNodesLayer: StellarNodesLayer | null = null;
   private stellarLinksLayer: StellarLinksLayer | null = null;
   private pointLabelLayer: PointLabelLayer | null = null;
+  private chainTextPinsLayer: TextBillboardLayer | null = null;
+  private chainTextWhispersLayer: TextBillboardLayer | null = null;
+  private chainTextFullLayer: TextBillboardLayer | null = null;
+  private areaLabelsMacroLayer: TextBillboardLayer | null = null;
+  private areaLabelsMicroLayer: TextBillboardLayer | null = null;
   private animationId: number | null = null;
   private timer = new THREE.Timer();
   private container: HTMLElement;
@@ -264,6 +364,11 @@ export class GraphRenderer {
     topologyVolumeCut: false,
     chainCutaway: false,
     chainSubstitutions: false,
+    chainTextPins: false,
+    chainTextWhispers: false,
+    chainTextFull: false,
+    areaLabelsMacro: true,
+    areaLabelsMicro: true,
     octreeSectionPoints: false,
     octreeSectionEdges: false,
     stellarNodes: false,
@@ -327,6 +432,80 @@ export class GraphRenderer {
     this.octreeSectionEdgesLayer = new OctreeSectionEdgesLayer(this.scene);
     this.stellarNodesLayer = new StellarNodesLayer(this.scene);
     this.stellarLinksLayer = new StellarLinksLayer(this.scene);
+    this.chainTextPinsLayer = new TextBillboardLayer(this.scene, {
+      id: "chainTextPins",
+      label: "Chain Text Pins",
+      style: CHAIN_TEXT_PINS_STYLE,
+      controls: {
+        maxLabels: 18,
+        scale: 1,
+        offset: 1,
+        opacity: 0.94,
+        minZoom: 0.86,
+        maxZoom: 40,
+        textTrim: 150,
+      },
+    });
+    this.chainTextWhispersLayer = new TextBillboardLayer(this.scene, {
+      id: "chainTextWhispers",
+      label: "Adjacent Whispers",
+      style: CHAIN_TEXT_WHISPERS_STYLE,
+      controls: {
+        maxLabels: 24,
+        scale: 0.94,
+        offset: 1.08,
+        opacity: 0.72,
+        minZoom: 0.78,
+        maxZoom: 40,
+        textTrim: 90,
+      },
+    });
+    this.chainTextFullLayer = new TextBillboardLayer(this.scene, {
+      id: "chainTextFull",
+      label: "Node Full Text",
+      style: CHAIN_TEXT_FULL_STYLE,
+      controls: {
+        maxLabels: 6,
+        scale: 1,
+        offset: 1,
+        opacity: 0.92,
+        minZoom: 1.42,
+        maxZoom: 40,
+        textTrim: 560,
+      },
+    });
+    this.areaLabelsMacroLayer = new TextBillboardLayer(this.scene, {
+      id: "areaLabelsMacro",
+      label: "Area Labels Macro",
+      style: AREA_LABEL_MACRO_STYLE,
+      controls: {
+        maxLabels: 28,
+        scale: 1.36,
+        offset: 1,
+        opacity: 0.96,
+        sizeMin: 1.25,
+        sizeMax: 4.2,
+        minZoom: 0.08,
+        maxZoom: 40,
+        textTrim: 36,
+      },
+    });
+    this.areaLabelsMicroLayer = new TextBillboardLayer(this.scene, {
+      id: "areaLabelsMicro",
+      label: "Area Labels Micro",
+      style: AREA_LABEL_MICRO_STYLE,
+      controls: {
+        maxLabels: 40,
+        scale: 1.2,
+        offset: 1,
+        opacity: 0.9,
+        sizeMin: 1.1,
+        sizeMax: 3.2,
+        minZoom: 0.35,
+        maxZoom: 40,
+        textTrim: 28,
+      },
+    });
     this.topologyVolumeLayer.setLighting(this.volumeLighting);
     this.topologyVolumeLayer.setTuning(this.volumeTuning);
     this.topologyVolumeDissolveLayer.setLighting(this.volumeLighting);
@@ -360,6 +539,11 @@ export class GraphRenderer {
     this.octreeSectionEdgesLayer?.setScale(extent);
     this.stellarNodesLayer?.setScale(extent);
     this.stellarLinksLayer?.setScale(extent);
+    this.chainTextPinsLayer?.setScale(extent);
+    this.chainTextWhispersLayer?.setScale(extent);
+    this.chainTextFullLayer?.setScale(extent);
+    this.areaLabelsMacroLayer?.setScale(extent);
+    this.areaLabelsMicroLayer?.setScale(extent);
     this.nebulaLayer.buildFromPositions(positions);
     this.storedPositions = positions.map((p) => ({
       id: p.id,
@@ -683,6 +867,26 @@ export class GraphRenderer {
       const panel = this.chainSubstitutionLayer.getControlPanel();
       if (panel) panels.push(panel);
     }
+    if (this.chainTextPinsLayer) {
+      const panel = this.chainTextPinsLayer.getControlPanel();
+      if (panel) panels.push(panel);
+    }
+    if (this.chainTextWhispersLayer) {
+      const panel = this.chainTextWhispersLayer.getControlPanel();
+      if (panel) panels.push(panel);
+    }
+    if (this.chainTextFullLayer) {
+      const panel = this.chainTextFullLayer.getControlPanel();
+      if (panel) panels.push(panel);
+    }
+    if (this.areaLabelsMacroLayer) {
+      const panel = this.areaLabelsMacroLayer.getControlPanel();
+      if (panel) panels.push(panel);
+    }
+    if (this.areaLabelsMicroLayer) {
+      const panel = this.areaLabelsMicroLayer.getControlPanel();
+      if (panel) panels.push(panel);
+    }
     if (this.octreeSectionPointsLayer) {
       const panel = this.octreeSectionPointsLayer.getControlPanel();
       if (panel) panels.push(panel);
@@ -748,6 +952,21 @@ export class GraphRenderer {
         return;
       case "chainSubstitutions":
         this.chainSubstitutionLayer?.setControlValue(controlId, value);
+        return;
+      case "chainTextPins":
+        this.chainTextPinsLayer?.setControlValue(controlId, value);
+        return;
+      case "chainTextWhispers":
+        this.chainTextWhispersLayer?.setControlValue(controlId, value);
+        return;
+      case "chainTextFull":
+        this.chainTextFullLayer?.setControlValue(controlId, value);
+        return;
+      case "areaLabelsMacro":
+        this.areaLabelsMacroLayer?.setControlValue(controlId, value);
+        return;
+      case "areaLabelsMicro":
+        this.areaLabelsMicroLayer?.setControlValue(controlId, value);
         return;
       case "octreeSectionPoints":
         this.octreeSectionPointsLayer?.setControlValue(controlId, value);
@@ -815,6 +1034,21 @@ export class GraphRenderer {
         return;
       case "chainSubstitutions":
         this.chainSubstitutionLayer?.resetControls();
+        return;
+      case "chainTextPins":
+        this.chainTextPinsLayer?.resetControls();
+        return;
+      case "chainTextWhispers":
+        this.chainTextWhispersLayer?.resetControls();
+        return;
+      case "chainTextFull":
+        this.chainTextFullLayer?.resetControls();
+        return;
+      case "areaLabelsMacro":
+        this.areaLabelsMacroLayer?.resetControls();
+        return;
+      case "areaLabelsMicro":
+        this.areaLabelsMicroLayer?.resetControls();
         return;
       case "octreeSectionPoints":
         this.octreeSectionPointsLayer?.resetControls();
@@ -895,6 +1129,11 @@ export class GraphRenderer {
     this.topologyVolumeCutLayer?.setVisible(this.layerVisibility.topologyVolumeCut);
     this.chainCutawayMaskLayer?.setVisible(this.layerVisibility.chainCutaway);
     this.chainSubstitutionLayer?.setVisible(this.layerVisibility.chainSubstitutions);
+    this.chainTextPinsLayer?.setVisible(this.layerVisibility.chainTextPins);
+    this.chainTextWhispersLayer?.setVisible(this.layerVisibility.chainTextWhispers);
+    this.chainTextFullLayer?.setVisible(this.layerVisibility.chainTextFull);
+    this.areaLabelsMacroLayer?.setVisible(this.layerVisibility.areaLabelsMacro);
+    this.areaLabelsMicroLayer?.setVisible(this.layerVisibility.areaLabelsMicro);
     this.octreeSectionPointsLayer?.setVisible(this.layerVisibility.octreeSectionPoints);
     this.octreeSectionEdgesLayer?.setVisible(this.layerVisibility.octreeSectionEdges);
     this.stellarNodesLayer?.setVisible(this.layerVisibility.stellarNodes);
@@ -919,15 +1158,12 @@ export class GraphRenderer {
     const chainSignature = nodeIds && nodeIds.length > 0
       ? nodeIds.join("|")
       : `${positions.length}:${positions[0].x.toFixed(3)}:${positions[0].y.toFixed(3)}:${positions[0].z.toFixed(3)}`;
-    const shouldAnimateCenter = this.lastChainSignature !== null
-      && this.lastChainSignature !== chainSignature;
+    const shouldAnimateCenter = this.lastChainSignature !== chainSignature;
     this.lastChainSignature = chainSignature;
 
     if (shouldAnimateCenter && this.cameraController) {
       const center = this.computeCenter(positions);
-      const direction = this.computeChainExternalDirection(center);
       this.cameraController.animateFocusTo(center, {
-        direction,
         durationMs: 920,
       });
     }
@@ -937,6 +1173,31 @@ export class GraphRenderer {
     this.chainTelemetryLayer?.setChainNodes(this.chainFocusPositions);
     this.stellarNodesLayer?.setChainPath(positions);
     this.stellarLinksLayer?.setChainPath(positions);
+  }
+  setChainTextEntries(
+    chainEntries: TextBillboardEntry[],
+    adjacentEntries: TextBillboardEntry[],
+  ): void {
+    const chain = chainEntries.map((entry) => ({
+      ...entry,
+      weight: (entry.weight ?? 0) + 2.4,
+    }));
+    const adjacent = adjacentEntries.map((entry) => ({
+      ...entry,
+      weight: (entry.weight ?? 0) + 0.9,
+    }));
+    this.chainTextPinsLayer?.setEntries([...chain, ...adjacent]);
+    this.chainTextWhispersLayer?.setEntries(adjacent);
+  }
+  setChainFullTextEntries(entries: TextBillboardEntry[]): void {
+    this.chainTextFullLayer?.setEntries(entries);
+  }
+  setAreaLabelEntries(
+    macroEntries: TextBillboardEntry[],
+    microEntries: TextBillboardEntry[],
+  ): void {
+    this.areaLabelsMacroLayer?.setEntries(macroEntries);
+    this.areaLabelsMicroLayer?.setEntries(microEntries);
   }
   setFocusLabels(labels: PointLabel[]): void {
     this.pointLabelLayer?.setLabels(
@@ -1045,6 +1306,16 @@ export class GraphRenderer {
     this.stellarNodesLayer = null;
     this.stellarLinksLayer?.dispose();
     this.stellarLinksLayer = null;
+    this.chainTextPinsLayer?.dispose();
+    this.chainTextPinsLayer = null;
+    this.chainTextWhispersLayer?.dispose();
+    this.chainTextWhispersLayer = null;
+    this.chainTextFullLayer?.dispose();
+    this.chainTextFullLayer = null;
+    this.areaLabelsMacroLayer?.dispose();
+    this.areaLabelsMacroLayer = null;
+    this.areaLabelsMicroLayer?.dispose();
+    this.areaLabelsMicroLayer = null;
     this.pointLabelLayer?.dispose();
     this.pointLabelLayer = null;
     this.postProcessing?.dispose();
@@ -1649,32 +1920,6 @@ export class GraphRenderer {
     return { x: sumX * inv, y: sumY * inv, z: sumZ * inv };
   }
 
-  private computeChainExternalDirection(
-    chainCenter: { x: number; y: number; z: number },
-  ): { x: number; y: number; z: number } {
-    if (!this.cameraController) return { x: 0, y: 0.2, z: 1 };
-
-    const frameCenter = this.cameraController.getFrameCenter();
-    const radial = new THREE.Vector3(
-      chainCenter.x - frameCenter.x,
-      chainCenter.y - frameCenter.y,
-      chainCenter.z - frameCenter.z,
-    );
-    if (radial.lengthSq() < 1e-6) {
-      const camera = this.cameraController.getPosition();
-      const target = this.cameraController.getTarget();
-      radial.set(
-        camera.x - target.x,
-        camera.y - target.y,
-        camera.z - target.z,
-      );
-    }
-    radial.y += Math.max(this.rootSpread * 0.015, 0.4);
-    if (radial.lengthSq() < 1e-8) radial.set(0, 0.2, 1);
-    radial.normalize();
-    return { x: radial.x, y: radial.y, z: radial.z };
-  }
-
   private loop = (): void => {
     if (!this.renderer) return;
 
@@ -1695,6 +1940,7 @@ export class GraphRenderer {
       this.layerVisibility.labels && detailOpacity > 0.74,
     );
     if (this.cameraController) {
+      const zoomLevel = this.cameraController.getTelemetry().zoomLevel;
       this.nebulaLayer?.setCameraContext(
         this.cameraController.camera.position,
         this.rootSpread,
@@ -1702,6 +1948,11 @@ export class GraphRenderer {
       );
       this.chainTelemetryLayer?.update(this.cameraController.camera);
       this.pointLabelLayer?.updateForCamera(this.cameraController.camera);
+      this.chainTextPinsLayer?.updateForCamera(this.cameraController.camera, zoomLevel);
+      this.chainTextWhispersLayer?.updateForCamera(this.cameraController.camera, zoomLevel);
+      this.chainTextFullLayer?.updateForCamera(this.cameraController.camera, zoomLevel);
+      this.areaLabelsMacroLayer?.updateForCamera(this.cameraController.camera, zoomLevel);
+      this.areaLabelsMicroLayer?.updateForCamera(this.cameraController.camera, zoomLevel);
     }
     this.nebulaLayer?.animate(delta);
     this.detailLayer?.animate(delta);

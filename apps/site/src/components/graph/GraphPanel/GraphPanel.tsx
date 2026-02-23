@@ -11,9 +11,10 @@ import { useGraphData } from "../hooks/useGraphData";
 import { useChainOverlay } from "../hooks/useChainOverlay";
 import { useChainSubstitutions } from "../hooks/useChainSubstitutions";
 import { usePointLabels } from "../hooks/usePointLabels";
+import { useNodeTexts } from "../hooks/useNodeTexts";
 import type { OctreeSectionEdgeSegment } from "../layers/OctreeSectionEdgesLayer";
 import { OctreeTraversal } from "../systems/OctreeTraversal";
-import type { OctreeCell, OctreeCellPosition } from "../types";
+import type { GraphAreaLabel, OctreeCell, OctreeCellPosition } from "../types";
 import type {
   LayerControlPanel,
   LayerControlValue,
@@ -68,6 +69,13 @@ const SECTION_EDGE_CACHE_LIMIT = 20;
 const STELLAR_POSITION_LIMIT = 12_000;
 const STELLAR_MAX_CELL_LEVEL = 6;
 const DEFAULT_SWAP_HOPS = 1;
+const TEXT_BILLBOARD_LAYER_IDS = new Set([
+  "chainTextPins",
+  "chainTextWhispers",
+  "chainTextFull",
+  "areaLabelsMacro",
+  "areaLabelsMicro",
+]);
 
 function normalizeSwapHops(value: LayerControlValue | undefined): number {
   if (typeof value !== "number" || Number.isNaN(value)) return DEFAULT_SWAP_HOPS;
@@ -84,6 +92,43 @@ function resolveSwapHops(
   return normalizeSwapHops(panelValues.hopDepth);
 }
 
+function normalizeLegacyTextLayerZoomCaps(values: LayerControlValueMap): LayerControlValueMap {
+  const next: LayerControlValueMap = {};
+  for (const [panelId, panelValues] of Object.entries(values)) {
+    const cloned = { ...panelValues };
+    if (TEXT_BILLBOARD_LAYER_IDS.has(panelId)) {
+      const maxZoom = cloned.maxZoom;
+      if (typeof maxZoom === "number" && maxZoom <= 4.01) {
+        cloned.maxZoom = 40;
+      }
+    }
+    if (panelId === "chain") {
+      const glowSize = cloned.glowSize;
+      const edgeOpacity = cloned.edgeOpacity;
+      const nodeAlpha = cloned.nodeAlpha;
+      const pointScale = cloned.pointScale;
+      const isBoostedPreset = (
+        typeof glowSize === "number"
+        && typeof edgeOpacity === "number"
+        && typeof nodeAlpha === "number"
+        && typeof pointScale === "number"
+        && Math.abs(glowSize - 6.9) < 0.03
+        && Math.abs(edgeOpacity - 0.56) < 0.03
+        && Math.abs(nodeAlpha - 0.92) < 0.03
+        && Math.abs(pointScale - 1.86) < 0.03
+      );
+      if (isBoostedPreset) {
+        cloned.glowSize = 4.8;
+        cloned.edgeOpacity = 0.38;
+        cloned.nodeAlpha = 0.78;
+        cloned.pointScale = 1.14;
+      }
+    }
+    next[panelId] = cloned;
+  }
+  return next;
+}
+
 function mergeSamplePoints(
   primary: OctreeCellPosition[],
   secondary: OctreeCellPosition[],
@@ -94,6 +139,87 @@ function mergeSamplePoints(
   for (const p of secondary) byId.set(p.id, p);
   for (const p of primary) byId.set(p.id, p);
   return Array.from(byId.values()).slice(0, limit);
+}
+
+function shortAreaLabel(value: string): string {
+  const compact = value.trim().replace(/\s+/g, " ");
+  if (!compact) return "Unnamed";
+  const words = compact.split(" ").slice(0, 2);
+  const label = words.join(" ");
+  if (label.length <= 20) return label;
+  return `${label.slice(0, 17)}...`;
+}
+
+function buildMacroAreaEntries(areas: GraphAreaLabel[]): Array<{
+  id: string;
+  text: string;
+  x: number;
+  y: number;
+  z: number;
+  weight: number;
+}> {
+  return [...areas]
+    .sort((a, b) => b.nodeCount - a.nodeCount)
+    .map((area) => ({
+      id: `area:${area.id}`,
+      text: shortAreaLabel(area.label),
+      x: area.x,
+      y: area.y,
+      z: area.z,
+      weight: area.nodeCount + area.density * 120,
+    }));
+}
+
+function nearestAreaLabel(
+  cell: OctreeCell,
+  areas: GraphAreaLabel[],
+): string {
+  if (areas.length === 0) return "Sector";
+  let best = areas[0];
+  let bestD2 = Number.POSITIVE_INFINITY;
+  for (const area of areas) {
+    const dx = cell.centroid.x - area.x;
+    const dy = cell.centroid.y - area.y;
+    const dz = cell.centroid.z - area.z;
+    const d2 = dx * dx + dy * dy + dz * dz;
+    if (d2 < bestD2) {
+      bestD2 = d2;
+      best = area;
+    }
+  }
+  return shortAreaLabel(best.label);
+}
+
+function buildMicroAreaEntries(
+  cells: OctreeCell[],
+  areas: GraphAreaLabel[],
+): Array<{
+  id: string;
+  text: string;
+  x: number;
+  y: number;
+  z: number;
+  weight: number;
+}> {
+  return cells
+    .filter((cell) => cell.positions.length > 0)
+    .sort((a, b) => {
+      const scoreA = a.nodeCount / Math.max(1, a.level + 1);
+      const scoreB = b.nodeCount / Math.max(1, b.level + 1);
+      return scoreB - scoreA;
+    })
+    .slice(0, 28)
+    .map((cell) => {
+      const areaLabel = nearestAreaLabel(cell, areas);
+      return {
+        id: `cell:${cell.id}`,
+        text: `${areaLabel} ${cell.level}`,
+        x: cell.centroid.x,
+        y: cell.centroid.y,
+        z: cell.centroid.z,
+        weight: cell.nodeCount / Math.max(1, cell.level + 1),
+      };
+    });
 }
 
 export function GraphPanel() {
@@ -114,6 +240,7 @@ export function GraphPanel() {
   const sectionEdgeAbortRef = useRef<AbortController | null>(null);
   const sectionEdgeKeyRef = useRef("");
   const sectionEdgeCacheRef = useRef<Map<string, OctreeSectionEdgeSegment[]>>(new Map());
+  const octreeAreasRef = useRef<GraphAreaLabel[]>([]);
   const layerVisibilityRef = useRef<GraphLayerVisibility>(DEFAULT_LAYER_VISIBILITY);
   const visibleCellsRef = useRef<OctreeCell[]>([]);
   const visibleVersionRef = useRef(0);
@@ -135,6 +262,7 @@ export function GraphPanel() {
   const { data: chainOverlay } = useChainOverlay(overlayNodeIds);
   const [swapHopDepth, setSwapHopDepth] = useState(DEFAULT_SWAP_HOPS);
   const { data: chainSubstitutions } = useChainSubstitutions(overlayNodeIds, swapHopDepth);
+  const [octreeAreas, setOctreeAreas] = useState<GraphAreaLabel[]>([]);
   const [positionsReady, setPositionsReady] = useState(false);
   const [focusIds, setFocusIds] = useState<string[]>([]);
   const [telemetry, setTelemetry] = useState<GraphTelemetry | null>(null);
@@ -146,6 +274,11 @@ export function GraphPanel() {
   const [layerControlValues, setLayerControlValues] = useState<LayerControlValueMap>({});
   const [activeDockTab, setActiveDockTab] = useState<GraphTelemetryDockTab>("nebula");
   const { data: pointLabels } = usePointLabels(focusIds);
+  const { data: chainNodeSnippets } = useNodeTexts(
+    chainOverlay?.nodeIds ?? overlayNodeIds,
+    "snippet",
+  );
+  const { data: focusNodeTexts } = useNodeTexts(focusIds, "full");
   useContourTopologyLayer({
     contourEnabled: layerVisibility.contour,
     textureEnabled: layerVisibility.topologyTexture,
@@ -164,6 +297,20 @@ export function GraphPanel() {
     setTelemetry,
     setChainTelemetry,
   });
+  useEffect(() => {
+    if (!root) return;
+    let cancelled = false;
+    void fetchRootLayers(["areas"]).then((layers) => {
+      if (cancelled) return;
+      const nextAreas = layers.areas ?? [];
+      octreeAreasRef.current = nextAreas;
+      setOctreeAreas(nextAreas);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [root, fetchRootLayers]);
+
   const syncLayerControlState = useCallback((renderer: GraphRenderer) => {
     const panels = renderer.getLayerControlPanels();
     setLayerControlPanels(panels);
@@ -177,9 +324,10 @@ export function GraphPanel() {
       panels: LayerControlPanel[],
       values: LayerControlValueMap,
     ) => {
-      setSwapHopDepth(resolveSwapHops(panels, values));
+      const normalizedValues = normalizeLegacyTextLayerZoomCaps(values);
+      setSwapHopDepth(resolveSwapHops(panels, normalizedValues));
       for (const panel of panels) {
-        const panelValues = values[panel.id] ?? panel.values;
+        const panelValues = normalizedValues[panel.id] ?? panel.values;
         for (const control of panel.controls) {
           const value = panelValues[control.id] ?? panel.values[control.id];
           renderer.setLayerControlValue(panel.id, control.id, value);
@@ -220,6 +368,20 @@ export function GraphPanel() {
   const onToggleLayer = useCallback((layer: keyof GraphLayerVisibility) => {
     setLayerVisibility((prev) => ({ ...prev, [layer]: !prev[layer] }));
   }, []);
+
+  const updateAreaLayers = useCallback((cells: OctreeCell[]) => {
+    const renderer = rendererRef.current;
+    if (!renderer) return;
+    const areas = octreeAreasRef.current;
+    renderer.setAreaLabelEntries(
+      buildMacroAreaEntries(areas),
+      buildMicroAreaEntries(cells, areas),
+    );
+  }, []);
+
+  useEffect(() => {
+    updateAreaLayers(visibleCellsRef.current);
+  }, [octreeAreas, updateAreaLayers]);
 
   const requestSectionEdges = useCallback((points: OctreeCellPosition[]) => {
     const renderer = rendererRef.current;
@@ -519,13 +681,14 @@ export function GraphPanel() {
     visibleVersionRef.current++;
     scheduleRenderUpdate();
     updateSectionLayers(prioritizedCells, cam, pivot);
+    updateAreaLayers(prioritizedCells);
 
     if (result.fetchIds.length > 0) {
       loadChildren(result.fetchIds.slice(0, MAX_FETCH_PER_TICK));
     }
 
     pruneCellCache();
-  }, [updateSectionLayers]);
+  }, [updateSectionLayers, updateAreaLayers]);
 
   const pruneCellCache = useCallback(() => {
     const cache = cellCacheRef.current;
@@ -612,6 +775,7 @@ export function GraphPanel() {
 
     visibleCellsRef.current = [root];
     visibleVersionRef.current++;
+    updateAreaLayers([root]);
     pushPositionsToRenderer();
 
     const container = containerRef.current;
@@ -636,7 +800,7 @@ export function GraphPanel() {
         traversalTimerRef.current = null;
       }
     };
-  }, [root, runTraversal, pushPositionsToRenderer, rebuildAnchorPositions, rebuildPersistentPositions, loadChildren]);
+  }, [root, runTraversal, pushPositionsToRenderer, rebuildAnchorPositions, rebuildPersistentPositions, loadChildren, updateAreaLayers]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -646,14 +810,20 @@ export function GraphPanel() {
     rendererRef.current = renderer;
     renderer.init();
     const persistedLayerVisibility = readLayerVisibility(DEFAULT_LAYER_VISIBILITY);
-    setLayerVisibility(persistedLayerVisibility);
-    layerVisibilityRef.current = persistedLayerVisibility;
-    renderer.setLayerVisibility(persistedLayerVisibility);
+    const initialVisibility = (
+      persistedLayerVisibility.areaLabelsMacro || persistedLayerVisibility.areaLabelsMicro
+    )
+      ? persistedLayerVisibility
+      : { ...persistedLayerVisibility, areaLabelsMacro: true, areaLabelsMicro: true };
+    setLayerVisibility(initialVisibility);
+    layerVisibilityRef.current = initialVisibility;
+    renderer.setLayerVisibility(initialVisibility);
     const panels = renderer.getLayerControlPanels();
     const persistedControlValues = readLayerControlValues(panels);
     applyLayerControlValues(renderer, panels, persistedControlValues);
     setActiveDockTab(readActiveTab("nebula"));
     preferencesHydratedRef.current = true;
+    updateAreaLayers(visibleCellsRef.current);
 
     const globalWindow = window as GraphDebugWindow;
     globalWindow.__graphDebug = {
@@ -702,7 +872,7 @@ export function GraphPanel() {
       }
       preferencesHydratedRef.current = false;
     };
-  }, [applyLayerControlValues]);
+  }, [applyLayerControlValues, updateAreaLayers]);
 
   useEffect(() => {
     layerVisibilityRef.current = layerVisibility;
@@ -754,6 +924,78 @@ export function GraphPanel() {
     if (!renderer) return;
     renderer.setChainSubstitutionOverlay(chainSubstitutions ?? null);
   }, [chainSubstitutions]);
+
+  useEffect(() => {
+    const renderer = rendererRef.current;
+    if (!renderer) return;
+    if (!chainOverlay || chainOverlay.positions.length === 0) {
+      renderer.setChainTextEntries([], []);
+      return;
+    }
+
+    const snippetById = new Map((chainNodeSnippets ?? []).map((entry) => [entry.id, entry]));
+    const chainEntries: Array<{
+      id: string;
+      text: string;
+      x: number;
+      y: number;
+      z: number;
+      weight: number;
+    }> = [];
+    for (let i = 0; i < chainOverlay.nodeIds.length; i++) {
+      const id = chainOverlay.nodeIds[i];
+      const pos = chainOverlay.positions[i];
+      if (!pos) continue;
+      const snippet = snippetById.get(id);
+      chainEntries.push({
+        id: `chain:${id}`,
+        text: snippet?.text ?? `Chain ${i + 1}`,
+        x: pos.x,
+        y: pos.y,
+        z: pos.z,
+        weight: 3 - i * 0.08,
+      });
+    }
+
+    const adjacentById = new Map<string, {
+      id: string;
+      text: string;
+      x: number;
+      y: number;
+      z: number;
+      weight: number;
+    }>();
+    for (const node of chainSubstitutions?.substitutions ?? []) {
+      const entry = {
+        id: `adj:${node.id}`,
+        text: node.text ?? (node.kind === "strict" ? "Strict branch" : "Adjacent"),
+        x: node.x,
+        y: node.y,
+        z: node.z,
+        weight: node.score + (node.kind === "strict" ? 2.5 : 0.8),
+      };
+      const existing = adjacentById.get(entry.id);
+      if (!existing || existing.weight < entry.weight) {
+        adjacentById.set(entry.id, entry);
+      }
+    }
+
+    renderer.setChainTextEntries(chainEntries, Array.from(adjacentById.values()));
+  }, [chainOverlay, chainSubstitutions, chainNodeSnippets]);
+
+  useEffect(() => {
+    const renderer = rendererRef.current;
+    if (!renderer) return;
+    const entries = (focusNodeTexts ?? []).map((entry, idx) => ({
+      id: `full:${entry.id}`,
+      text: entry.text,
+      x: entry.x,
+      y: entry.y,
+      z: entry.z,
+      weight: 2 - idx * 0.08,
+    }));
+    renderer.setChainFullTextEntries(entries);
+  }, [focusNodeTexts]);
 
   useEffect(() => {
     const renderer = rendererRef.current;

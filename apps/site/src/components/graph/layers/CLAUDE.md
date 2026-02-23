@@ -35,6 +35,7 @@ Per-layer rendering units for the graph system.
 - `OctreeSectionEdgesLayer`: local graph edges for close-section inspection
 - `StellarNodesLayer`: constellation-style cyan star node field
 - `StellarLinksLayer`: constellation-style branch/link web layer
+- `TextBillboardLayer`: reusable controlled text labels for chain/area overlays
 
 ## Shared contract (lightweight)
 
