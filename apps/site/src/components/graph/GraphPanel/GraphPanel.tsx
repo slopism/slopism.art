@@ -65,8 +65,24 @@ const SECTION_EDGE_NODE_LIMIT = 520;
 const SECTION_EDGE_LIMIT = 1_800;
 const SECTION_EDGE_FETCH_DEBOUNCE_MS = 280;
 const SECTION_EDGE_CACHE_LIMIT = 20;
-const STELLAR_POSITION_LIMIT = 9_600;
-const STELLAR_MAX_CELL_LEVEL = 5;
+const STELLAR_POSITION_LIMIT = 12_000;
+const STELLAR_MAX_CELL_LEVEL = 6;
+const DEFAULT_SWAP_HOPS = 1;
+
+function normalizeSwapHops(value: LayerControlValue | undefined): number {
+  if (typeof value !== "number" || Number.isNaN(value)) return DEFAULT_SWAP_HOPS;
+  return Math.max(1, Math.min(3, Math.round(value)));
+}
+
+function resolveSwapHops(
+  panels: LayerControlPanel[],
+  values: LayerControlValueMap,
+): number {
+  const panel = panels.find((candidate) => candidate.id === "chainSubstitutions");
+  if (!panel) return DEFAULT_SWAP_HOPS;
+  const panelValues = values[panel.id] ?? panel.values;
+  return normalizeSwapHops(panelValues.hopDepth);
+}
 
 function mergeSamplePoints(
   primary: OctreeCellPosition[],
@@ -117,7 +133,8 @@ export function GraphPanel() {
     ? sampledChain.nodes.map((entry) => entry.node.id)
     : null;
   const { data: chainOverlay } = useChainOverlay(overlayNodeIds);
-  const { data: chainSubstitutions } = useChainSubstitutions(overlayNodeIds);
+  const [swapHopDepth, setSwapHopDepth] = useState(DEFAULT_SWAP_HOPS);
+  const { data: chainSubstitutions } = useChainSubstitutions(overlayNodeIds, swapHopDepth);
   const [positionsReady, setPositionsReady] = useState(false);
   const [focusIds, setFocusIds] = useState<string[]>([]);
   const [telemetry, setTelemetry] = useState<GraphTelemetry | null>(null);
@@ -160,6 +177,7 @@ export function GraphPanel() {
       panels: LayerControlPanel[],
       values: LayerControlValueMap,
     ) => {
+      setSwapHopDepth(resolveSwapHops(panels, values));
       for (const panel of panels) {
         const panelValues = values[panel.id] ?? panel.values;
         for (const control of panel.controls) {
@@ -176,6 +194,9 @@ export function GraphPanel() {
     (panelId: string, controlId: string, value: LayerControlValue) => {
       const renderer = rendererRef.current;
       if (!renderer) return;
+      if (panelId === "chainSubstitutions" && controlId === "hopDepth") {
+        setSwapHopDepth(normalizeSwapHops(value));
+      }
       renderer.setLayerControlValue(panelId, controlId, value);
       syncLayerControlState(renderer);
     },
@@ -187,7 +208,11 @@ export function GraphPanel() {
       const renderer = rendererRef.current;
       if (!renderer) return;
       renderer.resetLayerControlPanel(panelId);
-      syncLayerControlState(renderer);
+      const panels = syncLayerControlState(renderer);
+      if (panelId === "chainSubstitutions") {
+        const panel = panels.find((candidate) => candidate.id === "chainSubstitutions");
+        setSwapHopDepth(normalizeSwapHops(panel?.values.hopDepth));
+      }
     },
     [syncLayerControlState],
   );

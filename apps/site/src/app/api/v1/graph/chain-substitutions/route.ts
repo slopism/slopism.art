@@ -6,6 +6,7 @@ import { getChainSubstitutionsFromNodeIds } from "@/services/chain.service";
 const querySchema = z
   .object({
     nodeIds: z.string(),
+    hops: z.string().optional(),
   })
   .strict();
 
@@ -40,7 +41,24 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  const substitutions = await getChainSubstitutionsFromNodeIds(parsedIds.data);
+  const parsedHops = z.coerce.number().int().min(1).max(3).safeParse(
+    parsedQuery.data.hops ?? "1",
+  );
+  if (!parsedHops.success) {
+    return NextResponse.json(
+      {
+        error: "Invalid hops",
+        code: "VALIDATION_ERROR",
+        details: parsedHops.error.flatten(),
+      },
+      { status: 400 },
+    );
+  }
+
+  const substitutions = await getChainSubstitutionsFromNodeIds(
+    parsedIds.data,
+    parsedHops.data,
+  );
   if (!substitutions) {
     return NextResponse.json({ chainNodes: [], substitutions: [] });
   }

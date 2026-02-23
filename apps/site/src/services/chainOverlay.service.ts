@@ -23,10 +23,6 @@ export type ChainSubstitutionOverlay = {
   substitutions: ChainSubstitutionCandidate[];
 };
 
-const MAX_SUBSTITUTIONS_PER_ANCHOR = 14;
-const MAX_SUBSTITUTIONS_TOTAL = 220;
-const MAX_ADJACENT_EDGE_SCAN = 12_000;
-
 export async function getChainOverlayFromNodeIds(
   nodeIds: string[],
 ): Promise<{
@@ -58,8 +54,10 @@ export async function getChainOverlayFromNodeIds(
 
 export async function getChainSubstitutionsFromNodeIds(
   nodeIds: string[],
+  maxHops = 1,
 ): Promise<ChainSubstitutionOverlay | null> {
   if (nodeIds.length < 2) return null;
+  const hopDepth = Math.min(3, Math.max(1, Math.round(maxHops)));
 
   const chainRows = await prisma.node.findMany({
     where: {
@@ -188,42 +186,57 @@ export async function getChainSubstitutionsFromNodeIds(
     }
   }
 
-  const adjacentEdges = await prisma.edge.findMany({
-    where: {
-      OR: [
-        { parentId: { in: chainIds }, childId: { notIn: chainIds } },
-        { childId: { in: chainIds }, parentId: { notIn: chainIds } },
-      ],
-    },
-    select: { parentId: true, childId: true, creditScore: true },
-    orderBy: { creditScore: "desc" },
-    take: MAX_ADJACENT_EDGE_SCAN,
-  });
-
-  for (const edge of adjacentEdges) {
-    const fromChain = chainSet.has(edge.parentId);
-    const toChain = chainSet.has(edge.childId);
-    if (fromChain === toChain) continue;
-
-    const anchorId = fromChain ? edge.parentId : edge.childId;
-    const candidateId = fromChain ? edge.childId : edge.parentId;
-    if (chainSet.has(candidateId)) continue;
-
-    const anchorIndex = chainIndexById.get(anchorId);
-    if (anchorIndex === undefined) continue;
-
-    const score = 0.5 + Math.max(edge.creditScore, 0);
-    upsertAnchorCandidate(
-      candidateByAnchor,
-      anchorId,
-      anchorIndex,
-      candidateId,
-      {
-        score,
-        strict: false,
-        adjacent: true,
+  let frontier = new Set(chainIds);
+  const visited = new Set(chainIds);
+  for (let hop = 1; hop <= hopDepth; hop++) {
+    if (frontier.size === 0) break;
+    const frontierIds = [...frontier];
+    const adjacentEdges = await prisma.edge.findMany({
+      where: {
+        OR: [
+          { parentId: { in: frontierIds } },
+          { childId: { in: frontierIds } },
+        ],
       },
-    );
+      select: { parentId: true, childId: true, creditScore: true },
+    });
+
+    const nextFrontier = new Set<string>();
+    for (const edge of adjacentEdges) {
+      if (frontier.has(edge.parentId) && !chainSet.has(edge.childId)) {
+        const score = (hop === 1 ? 0.5 : 0.25) + Math.max(edge.creditScore, 0) / hop;
+        upsertAnchorCandidate(
+          candidateByAnchor,
+          edge.parentId,
+          chainIndexById.get(edge.parentId) ?? -1,
+          edge.childId,
+          {
+            score,
+            strict: false,
+            adjacent: true,
+          },
+        );
+        if (!visited.has(edge.childId)) nextFrontier.add(edge.childId);
+      }
+      if (frontier.has(edge.childId) && !chainSet.has(edge.parentId)) {
+        const score = (hop === 1 ? 0.5 : 0.25) + Math.max(edge.creditScore, 0) / hop;
+        upsertAnchorCandidate(
+          candidateByAnchor,
+          edge.childId,
+          chainIndexById.get(edge.childId) ?? -1,
+          edge.parentId,
+          {
+            score,
+            strict: false,
+            adjacent: true,
+          },
+        );
+        if (!visited.has(edge.parentId)) nextFrontier.add(edge.parentId);
+      }
+    }
+
+    for (const nextId of nextFrontier) visited.add(nextId);
+    frontier = nextFrontier;
   }
 
   const candidateIds = new Set<string>();
@@ -254,8 +267,17 @@ export async function getChainSubstitutionsFromNodeIds(
   const candidateMap = new Map(candidateRows.map((row) => [row.id, row]));
 
   const substitutions: ChainSubstitutionCandidate[] = [];
-  for (const anchor of chainNodes) {
-    const perAnchor = candidateByAnchor.get(anchor.id);
+  const orderedAnchorIds = Array.from(candidateByAnchor.keys()).sort((a, b) => {
+    const ai = chainIndexById.get(a);
+    const bi = chainIndexById.get(b);
+    if (ai !== undefined && bi !== undefined) return ai - bi;
+    if (ai !== undefined) return -1;
+    if (bi !== undefined) return 1;
+    return a.localeCompare(b);
+  });
+
+  for (const anchorId of orderedAnchorIds) {
+    const perAnchor = candidateByAnchor.get(anchorId);
     if (!perAnchor) continue;
 
     const resolved: Array<{
@@ -274,18 +296,15 @@ export async function getChainSubstitutionsFromNodeIds(
       resolved.push({ row, meta, candidateId });
     }
 
-    const sorted = resolved
-      .sort((a, b) => {
-        if (a.meta.strict !== b.meta.strict) return a.meta.strict ? -1 : 1;
-        return b.meta.score - a.meta.score;
-      })
-      .slice(0, MAX_SUBSTITUTIONS_PER_ANCHOR);
+    const sorted = resolved.sort((a, b) => {
+      if (a.meta.strict !== b.meta.strict) return a.meta.strict ? -1 : 1;
+      return b.meta.score - a.meta.score;
+    });
 
     for (const entry of sorted) {
-      if (substitutions.length >= MAX_SUBSTITUTIONS_TOTAL) break;
       substitutions.push({
         id: entry.candidateId,
-        anchorId: anchor.id,
+        anchorId,
         anchorIndex: entry.meta.anchorIndex,
         x: entry.row.layoutX ?? 0,
         y: entry.row.layoutY ?? 0,

@@ -159,10 +159,10 @@ const DEFAULT_NEBULA_CONTROLS: NebulaControls = {
 };
 
 const DEFAULT_CHAIN_CONTROLS: ChainControls = {
-  glowSize: 3.8,
-  edgeOpacity: 0.18,
-  nodeAlpha: 0.56,
-  pointScale: 1,
+  glowSize: 4.8,
+  edgeOpacity: 0.38,
+  nodeAlpha: 0.78,
+  pointScale: 1.14,
 };
 
 const DEFAULT_DETAIL_CONTROLS: DetailControls = {
@@ -935,6 +935,8 @@ export class GraphRenderer {
     this.topologyVolumeDissolveLayer?.setChainPath(positions);
     this.topologyVolumeCutLayer?.setChainPath(positions);
     this.chainTelemetryLayer?.setChainNodes(this.chainFocusPositions);
+    this.stellarNodesLayer?.setChainPath(positions);
+    this.stellarLinksLayer?.setChainPath(positions);
   }
   setFocusLabels(labels: PointLabel[]): void {
     this.pointLabelLayer?.setLabels(
@@ -1708,6 +1710,7 @@ export class GraphRenderer {
     this.topologyVolumeDissolveLayer?.animate(delta);
     this.topologyVolumeCutLayer?.animate(delta);
     this.stellarNodesLayer?.animate(delta);
+    this.chainSubstitutionLayer?.animate(delta);
     if (this.renderer && this.cameraController) {
       this.nebulaLayer?.renderDensity(this.renderer, this.cameraController.camera);
     }

@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "crypto";
 
 export const SEED_CONFIG = {
-  totalNodes: 90_000,
+  totalNodes: 150_000,
   totalAgents: 30,
   candidateVariants: 5,
   maxCandidatePool: 120,
@@ -31,7 +31,7 @@ function mulberry32(seed: number) {
   };
 }
 
-const rand = mulberry32(42);
+const rand = mulberry32(22);
 
 function randInt(min: number, max: number): number {
   return Math.floor(rand() * (max - min + 1)) + min;

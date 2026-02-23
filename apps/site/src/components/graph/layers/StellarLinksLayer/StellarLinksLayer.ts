@@ -2,6 +2,7 @@ import * as THREE from "three";
 import type { GraphTopologyData, OctreeCellPosition } from "../../types";
 import type { LayerControlPanel, LayerControlValue } from "../../controls/layerControls";
 import { GraphLayerBase } from "../GraphLayerBase";
+import { chainInfluence, prioritizeByChainProximity, type SegmentPoint } from "./chainFocus";
 
 type StellarLinksControls = {
   opacity: number;
@@ -17,14 +18,14 @@ type StellarLinksControls = {
 const CONTROL_PANEL_ID = "stellarLinks";
 
 const DEFAULT_CONTROLS: StellarLinksControls = {
-  opacity: 0.24,
+  opacity: 0.3,
   maxBundleSegments: 5_000,
-  bundleWeightMin: 0.02,
-  maxLocalSegments: 7_500,
-  localNodeBudget: 4_200,
+  bundleWeightMin: 0.012,
+  maxLocalSegments: 8_400,
+  localNodeBudget: 5_400,
   localDistanceMul: 1.0,
   localEnabled: true,
-  goldMix: 0.34,
+  goldMix: 0.08,
 };
 
 const CONTROL_SCHEMA = [
@@ -38,13 +39,13 @@ const CONTROL_SCHEMA = [
   { id: "goldMix", label: "gold", kind: "slider" as const, min: 0, max: 1, step: 0.01 },
 ];
 
-type SegmentPoint = { x: number; y: number; z: number };
-
 export class StellarLinksLayer extends GraphLayerBase {
   private controls: StellarLinksControls = { ...DEFAULT_CONTROLS };
   private topology: GraphTopologyData | null = null;
   private points: OctreeCellPosition[] = [];
   private baseLocalDistance = 70;
+  private chainPath: SegmentPoint[] = [];
+  private chainFocusRadius = 28;
 
   private geometry: THREE.BufferGeometry | null = null;
   private material: THREE.LineBasicMaterial | null = null;
@@ -56,6 +57,7 @@ export class StellarLinksLayer extends GraphLayerBase {
 
   setScale(extent: number): void {
     this.baseLocalDistance = clamp(extent * 0.12, 22, 260);
+    this.chainFocusRadius = clamp(this.baseLocalDistance * 1.05, 14, 120);
     this.rebuild();
   }
 
@@ -66,6 +68,11 @@ export class StellarLinksLayer extends GraphLayerBase {
 
   setPoints(points: OctreeCellPosition[]): void {
     this.points = points;
+    this.rebuild();
+  }
+
+  setChainPath(path: SegmentPoint[]): void {
+    this.chainPath = path;
     this.rebuild();
   }
 
@@ -166,7 +173,7 @@ export class StellarLinksLayer extends GraphLayerBase {
 
     if (!this.material) {
       this.material = new THREE.LineBasicMaterial({
-        color: 0x6fc9db,
+        color: 0x6e9dff,
         vertexColors: true,
         transparent: true,
         opacity: this.controls.opacity,
@@ -204,7 +211,7 @@ export class StellarLinksLayer extends GraphLayerBase {
       const p0 = bundle.path[0];
       const p1 = bundle.path[1];
       const p2 = bundle.path[2];
-      const color = mixColor(0x4fb9d3, 0xd4a82a, Math.pow(wNorm, 1.4) * this.controls.goldMix);
+      const color = mixColor(0x4875d7, 0xd4a82a, Math.pow(wNorm, 1.4) * this.controls.goldMix);
       pushSegment(positions, colors, p0, p1, color);
       segCount += 1;
       if (segCount >= maxSegments) break;
@@ -212,7 +219,7 @@ export class StellarLinksLayer extends GraphLayerBase {
       segCount += 1;
       if (segCount >= maxSegments) break;
       if (wNorm > 0.64 && segCount < maxSegments) {
-        const diagColor = mixColor(0x5cc7dc, 0xd4a82a, Math.pow(wNorm, 1.6) * this.controls.goldMix);
+        const diagColor = mixColor(0x68a2ff, 0xd4a82a, Math.pow(wNorm, 1.6) * this.controls.goldMix);
         pushSegment(positions, colors, p0, p2, diagColor);
         segCount += 1;
       }
@@ -225,7 +232,12 @@ export class StellarLinksLayer extends GraphLayerBase {
     }
     const maxDist = this.baseLocalDistance * this.controls.localDistanceMul;
     const maxDist2 = maxDist * maxDist;
-    const sampled = stableSamplePoints(this.points, this.controls.localNodeBudget);
+    const sampledRaw = stableSamplePoints(this.points, this.controls.localNodeBudget);
+    const focusRadius = Math.max(this.chainFocusRadius, maxDist * 1.15);
+    const focusRadius2 = focusRadius * focusRadius;
+    const sampled = this.chainPath.length > 1
+      ? prioritizeByChainProximity(sampledRaw, this.chainPath, focusRadius2)
+      : sampledRaw;
     if (sampled.length < 2) return;
 
     const cellSize = maxDist * 0.7;
@@ -235,10 +247,12 @@ export class StellarLinksLayer extends GraphLayerBase {
     for (const point of sampled) {
       if (segCount >= this.controls.maxLocalSegments) break;
       const key = gridKey(point, cellSize);
-      const best = findNearestCellAnchor(cells, point, cellSize, maxDist2);
+      const focus = chainInfluence(point, this.chainPath, focusRadius);
+      const dynamicMaxDist2 = maxDist2 * (0.36 + (1 - focus) * 0.64);
+      const best = findNearestCellAnchor(cells, point, cellSize, dynamicMaxDist2);
       if (best) {
-        const localTone = point.isBoundary ? 0.9 : 0.45;
-        const c = mixColor(0x345b66, 0x7fdaf0, localTone);
+        const localTone = point.isBoundary ? 0.9 : 0.44 + focus * 0.4;
+        const c = mixColor(0x1b2c5e, 0xd8ecff, localTone);
         pushSegment(positions, colors, point, best, c);
         segCount += 1;
       }

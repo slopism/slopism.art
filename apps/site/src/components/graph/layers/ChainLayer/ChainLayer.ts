@@ -38,9 +38,9 @@ const pointFragmentShader = /* glsl */ `
     if (d > 1.0) discard;
     float core = pow(smoothstep(1.0, 0.0, d), 2.2);
     float halo = pow(smoothstep(1.0, 0.0, d), 0.72);
-    float alpha = (core * 1.35 + halo * 0.3) * uAlpha;
+    float alpha = (core * 1.6 + halo * 0.56) * uAlpha;
     vec3 color = mix(uOuterColor, uInnerColor, clamp(core * 1.18, 0.0, 1.0));
-    color = mix(color, vec3(1.0, 0.98, 0.9), core * 0.32);
+    color = mix(color, vec3(1.0, 0.98, 0.9), core * 0.46);
     gl_FragColor = vec4(color * alpha, alpha);
   }
 `;
@@ -87,7 +87,7 @@ export class ChainLayer {
   setEdgeOpacity(opacity: number): void {
     this.edgeOpacity = THREE.MathUtils.clamp(opacity, 0, 1);
     if (this.edgeMaterial) {
-      this.edgeMaterial.opacity = this.edgeOpacity;
+      this.edgeMaterial.opacity = this.computeEdgeOpacity();
     }
   }
 
@@ -133,6 +133,7 @@ export class ChainLayer {
     this.nodeMaterial = new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
+      depthTest: false,
       blending: THREE.CustomBlending,
       blendSrc: THREE.OneFactor,
       blendDst: THREE.OneFactor,
@@ -150,7 +151,7 @@ export class ChainLayer {
     });
 
     this.nodePoints = new THREE.Points(this.nodeGeometry, this.nodeMaterial);
-    this.nodePoints.renderOrder = 10;
+    this.nodePoints.renderOrder = 10.8;
     this.nodePoints.visible = this.visible;
     this.scene.add(this.nodePoints);
 
@@ -163,22 +164,27 @@ export class ChainLayer {
       );
 
       this.edgeMaterial = new THREE.LineBasicMaterial({
-        color: CHAIN_AMBER,
+        color: 0xffcb6a,
         transparent: true,
-        opacity: this.edgeOpacity,
+        opacity: this.computeEdgeOpacity(),
         blending: THREE.CustomBlending,
-        blendSrc: THREE.SrcAlphaFactor,
+        blendSrc: THREE.OneFactor,
         blendDst: THREE.OneFactor,
         blendSrcAlpha: THREE.OneFactor,
         blendDstAlpha: THREE.OneFactor,
         depthWrite: false,
+        depthTest: false,
       });
 
       this.edgeLine = new THREE.Line(this.edgeGeometry, this.edgeMaterial);
-      this.edgeLine.renderOrder = 9;
+      this.edgeLine.renderOrder = 10.4;
       this.edgeLine.visible = this.visible;
       this.scene.add(this.edgeLine);
     }
+  }
+
+  private computeEdgeOpacity(): number {
+    return THREE.MathUtils.clamp(this.edgeOpacity * 1.18, 0, 1);
   }
 
   dispose(): void {
