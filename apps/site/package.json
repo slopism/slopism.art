@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@layoutit/voxcss": "^0.1.8",
     "@slopism/db": "*",
     "@slopism/graph": "*",
     "@slopism/shared": "*",
