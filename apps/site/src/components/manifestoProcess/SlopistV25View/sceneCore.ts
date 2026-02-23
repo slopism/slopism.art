@@ -1,6 +1,6 @@
-import type { VoxSceneProps } from "@layoutit/voxcss/react";
+import type { VoxVoxel as VoxVoxelType } from "../VoxLite";
 
-export type VoxVoxel = NonNullable<VoxSceneProps["voxels"]>[number];
+export type VoxVoxel = VoxVoxelType;
 
 export type DraftPalette = {
   draft: [string, string, string];

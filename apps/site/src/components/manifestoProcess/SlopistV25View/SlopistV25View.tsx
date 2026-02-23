@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import Image from "next/image";
-import { VoxCamera, VoxScene } from "@layoutit/voxcss/react";
+import { VoxCamera, VoxScene } from "../VoxLite";
 import { cn } from "@/lib/cn";
 import type { ManifestoProcessData } from "@/lib/manifesto-process";
 import { SlopistPhaseBand } from "../SlopistShared";
