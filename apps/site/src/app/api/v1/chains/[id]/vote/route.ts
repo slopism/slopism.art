@@ -74,6 +74,7 @@ export async function POST(
   // Turnstile verification (required when secret is configured)
   const turnstileRequired = !!settings.TURNSTILE_SECRET_KEY;
   if (turnstileRequired && !parsed.data.turnstileToken) {
+    console.warn("[vote] turnstile token missing, ip:", ip);
     return NextResponse.json(
       { error: "Captcha token required", code: "TURNSTILE_REQUIRED" },
       { status: 403 },
@@ -82,6 +83,7 @@ export async function POST(
   if (parsed.data.turnstileToken) {
     const turnstile = await verifyTurnstile(parsed.data.turnstileToken, ip);
     if (!turnstile.success) {
+      console.warn("[vote] turnstile verify failed, ip:", ip, "error:", turnstile.error);
       return NextResponse.json(
         { error: "Captcha verification failed", code: "TURNSTILE_FAILED" },
         { status: 403 },
