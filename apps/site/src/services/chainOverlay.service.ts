@@ -1,5 +1,11 @@
 import { prisma } from "@slopism/db";
 
+const COORD_MAX = 1e4;
+
+function isSaneCoord(v: number): boolean {
+  return Number.isFinite(v) && Math.abs(v) < COORD_MAX;
+}
+
 type ChainSubstitutionCandidate = {
   id: string;
   anchorId: string;
@@ -36,7 +42,9 @@ export async function getChainOverlayFromNodeIds(
   });
 
   const posMap = new Map(
-    nodes.map((n) => [n.id, { x: n.layoutX!, y: n.layoutY!, z: n.layoutZ! }]),
+    nodes
+      .filter((n) => isSaneCoord(n.layoutX!) && isSaneCoord(n.layoutY!) && isSaneCoord(n.layoutZ!))
+      .map((n) => [n.id, { x: n.layoutX!, y: n.layoutY!, z: n.layoutZ! }]),
   );
 
   const orderedPositions: { x: number; y: number; z: number }[] = [];
@@ -78,13 +86,11 @@ export async function getChainSubstitutionsFromNodeIds(
     .map((id) => {
       const row = chainPosMap.get(id);
       if (!row) return null;
-      return {
-        id,
-        index: 0,
-        x: row.layoutX!,
-        y: row.layoutY!,
-        z: row.layoutZ!,
-      };
+      const x = row.layoutX!;
+      const y = row.layoutY!;
+      const z = row.layoutZ!;
+      if (!isSaneCoord(x) || !isSaneCoord(y) || !isSaneCoord(z)) return null;
+      return { id, index: 0, x, y, z };
     })
     .filter((node): node is {
       id: string;
@@ -302,13 +308,17 @@ export async function getChainSubstitutionsFromNodeIds(
     });
 
     for (const entry of sorted) {
+      const sx = entry.row.layoutX ?? 0;
+      const sy = entry.row.layoutY ?? 0;
+      const sz = entry.row.layoutZ ?? 0;
+      if (!isSaneCoord(sx) || !isSaneCoord(sy) || !isSaneCoord(sz)) continue;
       substitutions.push({
         id: entry.candidateId,
         anchorId,
         anchorIndex: entry.meta.anchorIndex,
-        x: entry.row.layoutX ?? 0,
-        y: entry.row.layoutY ?? 0,
-        z: entry.row.layoutZ ?? 0,
+        x: sx,
+        y: sy,
+        z: sz,
         kind: entry.meta.strict ? "strict" : "adjacent",
         score: entry.meta.score,
         text: payloadToTextPreview(entry.row.payload),

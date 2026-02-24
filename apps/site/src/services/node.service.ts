@@ -1,6 +1,12 @@
 import { prisma } from "@slopism/db";
 import type { NodeWithEdgesResponse } from "@slopism/shared";
 
+const COORD_MAX = 1e4;
+
+function isSaneCoord(v: number): boolean {
+  return Number.isFinite(v) && Math.abs(v) < COORD_MAX;
+}
+
 export type NodeLabelSnippet = {
   id: string;
   text: string;
@@ -107,16 +113,18 @@ export async function getNodeLabelSnippets(
   });
 
   const byId = new Map(
-    rows.map((row) => [
-      row.id,
-      {
-        id: row.id,
-        text: extractTextSnippet(row.payload),
-        x: row.layoutX!,
-        y: row.layoutY!,
-        z: row.layoutZ!,
-      },
-    ]),
+    rows
+      .filter((row) => isSaneCoord(row.layoutX!) && isSaneCoord(row.layoutY!) && isSaneCoord(row.layoutZ!))
+      .map((row) => [
+        row.id,
+        {
+          id: row.id,
+          text: extractTextSnippet(row.payload),
+          x: row.layoutX!,
+          y: row.layoutY!,
+          z: row.layoutZ!,
+        },
+      ]),
   );
 
   return nodeIds
@@ -147,18 +155,20 @@ export async function getNodeTextLabels(
   });
 
   const byId = new Map(
-    rows.map((row) => [
-      row.id,
-      {
-        id: row.id,
-        text: mode === "full"
-          ? extractTextFull(row.payload)
-          : extractTextSnippet(row.payload),
-        x: row.layoutX!,
-        y: row.layoutY!,
-        z: row.layoutZ!,
-      },
-    ]),
+    rows
+      .filter((row) => isSaneCoord(row.layoutX!) && isSaneCoord(row.layoutY!) && isSaneCoord(row.layoutZ!))
+      .map((row) => [
+        row.id,
+        {
+          id: row.id,
+          text: mode === "full"
+            ? extractTextFull(row.payload)
+            : extractTextSnippet(row.payload),
+          x: row.layoutX!,
+          y: row.layoutY!,
+          z: row.layoutZ!,
+        },
+      ]),
   );
 
   return nodeIds
