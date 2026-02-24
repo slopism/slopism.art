@@ -186,4 +186,21 @@ describe("POST /api/v1/chains/:id/vote", () => {
     const body = await res.json();
     expect(body.code).toBe("TURNSTILE_FAILED");
   });
+
+  it("returns 409 when session already voted on chain", async () => {
+    const error = Object.assign(new Error("already voted"), {
+      name: "ChainAlreadyVotedError",
+      code: "ALREADY_VOTED",
+    });
+    mockVoteOnChain.mockRejectedValue(error);
+
+    const res = await POST(
+      makeRequest({ value: 1, nodeIds: ["n1", "n2"] }),
+      { params: Promise.resolve({ id: "ch1" }) },
+    );
+
+    expect(res.status).toBe(409);
+    const body = await res.json();
+    expect(body.code).toBe("ALREADY_VOTED");
+  });
 });

@@ -1,0 +1,70 @@
+services:
+  redis:
+    image: redis:7-alpine
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+    restart: unless-stopped
+
+  site:
+    build:
+      context: .
+      target: site
+      args:
+        NEXT_PUBLIC_TURNSTILE_SITE_KEY: "${NEXT_PUBLIC_TURNSTILE_SITE_KEY:-}"
+        NEXT_PUBLIC_SITE_URL: "${SITE_URL:-http://localhost}"
+    environment:
+      DATABASE_URL: "${DATABASE_URL}"
+      REDIS_URL: "redis://redis:6379"
+      TURNSTILE_SECRET_KEY: "${TURNSTILE_SECRET_KEY:-}"
+      NEXT_PUBLIC_SITE_URL: "${SITE_URL:-http://localhost}"
+      NEXT_PUBLIC_API_BASE_URL: "${SITE_URL:-http://localhost}"
+      NODE_ENV: "production"
+    depends_on:
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  intake:
+    build:
+      context: .
+      target: intake
+    environment:
+      DATABASE_URL: "${DATABASE_URL}"
+      REDIS_URL: "redis://redis:6379"
+      JWT_SECRET: "${JWT_SECRET:-generate-a-real-secret}"
+      CLAIM_SECRET: "${CLAIM_SECRET:-generate-a-real-secret}"
+      INTAKE_PORT: "3001"
+      NODE_ENV: "production"
+    depends_on:
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  layout-worker:
+    build:
+      context: .
+      target: layout-worker
+    environment:
+      DATABASE_URL: "${DATABASE_URL}"
+      POLL_INTERVAL_MS: "30000"
+      NODE_ENV: "production"
+    restart: unless-stopped
+
+  nginx:
+    image: nginx:alpine
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - site
+      - intake
+    restart: unless-stopped
+
+volumes:
+  redisdata:

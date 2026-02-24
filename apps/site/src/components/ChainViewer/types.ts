@@ -11,3 +11,5 @@ export type Chain = {
   id: string;
   nodes: ChainNode[];
 };
+
+export type SamplingMode = "hot" | "new" | "random" | "frontier";

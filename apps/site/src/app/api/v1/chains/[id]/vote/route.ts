@@ -14,6 +14,14 @@ const voteBodySchema = z
   })
   .strict();
 
+function isAlreadyVotedError(
+  error: unknown,
+): error is { name: string; code?: string; chainId?: string } {
+  if (!error || typeof error !== "object") return false;
+  const maybe = error as { name?: unknown; code?: unknown };
+  return maybe.name === "ChainAlreadyVotedError" || maybe.code === "ALREADY_VOTED";
+}
+
 export async function POST(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
@@ -85,12 +93,21 @@ export async function POST(
   const sessionId = await getOrCreateSessionId();
   const resolvedChainId = chainId === "new" ? null : chainId;
 
-  const result = await voteOnChain(
-    resolvedChainId,
-    parsed.data.nodeIds,
-    sessionId,
-    parsed.data.value,
-  );
-
-  return NextResponse.json(result);
+  try {
+    const result = await voteOnChain(
+      resolvedChainId,
+      parsed.data.nodeIds,
+      sessionId,
+      parsed.data.value,
+    );
+    return NextResponse.json(result);
+  } catch (error) {
+    if (isAlreadyVotedError(error)) {
+      return NextResponse.json(
+        { error: "Already voted on this chain", code: "ALREADY_VOTED" },
+        { status: 409 },
+      );
+    }
+    throw error;
+  }
 }

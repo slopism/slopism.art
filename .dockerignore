@@ -3,6 +3,7 @@ node_modules
 dist
 *.tsbuildinfo
 .git
+.turbo
 .env
 .env.*
 !.env.example

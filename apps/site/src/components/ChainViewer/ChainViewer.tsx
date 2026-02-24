@@ -4,8 +4,9 @@ import { useState, useEffect, useCallback } from "react";
 import { SentenceSpan } from "./SentenceSpan";
 import { Attribution } from "./Attribution";
 import { VoteControls } from "./VoteControls";
-import type { Chain, ChainNode } from "./types";
+import type { Chain, ChainNode, SamplingMode } from "./types";
 import { normalizeChainTypewriterSpeedMs } from "./config";
+import { cn } from "@/lib/cn";
 
 type TypewriterState = {
   nodeIndex: number;
@@ -17,16 +18,29 @@ type ChainViewerProps = {
   onVote?: (value: 1 | -1) => void;
   onSkip?: () => void;
   voted?: boolean;
+  votePending?: boolean;
+  samplingMode?: SamplingMode;
+  onSamplingModeChange?: (mode: SamplingMode) => void;
   onHoverNodeChange?: (nodeId: string | null) => void;
   hoveredNodeId?: string | null;
   charSpeedMs?: number;
 };
+
+const SAMPLING_MODE_BUTTONS: Array<{ mode: SamplingMode; label: string }> = [
+  { mode: "hot", label: "hot" },
+  { mode: "new", label: "new" },
+  { mode: "random", label: "random" },
+  { mode: "frontier", label: "frontier" },
+];
 
 export function ChainViewer({
   chain,
   onVote,
   onSkip,
   voted,
+  votePending,
+  samplingMode,
+  onSamplingModeChange,
   onHoverNodeChange,
   hoveredNodeId = null,
   charSpeedMs,
@@ -89,9 +103,34 @@ export function ChainViewer({
     <div className="relative h-full px-6 py-6 md:px-8 md:py-10">
       <div className="flex h-full min-h-0 flex-col">
         {/* Header */}
-        <p className="font-display text-[0.6875rem] tracking-[0.25em] uppercase text-app-subtle select-none shrink-0">
-          Current chain
-        </p>
+        <div className="shrink-0 flex items-center justify-between gap-3">
+          <p className="font-display text-[0.6875rem] tracking-[0.25em] uppercase text-app-subtle select-none">
+            Current chain
+          </p>
+          {samplingMode && onSamplingModeChange ? (
+            <div className="flex items-center gap-1.5">
+              {SAMPLING_MODE_BUTTONS.map((entry) => {
+                const active = samplingMode === entry.mode;
+                return (
+                  <button
+                    key={entry.mode}
+                    type="button"
+                    onClick={() => onSamplingModeChange(entry.mode)}
+                    className={cn(
+                      "rounded-full border px-2 py-1 font-display text-[0.5rem] tracking-[0.14em] uppercase transition-colors",
+                      "cursor-pointer",
+                      active
+                        ? "border-[rgba(212,168,42,0.4)] text-app-accent bg-[rgba(212,168,42,0.08)]"
+                        : "border-app-border text-app-subtle hover:text-app-ink hover:border-app-accent-dim",
+                    )}
+                  >
+                    {entry.label}
+                  </button>
+                );
+              })}
+            </div>
+          ) : null}
+        </div>
 
         {/* Prose — scrolls within available panel space */}
         <div className="min-h-0 flex-1 overflow-y-auto pt-4 pb-36 md:pb-40">
@@ -122,7 +161,13 @@ export function ChainViewer({
       <div className="absolute inset-x-0 bottom-0 z-20 px-6 pb-4 md:px-8 md:pb-8">
         <div className="mx-auto flex w-fit flex-col items-center gap-3">
           <Attribution node={hoveredNode} />
-          <VoteControls chainId={chain.id} onSkip={handleSkip} onVote={onVote} voted={voted} />
+          <VoteControls
+            chainId={chain.id}
+            onSkip={handleSkip}
+            onVote={onVote}
+            voted={voted}
+            votePending={votePending}
+          />
         </div>
       </div>
     </div>

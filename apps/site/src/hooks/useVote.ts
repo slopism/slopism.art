@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import type { VoteResponse } from "@slopism/shared";
 import { trackEvent } from "@/lib/analytics";
 
@@ -27,8 +27,6 @@ async function postVote(params: VoteParams): Promise<VoteResponse> {
 }
 
 export function useVote() {
-  const queryClient = useQueryClient();
-
   return useMutation({
     mutationFn: postVote,
     onSuccess: (_data, variables) => {
@@ -36,7 +34,6 @@ export function useVote() {
         value: variables.value,
         chain: variables.chainId ?? "new",
       });
-      queryClient.invalidateQueries({ queryKey: ["sample-chain"] });
     },
   });
 }

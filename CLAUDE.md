@@ -93,6 +93,8 @@ Keep it simple. Short conventional prefix + brief description. No Co-Authored-By
 | Philosophy & artistic soul | `context/context-philosophy.md` |
 | Graph renderer deep spec | `context/graph.md` |
 | Deployed site (style source of truth) | `copilot/temporal/` |
+| Platform deployment (EC2, Docker, ops) | `deployment.md` |
+| Landing page infra (S3, CloudFront) | `copilot/temporal/CLAUDE.md` |
 | Coding standards (full) | `.coding-standards/*.md` |
 
 `context/index.md` maps every doc to its sections with line ranges. Read it first to know where to look.

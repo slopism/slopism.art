@@ -4,10 +4,11 @@ import { cn } from "@/lib/cn";
 type HeaderProps = {
   /** Content for the right slot. Defaults to "← Back" link. */
   children?: React.ReactNode;
+  showBack?: boolean;
   className?: string;
 };
 
-export function Header({ className, children }: HeaderProps) {
+export function Header({ className, children, showBack = true }: HeaderProps) {
   return (
     <header
       className={cn(
@@ -26,12 +27,14 @@ export function Header({ className, children }: HeaderProps) {
       </Link>
       <div className="flex items-center gap-3">
         {children ?? (
-          <Link
-            href="/"
-            className="font-body text-[0.8125rem] text-app-subtle hover:text-app-muted transition-colors"
-          >
-            &larr; Back
-          </Link>
+          showBack ? (
+            <Link
+              href="/"
+              className="font-body text-[0.8125rem] text-app-subtle hover:text-app-muted transition-colors"
+            >
+              &larr; Back
+            </Link>
+          ) : null
         )}
       </div>
     </header>

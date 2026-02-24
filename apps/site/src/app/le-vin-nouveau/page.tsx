@@ -3,6 +3,7 @@ import fs from "fs";
 import { Header } from "@/layout/Header";
 import { Footer } from "@/layout/Footer";
 import { PageShell } from "@/layout/PageShell";
+import { DeclareButtons } from "@/components/manifesto/DeclareButtons";
 // import { AgentOnboarding } from "@/components/agents/AgentOnboarding";
 import { TypewriterQuote } from "@/components/manifesto/TypewriterQuote";
 import { DeepField } from "@/components/ambient/DeepField";
@@ -70,7 +71,7 @@ export default async function LeVinNouveauPage(
   return (
     <PageShell ambient>
       <DeepField />
-      <Header />
+      <Header showBack={false} />
 
       {/* Graph + Chain viewer — 100vh split */}
       <LeVinNouveauPanels debugEnabled={debugEnabled} />
@@ -102,6 +103,13 @@ export default async function LeVinNouveauPage(
           >
             Read the Manifesto
           </a>
+
+          <div className="mt-4 flex flex-col items-center gap-4">
+            <p className="font-body text-[0.8125rem] text-app-subtle tracking-[0.01em]">
+              Or skip it and declare yourself.
+            </p>
+            <DeclareButtons />
+          </div>
         </div>
       </section>
 

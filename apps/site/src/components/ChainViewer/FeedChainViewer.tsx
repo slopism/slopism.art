@@ -1,16 +1,18 @@
 "use client";
 
-import { useCallback, useRef } from "react";
+import { useCallback, useRef, useState } from "react";
 import { ChainViewer } from "./ChainViewer";
 import { useSampleChain } from "@/hooks/useSampleChain";
 import { useVote } from "@/hooks/useVote";
 import { useTurnstile } from "@/hooks/useTurnstile";
 import type { ChainCandidateResponse } from "@slopism/shared";
-import type { Chain } from "./types";
+import type { Chain, SamplingMode } from "./types";
 
 function candidateToChain(candidate: ChainCandidateResponse): Chain {
+  const fallbackId = candidate.nodes.map((entry) => entry.node.id).join("_");
+
   return {
-    id: candidate.chainId ?? `candidate-${candidate.nodes[0]?.node.id ?? "empty"}`,
+    id: candidate.chainId ?? `candidate-${fallbackId || "empty"}`,
     nodes: candidate.nodes.map((entry) => {
       const payload = entry.node.payload as { text?: string } | null;
       return {
@@ -36,13 +38,14 @@ export function FeedChainViewer({
   hoveredNodeId,
   charSpeedMs,
 }: FeedChainViewerProps) {
-  const { data, isLoading, skip } = useSampleChain("random");
+  const [samplingMode, setSamplingMode] = useState<SamplingMode>("random");
+  const { data, isLoading, skip } = useSampleChain(samplingMode);
   const vote = useVote();
   const turnstileRef = useRef<HTMLDivElement>(null);
   const { token: turnstileToken, reset: resetTurnstile } =
     useTurnstile(turnstileRef);
 
-  const handleVote = useCallback(
+  const handleUpvote = useCallback(
     (value: 1 | -1) => {
       if (!data || data.nodes.length === 0) return;
       vote.mutate(
@@ -52,11 +55,36 @@ export function FeedChainViewer({
           value,
           turnstileToken: turnstileToken ?? undefined,
         },
-        { onSuccess: () => resetTurnstile() },
+        {
+          onSuccess: () => {
+            resetTurnstile();
+            skip();
+          },
+        },
       );
     },
-    [data, vote, turnstileToken, resetTurnstile],
+    [data, vote, turnstileToken, resetTurnstile, skip],
   );
+
+  const handleSkip = useCallback(() => {
+    if (!data || data.nodes.length === 0) {
+      skip();
+      return;
+    }
+
+    vote.mutate(
+      {
+        chainId: data.chainId,
+        nodeIds: data.nodes.map((n) => n.node.id),
+        value: -1,
+        turnstileToken: turnstileToken ?? undefined,
+      },
+      {
+        onSuccess: () => resetTurnstile(),
+        onSettled: () => skip(),
+      },
+    );
+  }, [data, vote, turnstileToken, resetTurnstile, skip]);
 
   if (isLoading || !data || data.nodes.length === 0) {
     return (
@@ -77,9 +105,11 @@ export function FeedChainViewer({
     <>
       <ChainViewer
         chain={chain}
-        onVote={handleVote}
-        onSkip={skip}
-        voted={vote.isSuccess}
+        onVote={handleUpvote}
+        onSkip={handleSkip}
+        votePending={vote.isPending}
+        samplingMode={samplingMode}
+        onSamplingModeChange={setSamplingMode}
         onHoverNodeChange={onHoverNodeChange}
         hoveredNodeId={hoveredNodeId}
         charSpeedMs={charSpeedMs}

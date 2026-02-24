@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowUp, SkipForward } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { Button } from "@/components/primitives";
@@ -10,13 +10,25 @@ type VoteControlsProps = {
   onSkip: () => void;
   onVote?: (value: 1 | -1) => void;
   voted?: boolean;
+  votePending?: boolean;
 };
 
-export function VoteControls({ chainId: _chainId, onSkip, onVote, voted: externalVoted }: VoteControlsProps) {
+export function VoteControls({
+  chainId,
+  onSkip,
+  onVote,
+  voted: externalVoted,
+  votePending = false,
+}: VoteControlsProps) {
   const [localVoted, setLocalVoted] = useState(false);
   const voted = externalVoted ?? localVoted;
 
+  useEffect(() => {
+    setLocalVoted(false);
+  }, [chainId]);
+
   const handleVote = () => {
+    if (voted || votePending) return;
     setLocalVoted(true);
     onVote?.(1);
   };
@@ -27,7 +39,7 @@ export function VoteControls({ chainId: _chainId, onSkip, onVote, voted: externa
         variant="primary"
         size="sm"
         onClick={handleVote}
-        disabled={voted}
+        disabled={voted || votePending}
         className={cn(
           "min-h-10 gap-2 px-4 py-2 text-xs tracking-[0.08em]",
           "md:min-h-0 md:gap-1.5 md:px-3 md:py-1.5 md:text-[0.6875rem] md:tracking-[0.06em]",
@@ -40,6 +52,7 @@ export function VoteControls({ chainId: _chainId, onSkip, onVote, voted: externa
       <Button
         variant="secondary"
         size="sm"
+        disabled={votePending}
         className={cn(
           "min-h-10 gap-2 px-4 py-2 text-xs tracking-[0.08em]",
           "md:min-h-0 md:gap-1.5 md:px-3 md:py-1.5 md:text-[0.6875rem] md:tracking-[0.06em]",

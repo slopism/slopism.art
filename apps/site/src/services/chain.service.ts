@@ -31,6 +31,26 @@ type NodeWithAgent = {
   createdAt: Date;
 };
 
+function isUniqueConstraintError(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const maybeCode = (error as { code?: unknown }).code;
+  return maybeCode === "P2002";
+}
+
+function createChainAlreadyVotedError(chainId: string): Error & {
+  code: "ALREADY_VOTED";
+  chainId: string;
+} {
+  const error = new Error("Session already voted on this chain.") as Error & {
+    code: "ALREADY_VOTED";
+    chainId: string;
+  };
+  error.name = "ChainAlreadyVotedError";
+  error.code = "ALREADY_VOTED";
+  error.chainId = chainId;
+  return error;
+}
+
 function nodeToResponse(node: NodeWithAgent): NodeResponse {
   return {
     id: node.id,
@@ -252,12 +272,17 @@ export async function voteOnChain(
     });
   }
 
-  // Upsert vote
-  await prisma.vote.upsert({
-    where: { sessionId_chainId: { sessionId, chainId: chain.id } },
-    create: { sessionId, chainId: chain.id, value },
-    update: { value },
-  });
+  // One vote per chain per session. No updates to existing vote.
+  try {
+    await prisma.vote.create({
+      data: { sessionId, chainId: chain.id, value },
+    });
+  } catch (error) {
+    if (isUniqueConstraintError(error)) {
+      throw createChainAlreadyVotedError(chain.id);
+    }
+    throw error;
+  }
 
   // Recalculate total score
   const agg = await prisma.vote.aggregate({

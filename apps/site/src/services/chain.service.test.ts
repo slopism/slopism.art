@@ -10,7 +10,7 @@ const {
     node: { findMany: vi.fn(), updateMany: vi.fn() },
     edge: { findMany: vi.fn(), updateMany: vi.fn() },
     chain: { findUnique: vi.fn(), create: vi.fn(), update: vi.fn() },
-    vote: { upsert: vi.fn(), aggregate: vi.fn() },
+    vote: { create: vi.fn(), aggregate: vi.fn() },
     $transaction: vi.fn(async (ops: unknown[]) => Promise.all(ops)),
   },
   mockSampleCandidates: vi.fn(),
@@ -300,7 +300,7 @@ describe("voteOnChain", () => {
       id: "new-chain-id",
       hash: "new-hash",
     });
-    mockPrisma.vote.upsert.mockResolvedValue({});
+    mockPrisma.vote.create.mockResolvedValue({});
     mockPrisma.vote.aggregate.mockResolvedValue({ _sum: { value: 1 } });
     mockPrisma.chain.update.mockResolvedValue({});
     mockDistributeCredit.mockReturnValue([
@@ -328,7 +328,7 @@ describe("voteOnChain", () => {
       id: "existing-chain",
       hash: "h",
     });
-    mockPrisma.vote.upsert.mockResolvedValue({});
+    mockPrisma.vote.create.mockResolvedValue({});
     mockPrisma.vote.aggregate.mockResolvedValue({ _sum: { value: 2 } });
     mockPrisma.chain.update.mockResolvedValue({});
     mockDistributeCredit.mockReturnValue([]);
@@ -349,7 +349,7 @@ describe("voteOnChain", () => {
   it("distributes credit to edges and marks nodes dirty", async () => {
     mockHashChain.mockReturnValue("h");
     mockPrisma.chain.findUnique.mockResolvedValue({ id: "c1", hash: "h" });
-    mockPrisma.vote.upsert.mockResolvedValue({});
+    mockPrisma.vote.create.mockResolvedValue({});
     mockPrisma.vote.aggregate.mockResolvedValue({ _sum: { value: -1 } });
     mockPrisma.chain.update.mockResolvedValue({});
     mockDistributeCredit.mockReturnValue([
@@ -381,7 +381,7 @@ describe("voteOnChain", () => {
     }));
     mockPrisma.node.findMany.mockResolvedValue(eightNodes);
     mockPrisma.chain.create.mockResolvedValue({ id: "c1", hash: "h" });
-    mockPrisma.vote.upsert.mockResolvedValue({});
+    mockPrisma.vote.create.mockResolvedValue({});
     mockPrisma.vote.aggregate.mockResolvedValue({ _sum: { value: 1 } });
     mockPrisma.chain.update.mockResolvedValue({});
     mockDistributeCredit.mockReturnValue([]);
@@ -393,5 +393,21 @@ describe("voteOnChain", () => {
     expect(mockPrisma.chain.create).toHaveBeenCalledWith({
       data: expect.objectContaining({ lengthBucket: "medium" }),
     });
+  });
+
+  it("rejects repeated votes from same session and chain", async () => {
+    mockHashChain.mockReturnValue("h");
+    mockPrisma.chain.findUnique.mockResolvedValue({ id: "c1", hash: "h" });
+    mockPrisma.vote.create.mockRejectedValue({ code: "P2002" });
+
+    await expect(voteOnChain("c1", ["n1", "n2"], "user-1", 1)).rejects.toMatchObject({
+      name: "ChainAlreadyVotedError",
+      code: "ALREADY_VOTED",
+      chainId: "c1",
+    });
+
+    expect(mockPrisma.vote.aggregate).not.toHaveBeenCalled();
+    expect(mockPrisma.chain.update).not.toHaveBeenCalled();
+    expect(mockPrisma.edge.updateMany).not.toHaveBeenCalled();
   });
 });
