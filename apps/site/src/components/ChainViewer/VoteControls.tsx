@@ -11,6 +11,8 @@ type VoteControlsProps = {
   onVote?: (value: 1 | -1) => void;
   voted?: boolean;
   votePending?: boolean;
+  disableVote?: boolean;
+  disableSkip?: boolean;
 };
 
 export function VoteControls({
@@ -19,6 +21,8 @@ export function VoteControls({
   onVote,
   voted: externalVoted,
   votePending = false,
+  disableVote = false,
+  disableSkip = false,
 }: VoteControlsProps) {
   const [localVoted, setLocalVoted] = useState(false);
   const voted = externalVoted ?? localVoted;
@@ -28,7 +32,7 @@ export function VoteControls({
   }, [chainId]);
 
   const handleVote = () => {
-    if (voted || votePending) return;
+    if (voted || votePending || disableVote) return;
     setLocalVoted(true);
     onVote?.(1);
   };
@@ -39,7 +43,7 @@ export function VoteControls({
         variant="primary"
         size="sm"
         onClick={handleVote}
-        disabled={voted || votePending}
+        disabled={voted || votePending || disableVote}
         className={cn(
           "min-h-10 gap-2 px-4 py-2 text-xs tracking-[0.08em]",
           "md:min-h-0 md:gap-1.5 md:px-3 md:py-1.5 md:text-[0.6875rem] md:tracking-[0.06em]",
@@ -52,7 +56,7 @@ export function VoteControls({
       <Button
         variant="secondary"
         size="sm"
-        disabled={votePending}
+        disabled={votePending || disableSkip}
         className={cn(
           "min-h-10 gap-2 px-4 py-2 text-xs tracking-[0.08em]",
           "md:min-h-0 md:gap-1.5 md:px-3 md:py-1.5 md:text-[0.6875rem] md:tracking-[0.06em]",

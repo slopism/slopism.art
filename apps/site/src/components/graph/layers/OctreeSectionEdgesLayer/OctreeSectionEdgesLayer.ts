@@ -210,6 +210,7 @@ export class OctreeSectionEdgesLayer extends GraphLayerBase {
     this.applyMaterial();
 
     this.lines = new THREE.LineSegments(this.geometry, this.material);
+    this.lines.frustumCulled = false;
     this.lines.renderOrder = 10.2;
     this.group.add(this.lines);
   }

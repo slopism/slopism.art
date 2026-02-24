@@ -189,6 +189,7 @@ export class StellarLinksLayer extends GraphLayerBase {
     this.applyMaterial();
 
     this.lines = new THREE.LineSegments(this.geometry, this.material);
+    this.lines.frustumCulled = false;
     this.lines.renderOrder = 8.5;
     this.group.add(this.lines);
   }

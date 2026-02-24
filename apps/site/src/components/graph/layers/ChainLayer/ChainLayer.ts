@@ -202,6 +202,7 @@ export class ChainLayer {
     });
 
     this.nodePoints = new THREE.Points(this.nodeGeometry, this.nodeMaterial);
+    this.nodePoints.frustumCulled = false;
     this.nodePoints.renderOrder = 10.8;
     this.nodePoints.visible = this.visible;
     this.scene.add(this.nodePoints);
@@ -229,6 +230,7 @@ export class ChainLayer {
       });
 
       this.edgeLine = new THREE.Line(this.edgeGeometry, this.edgeMaterial);
+      this.edgeLine.frustumCulled = false;
       this.edgeLine.renderOrder = 10.4;
       this.edgeLine.visible = this.visible;
       this.scene.add(this.edgeLine);

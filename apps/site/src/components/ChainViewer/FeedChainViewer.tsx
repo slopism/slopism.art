@@ -85,21 +85,10 @@ export function FeedChainViewer({
       },
     );
   }, [data, vote, turnstileToken, resetTurnstile, skip]);
-
-  if (isLoading || !data || data.nodes.length === 0) {
-    return (
-      <>
-        <div className="h-full flex items-center justify-center">
-          <p className="font-display text-[0.6875rem] tracking-[0.25em] uppercase text-app-subtle">
-            Loading chain…
-          </p>
-        </div>
-        <div ref={turnstileRef} />
-      </>
-    );
-  }
-
-  const chain = candidateToChain(data);
+  const hasData = !!data && data.nodes.length > 0;
+  const chain = hasData
+    ? candidateToChain(data)
+    : { id: `pending-${samplingMode}`, nodes: [] };
 
   return (
     <>
@@ -108,6 +97,8 @@ export function FeedChainViewer({
         onVote={handleUpvote}
         onSkip={handleSkip}
         votePending={vote.isPending}
+        contentLoading={!hasData || isLoading}
+        disableVote={!hasData}
         samplingMode={samplingMode}
         onSamplingModeChange={setSamplingMode}
         onHoverNodeChange={onHoverNodeChange}

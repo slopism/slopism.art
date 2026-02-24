@@ -33,7 +33,7 @@ App containers run on EC2. PostgreSQL is on RDS (managed). Redis runs locally on
 | `Dockerfile` | Multi-stage build: `intake`, `layout-worker`, `site` targets |
 | `docker-compose.prod.yml` | Production compose: site, intake, layout-worker, redis, nginx |
 | `nginx.conf` | Reverse proxy + CDN cache headers: `/` → site, `/intake/*` → intake API |
-| `deploy.sh` | Rsync + build + start on EC2 |
+| `deploy.sh` | Git pull + build + start on EC2 |
 | `.env.prod` (on EC2 only) | Production secrets (not in repo) |
 
 ## Access
@@ -61,14 +61,28 @@ docker compose -f docker-compose.prod.yml restart site
 ## Deploy (redeploy after changes)
 
 ```bash
-./deploy.sh 98.94.172.83
+# Push to GitHub first, then deploy
+git push origin main
+./deploy.sh
 ```
 
 This will:
-1. Rsync project files to EC2 (excludes node_modules, .git, etc.)
-2. Build Docker images on EC2
-3. Start/restart containers
-4. Push Prisma schema to RDS
+1. SSH into EC2 and `git pull` latest from GitHub
+2. Prune unused Docker images to free disk space
+3. Build Docker images on EC2
+4. Start/restart containers
+5. Push Prisma schema to RDS
+
+### First-time EC2 setup (already done)
+
+```bash
+# Clone repo (uses SSH deploy key)
+ssh -i ~/.ssh/slopism-ec2.pem ec2-user@98.94.172.83
+git clone git@github.com:slopism/server.git /home/ec2-user/slopism
+# Place .env.prod in /home/ec2-user/slopism/
+```
+
+Deploy key (read-only) is at `~/.ssh/github_deploy` on EC2, added to GitHub repo settings.
 
 ## Environment Variables
 

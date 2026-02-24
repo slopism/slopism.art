@@ -67,7 +67,7 @@ function ArtworkLabel() {
   }
 
   return (
-    <div className="pointer-events-auto w-full max-w-[40rem] rounded-2xl border border-app-border bg-app-bg/78 px-4 py-3 backdrop-blur-sm md:px-5 md:py-4">
+    <div className="pointer-events-auto w-full max-w-[34rem] max-h-[calc(100%-0.75rem)] overflow-y-auto rounded-2xl border border-app-border bg-app-bg/78 px-4 py-3 backdrop-blur-sm md:max-h-[calc(100%-1rem)] md:px-5 md:py-4">
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
           <p className="font-display font-bold text-[0.6875rem] tracking-[0.15em] uppercase text-app-accent md:text-[0.75rem]">
@@ -166,7 +166,7 @@ function GraphPane({ debugEnabled }: { debugEnabled: boolean }) {
         hoveredChainNodeId={hoveredChainNodeId}
         onHoveredChainNodeChange={setHoveredChainNodeId}
       />
-      <div className="pointer-events-none absolute inset-x-0 top-16 z-20 flex justify-center px-4 md:top-20">
+      <div className="pointer-events-none absolute inset-x-0 bottom-3 z-20 flex justify-start px-3 md:inset-x-auto md:left-4 md:bottom-6 md:px-0">
         <ArtworkLabel />
       </div>
     </div>

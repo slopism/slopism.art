@@ -220,6 +220,7 @@ export class TopologyTextureLayer {
     shellMaterial.uniforms.uRidgeStrength.value = this.ridgeStrength;
     shellMaterial.uniforms.uShellCenter.value.copy(center);
     const shellMesh = new THREE.Mesh(geometry, shellMaterial);
+    shellMesh.frustumCulled = false;
     shellMesh.position.copy(center);
     shellMesh.scale.copy(scale);
     shellMesh.renderOrder = 11;

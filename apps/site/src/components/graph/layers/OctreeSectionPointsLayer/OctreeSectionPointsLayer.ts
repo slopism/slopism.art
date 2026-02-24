@@ -222,6 +222,7 @@ export class OctreeSectionPointsLayer extends GraphLayerBase {
     this.applyUniforms();
 
     this.points = new THREE.Points(this.geometry, this.material);
+    this.points.frustumCulled = false;
     this.points.renderOrder = 10.3;
     this.group.add(this.points);
   }

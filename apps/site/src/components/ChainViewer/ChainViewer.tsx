@@ -7,6 +7,7 @@ import { VoteControls } from "./VoteControls";
 import type { Chain, ChainNode, SamplingMode } from "./types";
 import { normalizeChainTypewriterSpeedMs } from "./config";
 import { cn } from "@/lib/cn";
+import { Tooltip } from "@/components/primitives";
 
 type TypewriterState = {
   nodeIndex: number;
@@ -19,6 +20,9 @@ type ChainViewerProps = {
   onSkip?: () => void;
   voted?: boolean;
   votePending?: boolean;
+  contentLoading?: boolean;
+  disableVote?: boolean;
+  disableSkip?: boolean;
   samplingMode?: SamplingMode;
   onSamplingModeChange?: (mode: SamplingMode) => void;
   onHoverNodeChange?: (nodeId: string | null) => void;
@@ -26,11 +30,11 @@ type ChainViewerProps = {
   charSpeedMs?: number;
 };
 
-const SAMPLING_MODE_BUTTONS: Array<{ mode: SamplingMode; label: string }> = [
-  { mode: "hot", label: "hot" },
-  { mode: "new", label: "new" },
-  { mode: "random", label: "random" },
-  { mode: "frontier", label: "frontier" },
+const SAMPLING_MODE_BUTTONS: Array<{ mode: SamplingMode; label: string; tooltip: string }> = [
+  { mode: "hot", label: "hot", tooltip: "Hot: starts in high-credit (popular) areas." },
+  { mode: "new", label: "new", tooltip: "New: starts from recently created nodes." },
+  { mode: "random", label: "random", tooltip: "Random: starts from any node uniformly." },
+  { mode: "frontier", label: "frontier", tooltip: "Frontier: starts in low-credit (less explored) areas." },
 ];
 
 export function ChainViewer({
@@ -39,6 +43,9 @@ export function ChainViewer({
   onSkip,
   voted,
   votePending,
+  contentLoading = false,
+  disableVote = false,
+  disableSkip = false,
   samplingMode,
   onSamplingModeChange,
   onHoverNodeChange,
@@ -54,13 +61,11 @@ export function ChainViewer({
     onHoverNodeChange?.(node?.id ?? null);
   }, [onHoverNodeChange]);
 
-  // Respect prefers-reduced-motion: reveal all text immediately
+  // Restart typewriter on chain change; reveal instantly for reduced motion users.
   useEffect(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      setTw({ nodeIndex: chain.nodes.length, charCount: 0 });
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    setTw(reduced ? { nodeIndex: chain.nodes.length, charCount: 0 } : { nodeIndex: 0, charCount: 0 });
+  }, [chain.id, chain.nodes.length]);
 
   // Typewriter tick — one character at a time
   useEffect(() => {
@@ -112,20 +117,22 @@ export function ChainViewer({
               {SAMPLING_MODE_BUTTONS.map((entry) => {
                 const active = samplingMode === entry.mode;
                 return (
-                  <button
-                    key={entry.mode}
-                    type="button"
-                    onClick={() => onSamplingModeChange(entry.mode)}
-                    className={cn(
-                      "rounded-full border px-2 py-1 font-display text-[0.5rem] tracking-[0.14em] uppercase transition-colors",
-                      "cursor-pointer",
-                      active
-                        ? "border-[rgba(212,168,42,0.4)] text-app-accent bg-[rgba(212,168,42,0.08)]"
-                        : "border-app-border text-app-subtle hover:text-app-ink hover:border-app-accent-dim",
-                    )}
-                  >
-                    {entry.label}
-                  </button>
+                  <Tooltip key={entry.mode} content={entry.tooltip} side="top">
+                    <button
+                      type="button"
+                      onClick={() => onSamplingModeChange(entry.mode)}
+                      aria-label={`${entry.label} sampling mode. ${entry.tooltip}`}
+                      className={cn(
+                        "rounded-full border px-2 py-1 font-display text-[0.5rem] tracking-[0.14em] uppercase transition-colors",
+                        "cursor-pointer",
+                        active
+                          ? "border-[rgba(212,168,42,0.4)] text-app-accent bg-[rgba(212,168,42,0.08)]"
+                          : "border-app-border text-app-subtle hover:text-app-ink hover:border-app-accent-dim",
+                      )}
+                    >
+                        {entry.label}
+                    </button>
+                  </Tooltip>
                 );
               })}
             </div>
@@ -138,19 +145,25 @@ export function ChainViewer({
             className="font-body text-base text-app-ink leading-[1.9]"
             onMouseLeave={() => setHovered(null)}
           >
-            {chain.nodes.map((node, i) => {
-              const visibleText = getVisibleText(node, i);
-              if (visibleText === null) return null;
-              return (
-                <SentenceSpan
-                  key={node.id}
-                  text={visibleText}
-                  isHovered={activeHoveredNodeId === node.id}
-                  isTyping={i === tw.nodeIndex}
-                  onMouseEnter={() => setHovered(node)}
-                />
-              );
-            })}
+            {contentLoading ? (
+              <span className="font-display text-[0.6875rem] tracking-[0.18em] uppercase text-app-subtle">
+                Loading chain…
+              </span>
+            ) : (
+              chain.nodes.map((node, i) => {
+                const visibleText = getVisibleText(node, i);
+                if (visibleText === null) return null;
+                return (
+                  <SentenceSpan
+                    key={node.id}
+                    text={visibleText}
+                    isHovered={activeHoveredNodeId === node.id}
+                    isTyping={i === tw.nodeIndex}
+                    onMouseEnter={() => setHovered(node)}
+                  />
+                );
+              })
+            )}
           </p>
         </div>
       </div>
@@ -167,6 +180,8 @@ export function ChainViewer({
             onVote={onVote}
             voted={voted}
             votePending={votePending}
+            disableVote={disableVote}
+            disableSkip={disableSkip}
           />
         </div>
       </div>

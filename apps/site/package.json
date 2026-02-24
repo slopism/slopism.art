@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@radix-ui/react-tooltip": "^1.2.8",
     "@slopism/db": "*",
     "@slopism/graph": "*",
     "@slopism/shared": "*",

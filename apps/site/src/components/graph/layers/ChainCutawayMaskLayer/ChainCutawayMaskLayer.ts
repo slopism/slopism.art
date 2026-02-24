@@ -141,6 +141,7 @@ export class ChainCutawayMaskLayer extends GraphLayerBase {
         false,
       );
       const mesh = new THREE.Mesh(geometry, this.material);
+      mesh.frustumCulled = false;
       mesh.position.copy(a).add(b).multiplyScalar(0.5);
       mesh.quaternion.setFromUnitVectors(UP, dir.normalize());
       mesh.renderOrder = 8.8;

@@ -260,6 +260,7 @@ export class ChainSubstitutionLayer extends GraphLayerBase {
     if (!this.pointMaterial) this.pointMaterial = createPointMaterial();
     this.applyPointUniforms();
     this.pointMesh = new THREE.Points(this.pointGeometry, this.pointMaterial);
+    this.pointMesh.frustumCulled = false;
     this.pointMesh.renderOrder = 10.4;
     this.group.add(this.pointMesh);
 
@@ -302,6 +303,7 @@ export class ChainSubstitutionLayer extends GraphLayerBase {
     }
     this.applyLinkUniforms();
     this.linkSegments = new THREE.LineSegments(this.linkGeometry, this.linkMaterial);
+    this.linkSegments.frustumCulled = false;
     this.linkSegments.renderOrder = 9.8;
     this.group.add(this.linkSegments);
   }

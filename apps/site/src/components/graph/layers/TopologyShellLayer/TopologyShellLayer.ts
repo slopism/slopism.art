@@ -247,6 +247,7 @@ export class TopologyShellLayer {
       blendDstAlpha: THREE.OneFactor,
     });
     const shellMesh = new THREE.Mesh(geometry, shellMaterial);
+    shellMesh.frustumCulled = false;
     shellMesh.position.copy(center);
     shellMesh.scale.copy(scale);
     shellMesh.renderOrder = 9;
@@ -265,6 +266,7 @@ export class TopologyShellLayer {
       blendDstAlpha: THREE.OneFactor,
     });
     const wireframe = new THREE.LineSegments(wireGeometry, wireMaterial);
+    wireframe.frustumCulled = false;
     wireframe.position.copy(center);
     wireframe.scale.copy(scale);
     wireframe.renderOrder = 10;
