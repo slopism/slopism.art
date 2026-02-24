@@ -25,6 +25,43 @@
   color: var(--color-app-ink);
 }
 
+/* Keyboard focus style — replace browser default blue outline */
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
+:where(
+  button,
+  [role="button"],
+  a[href],
+  input,
+  select,
+  textarea,
+  summary,
+  canvas,
+  [tabindex]
+):focus-visible {
+  outline: none !important;
+  box-shadow:
+    0 0 0 1px rgba(212, 168, 42, 0.55),
+    0 0 0 3px rgba(212, 168, 42, 0.2) !important;
+}
+
+:where(
+  button,
+  [role="button"],
+  a[href],
+  input,
+  select,
+  textarea,
+  summary,
+  canvas,
+  [tabindex]
+):focus:not(:focus-visible) {
+  outline: none !important;
+  box-shadow: none !important;
+}
+
 /* Ambient background gradient */
 .ambient-bg {
   background:
