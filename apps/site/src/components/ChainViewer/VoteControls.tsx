@@ -5,6 +5,8 @@ import { ArrowUp, SkipForward } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { Button } from "@/components/primitives";
 
+const VOTE_CTA_INTERACTED_STORAGE_KEY = "slopism:le-vin-nouveau:vote-controls-interacted";
+
 type VoteControlsProps = {
   chainId: string;
   onSkip: () => void;
@@ -25,32 +27,53 @@ export function VoteControls({
   disableSkip = false,
 }: VoteControlsProps) {
   const [localVoted, setLocalVoted] = useState(false);
+  const [hasInteractedWithControls, setHasInteractedWithControls] = useState(false);
   const voted = externalVoted ?? localVoted;
 
   useEffect(() => {
     setLocalVoted(false);
   }, [chainId]);
 
+  useEffect(() => {
+    const saved = window.localStorage.getItem(VOTE_CTA_INTERACTED_STORAGE_KEY);
+    setHasInteractedWithControls(saved === "1");
+  }, []);
+
+  const markControlsInteracted = () => {
+    if (hasInteractedWithControls) return;
+    setHasInteractedWithControls(true);
+    window.localStorage.setItem(VOTE_CTA_INTERACTED_STORAGE_KEY, "1");
+  };
+
   const handleVote = () => {
     if (voted || votePending || disableVote) return;
+    markControlsInteracted();
     setLocalVoted(true);
     onVote?.(1);
   };
 
+  const handleSkip = () => {
+    markControlsInteracted();
+    onSkip();
+  };
+
+  const showUpvoteAttention = !hasInteractedWithControls && !voted && !votePending && !disableVote;
+
   return (
-    <div className="flex items-center gap-3 shrink-0">
+    <div className="flex shrink-0 items-center gap-4">
       <Button
         variant="primary"
         size="sm"
         onClick={handleVote}
         disabled={voted || votePending || disableVote}
         className={cn(
-          "min-h-10 gap-2 px-4 py-2 text-xs tracking-[0.08em]",
-          "md:min-h-0 md:gap-1.5 md:px-3 md:py-1.5 md:text-[0.6875rem] md:tracking-[0.06em]",
+          "min-h-11 gap-2.5 px-5 py-2.5 text-[0.8125rem] tracking-[0.08em]",
+          "md:min-h-10 md:gap-2 md:px-4 md:py-2 md:text-[0.75rem] md:tracking-[0.06em]",
+          showUpvoteAttention && "vote-cta-attention",
           voted && "text-app-accent-dim border-[rgba(212,168,42,0.1)]",
         )}
       >
-        <ArrowUp className="h-4 w-4 md:h-3.5 md:w-3.5" />
+        <ArrowUp className="h-4 w-4" />
         {voted ? "voted" : "upvote"}
       </Button>
       <Button
@@ -58,13 +81,13 @@ export function VoteControls({
         size="sm"
         disabled={votePending || disableSkip}
         className={cn(
-          "min-h-10 gap-2 px-4 py-2 text-xs tracking-[0.08em]",
-          "md:min-h-0 md:gap-1.5 md:px-3 md:py-1.5 md:text-[0.6875rem] md:tracking-[0.06em]",
+          "min-h-11 gap-2.5 px-5 py-2.5 text-[0.8125rem] tracking-[0.08em]",
+          "md:min-h-10 md:gap-2 md:px-4 md:py-2 md:text-[0.75rem] md:tracking-[0.06em]",
         )}
-        onClick={onSkip}
+        onClick={handleSkip}
       >
         skip
-        <SkipForward className="h-4 w-4 md:h-3.5 md:w-3.5" />
+        <SkipForward className="h-4 w-4" />
       </Button>
     </div>
   );

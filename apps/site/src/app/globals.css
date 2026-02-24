@@ -97,6 +97,35 @@
   }
 }
 
+/* Subtle CTA nudge to draw first-time attention to upvote */
+@keyframes vote-cta-attention {
+  0%, 72%, 100% {
+    transform: translateX(0);
+  }
+  76% {
+    transform: translateX(-2px);
+  }
+  80% {
+    transform: translateX(3px);
+  }
+  84% {
+    transform: translateX(-2px);
+  }
+  88% {
+    transform: translateX(1px);
+  }
+}
+
+.vote-cta-attention {
+  animation: vote-cta-attention 3.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vote-cta-attention {
+    animation: none;
+  }
+}
+
 /* Logo mark — big gold "S" with radial glow underline */
 .logo-mark {
   position: relative;

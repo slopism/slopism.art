@@ -23,6 +23,7 @@ type ChainViewerProps = {
   contentLoading?: boolean;
   disableVote?: boolean;
   disableSkip?: boolean;
+  showSamplingModes?: boolean;
   samplingMode?: SamplingMode;
   onSamplingModeChange?: (mode: SamplingMode) => void;
   onHoverNodeChange?: (nodeId: string | null) => void;
@@ -46,6 +47,7 @@ export function ChainViewer({
   contentLoading = false,
   disableVote = false,
   disableSkip = false,
+  showSamplingModes = true,
   samplingMode,
   onSamplingModeChange,
   onHoverNodeChange,
@@ -112,7 +114,7 @@ export function ChainViewer({
           <p className="font-display text-[0.6875rem] tracking-[0.25em] uppercase text-app-subtle select-none">
             Current chain text
           </p>
-          {samplingMode && onSamplingModeChange ? (
+          {showSamplingModes && samplingMode && onSamplingModeChange ? (
             <div className="flex items-center gap-1.5">
               {SAMPLING_MODE_BUTTONS.map((entry) => {
                 const active = samplingMode === entry.mode;

@@ -1,11 +1,13 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { ChainViewer } from "./ChainViewer";
 import { useSampleChain } from "@/hooks/useSampleChain";
 import { useVote } from "@/hooks/useVote";
 import type { ChainCandidateResponse } from "@slopism/shared";
 import type { Chain, SamplingMode } from "./types";
+
+const SAMPLING_CONTROLS_UNLOCKED_STORAGE_KEY = "slopism:le-vin-nouveau:sampling-controls-unlocked";
 
 function candidateToChain(candidate: ChainCandidateResponse): Chain {
   const fallbackId = candidate.nodes.map((entry) => entry.node.id).join("_");
@@ -32,6 +34,7 @@ type FeedChainViewerProps = {
   charSpeedMs?: number;
   samplingMode?: SamplingMode;
   onSamplingModeChange?: (mode: SamplingMode) => void;
+  hideSamplingModesUntilInteraction?: boolean;
 };
 
 export function FeedChainViewer({
@@ -40,16 +43,34 @@ export function FeedChainViewer({
   charSpeedMs,
   samplingMode: controlledMode,
   onSamplingModeChange: controlledSetMode,
+  hideSamplingModesUntilInteraction = false,
 }: FeedChainViewerProps) {
   const [internalMode, setInternalMode] = useState<SamplingMode>("random");
+  const [samplingModesUnlocked, setSamplingModesUnlocked] = useState(!hideSamplingModesUntilInteraction);
   const samplingMode = controlledMode ?? internalMode;
   const setSamplingMode = controlledSetMode ?? setInternalMode;
   const { data, isLoading, isFetching, skip } = useSampleChain(samplingMode);
   const vote = useVote();
 
+  useEffect(() => {
+    if (!hideSamplingModesUntilInteraction) {
+      setSamplingModesUnlocked(true);
+      return;
+    }
+    const saved = window.localStorage.getItem(SAMPLING_CONTROLS_UNLOCKED_STORAGE_KEY);
+    setSamplingModesUnlocked(saved === "1");
+  }, [hideSamplingModesUntilInteraction]);
+
+  const unlockSamplingModes = useCallback(() => {
+    if (!hideSamplingModesUntilInteraction || samplingModesUnlocked) return;
+    setSamplingModesUnlocked(true);
+    window.localStorage.setItem(SAMPLING_CONTROLS_UNLOCKED_STORAGE_KEY, "1");
+  }, [hideSamplingModesUntilInteraction, samplingModesUnlocked]);
+
   const handleUpvote = useCallback(
     (value: 1 | -1) => {
       if (!data || data.nodes.length === 0) return;
+      unlockSamplingModes();
       vote.mutate(
         {
           chainId: data.chainId,
@@ -61,10 +82,11 @@ export function FeedChainViewer({
         },
       );
     },
-    [data, vote, skip],
+    [data, vote, skip, unlockSamplingModes],
   );
 
   const handleSkip = useCallback(() => {
+    unlockSamplingModes();
     if (!data || data.nodes.length === 0) {
       skip();
       return;
@@ -79,7 +101,7 @@ export function FeedChainViewer({
 
     // Fire downvote in background (fire-and-forget)
     vote.mutate({ chainId, nodeIds, value: -1 });
-  }, [data, vote, skip]);
+  }, [data, vote, skip, unlockSamplingModes]);
   const hasData = !!data && data.nodes.length > 0;
   const chain = hasData
     ? candidateToChain(data)
@@ -94,6 +116,7 @@ export function FeedChainViewer({
       votePending={vote.isPending}
       contentLoading={!hasData || isLoading || isFetching}
       disableVote={!hasData}
+      showSamplingModes={!hideSamplingModesUntilInteraction || samplingModesUnlocked}
       samplingMode={samplingMode}
       onSamplingModeChange={setSamplingMode}
       onHoverNodeChange={onHoverNodeChange}
