@@ -42,6 +42,10 @@ ssh -i "$KEY_FILE" -o StrictHostKeyChecking=no "$EC2_USER@$EC2_HOST" bash -s <<'
   echo "==> Starting containers..."
   docker compose -f docker-compose.prod.yml --env-file .env.prod up -d
 
+  # Restart nginx to pick up new container IPs
+  echo "==> Restarting nginx..."
+  docker compose -f docker-compose.prod.yml restart nginx
+
   # Push schema
   echo "==> Pushing schema..."
   sleep 5

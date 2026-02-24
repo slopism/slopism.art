@@ -90,22 +90,73 @@ function getNodesLayer(data: Record<string, unknown>): NodesLayer {
   };
 }
 
+/** Reject coordinate values that are clearly diverged from the simulation. */
+function isFiniteCoord(v: number): boolean {
+  return Number.isFinite(v) && Math.abs(v) < 1e6;
+}
+
 function toOctreeCell(node: OctreeApiResponse): OctreeCell {
   const data = asObject(node.data);
   const nodes = getNodesLayer(data);
+
+  // Sanitize bounds: if any bound is extreme, replace with a safe default
+  // computed from the actual positions in this cell
+  let bounds = node.bounds;
+  let centroid = node.centroid;
+  let spread = node.spread;
+  let geometricError = node.geometricError;
+
+  const boundsOk =
+    isFiniteCoord(bounds.minX) && isFiniteCoord(bounds.maxX) &&
+    isFiniteCoord(bounds.minY) && isFiniteCoord(bounds.maxY) &&
+    isFiniteCoord(bounds.minZ) && isFiniteCoord(bounds.maxZ);
+
+  if (!boundsOk) {
+    // Recompute from actual position data in this cell
+    const positions = (nodes.positions ?? []).filter(
+      (p) => isFiniteCoord(p.x) && isFiniteCoord(p.y) && isFiniteCoord(p.z),
+    );
+    if (positions.length > 0) {
+      let mnX = Infinity, mxX = -Infinity;
+      let mnY = Infinity, mxY = -Infinity;
+      let mnZ = Infinity, mxZ = -Infinity;
+      for (const p of positions) {
+        if (p.x < mnX) mnX = p.x; if (p.x > mxX) mxX = p.x;
+        if (p.y < mnY) mnY = p.y; if (p.y > mxY) mxY = p.y;
+        if (p.z < mnZ) mnZ = p.z; if (p.z > mxZ) mxZ = p.z;
+      }
+      bounds = { minX: mnX, minY: mnY, minZ: mnZ, maxX: mxX, maxY: mxY, maxZ: mxZ };
+      centroid = {
+        x: (mnX + mxX) / 2,
+        y: (mnY + mxY) / 2,
+        z: (mnZ + mxZ) / 2,
+      };
+      const dx = mxX - mnX, dy = mxY - mnY, dz = mxZ - mnZ;
+      spread = Math.sqrt(dx * dx + dy * dy + dz * dz) / 2;
+      geometricError = spread;
+    } else {
+      bounds = { minX: -1, minY: -1, minZ: -1, maxX: 1, maxY: 1, maxZ: 1 };
+      centroid = { x: 0, y: 0, z: 0 };
+      spread = 1;
+      geometricError = 1;
+    }
+  }
+
   return {
     id: node.id,
     level: node.level,
-    centroid: node.centroid,
-    spread: node.spread,
+    centroid,
+    spread,
     nodeCount: node.nodeCount,
-    bounds: node.bounds,
-    geometricError: node.geometricError,
+    bounds,
+    geometricError,
     childIds: node.childIds,
-    positions: (nodes.positions ?? []).map((p) => ({
-      ...p,
-      isBoundary: p.isBoundary ?? false,
-    })),
+    positions: (nodes.positions ?? [])
+      .filter((p) => isFiniteCoord(p.x) && isFiniteCoord(p.y) && isFiniteCoord(p.z))
+      .map((p) => ({
+        ...p,
+        isBoundary: p.isBoundary ?? false,
+      })),
   };
 }
 

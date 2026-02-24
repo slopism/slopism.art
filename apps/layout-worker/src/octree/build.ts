@@ -91,11 +91,27 @@ export function buildOctree(
   points: OctreeInput[],
   options: BuildOptions,
 ): OctreeCell {
-  if (points.length === 0) {
+  // Filter out points with NaN/Infinity/extreme coordinates (safety net)
+  const sane = points.filter(
+    (p) =>
+      Number.isFinite(p.x) &&
+      Number.isFinite(p.y) &&
+      Number.isFinite(p.z) &&
+      Math.abs(p.x) < 1e6 &&
+      Math.abs(p.y) < 1e6 &&
+      Math.abs(p.z) < 1e6,
+  );
+  if (sane.length < points.length) {
+    console.warn(
+      `buildOctree: filtered ${points.length - sane.length} points with extreme coordinates`,
+    );
+  }
+
+  if (sane.length === 0) {
     return emptyCell("root", 0);
   }
 
-  const bounds = computeBounds(points);
+  const bounds = computeBounds(sane);
   // Pad bounds slightly to avoid edge cases
   const pad = 0.001;
   bounds.minX -= pad;
@@ -105,7 +121,7 @@ export function buildOctree(
   bounds.maxY += pad;
   bounds.maxZ += pad;
 
-  return subdivide(points, bounds, "root", 0, options);
+  return subdivide(sane, bounds, "root", 0, options);
 }
 
 function subdivide(

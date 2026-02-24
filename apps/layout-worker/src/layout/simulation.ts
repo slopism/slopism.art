@@ -111,6 +111,35 @@ export function simulateSubgraph(
     }
   }
 
+  // Clamp outlier positions: compute robust radius fence from centroid,
+  // pull anything beyond fence back to the boundary (preserving direction).
+  // This prevents isolated/low-degree nodes from diverging to infinity.
+  const postCx = simNodes.reduce((s, n) => s + n.x, 0) / simNodes.length;
+  const postCy = simNodes.reduce((s, n) => s + n.y, 0) / simNodes.length;
+  const postCz = simNodes.reduce((s, n) => s + n.z, 0) / simNodes.length;
+
+  const radii = simNodes
+    .map((n) => Math.sqrt(
+      (n.x - postCx) ** 2 + (n.y - postCy) ** 2 + (n.z - postCz) ** 2,
+    ))
+    .sort((a, b) => a - b);
+
+  const q3 = radii[Math.floor(radii.length * 0.75)] || 1;
+  const fence = Math.max(q3 * 4, 100); // generous fence, minimum 100 units
+
+  for (const n of simNodes) {
+    const dx = n.x - postCx;
+    const dy = n.y - postCy;
+    const dz = n.z - postCz;
+    const r = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    if (r > fence) {
+      const scale = fence / r;
+      n.x = postCx + dx * scale;
+      n.y = postCy + dy * scale;
+      n.z = postCz + dz * scale;
+    }
+  }
+
   // Collect results
   const result = new Map<string, Position>();
   for (const n of simNodes) {
