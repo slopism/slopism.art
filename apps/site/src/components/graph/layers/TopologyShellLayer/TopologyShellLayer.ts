@@ -221,7 +221,6 @@ export class TopologyShellLayer {
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute("position", new THREE.BufferAttribute(pos, 3));
     geometry.setAttribute("normal", new THREE.BufferAttribute(normal, 3));
-    geometry.computeBoundingSphere();
 
     sourceGeometry.dispose();
     (marching.material as THREE.Material).dispose();

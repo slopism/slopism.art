@@ -90,9 +90,10 @@ function getNodesLayer(data: Record<string, unknown>): NodesLayer {
   };
 }
 
-/** Reject coordinate values that are clearly diverged from the simulation. */
+/** Reject coordinate values that are clearly diverged from the simulation.
+ *  Legit layout spread is ~500 units; 1e4 gives 20x headroom. */
 function isFiniteCoord(v: number): boolean {
-  return Number.isFinite(v) && Math.abs(v) < 1e6;
+  return Number.isFinite(v) && Math.abs(v) < 1e4;
 }
 
 function toOctreeCell(node: OctreeApiResponse): OctreeCell {
@@ -234,7 +235,9 @@ function parseRootLayers(root: OctreeApiResponse | null): RootLayerBundle {
     : null;
   return {
     topology,
-    areas: Array.isArray(areasRaw) ? areasRaw : [],
+    areas: Array.isArray(areasRaw)
+      ? areasRaw.filter((a) => isFiniteCoord(a.x) && isFiniteCoord(a.y) && isFiniteCoord(a.z))
+      : [],
     topologyHeat,
   };
 }

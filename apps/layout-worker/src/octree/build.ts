@@ -91,15 +91,16 @@ export function buildOctree(
   points: OctreeInput[],
   options: BuildOptions,
 ): OctreeCell {
-  // Filter out points with NaN/Infinity/extreme coordinates (safety net)
+  // Filter out points with NaN/Infinity/extreme coordinates (safety net).
+  // Legit layout spread is ~500 units; 1e4 gives 20x headroom.
   const sane = points.filter(
     (p) =>
       Number.isFinite(p.x) &&
       Number.isFinite(p.y) &&
       Number.isFinite(p.z) &&
-      Math.abs(p.x) < 1e6 &&
-      Math.abs(p.y) < 1e6 &&
-      Math.abs(p.z) < 1e6,
+      Math.abs(p.x) < 1e4 &&
+      Math.abs(p.y) < 1e4 &&
+      Math.abs(p.z) < 1e4,
   );
   if (sane.length < points.length) {
     console.warn(

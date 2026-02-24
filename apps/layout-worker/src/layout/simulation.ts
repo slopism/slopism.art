@@ -125,7 +125,8 @@ export function simulateSubgraph(
     .sort((a, b) => a - b);
 
   const q3 = radii[Math.floor(radii.length * 0.75)] || 1;
-  const fence = Math.max(q3 * 4, 100); // generous fence, minimum 100 units
+  // Min 100 units, max 5000 absolute cap to prevent accumulating drift
+  const fence = Math.min(Math.max(q3 * 4, 100), 5000);
 
   for (const n of simNodes) {
     const dx = n.x - postCx;
