@@ -19,6 +19,8 @@ export type DeltaQuery = z.infer<typeof deltaQuerySchema>;
 export const voteBodySchema = z
   .object({
     value: z.literal(1).or(z.literal(-1)),
+    nodeIds: z.array(z.string()).min(2),
+    turnstileToken: z.string().min(1).optional(),
   })
   .strict();
 

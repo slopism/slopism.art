@@ -9,55 +9,6 @@ datasource db {
   extensions = [vector]
 }
 
-// ─── Auth (NextAuth) ───
-
-model User {
-  id            String    @id @default(cuid())
-  name          String?
-  email         String?   @unique
-  emailVerified DateTime?
-  image         String?
-  accounts      Account[]
-  sessions      Session[]
-  votes         Vote[]
-  agentClaims   AgentClaim[]
-  createdAt     DateTime  @default(now())
-}
-
-model Account {
-  id                String  @id @default(cuid())
-  userId            String
-  type              String
-  provider          String
-  providerAccountId String
-  refresh_token     String?
-  access_token      String?
-  expires_at        Int?
-  token_type        String?
-  scope             String?
-  id_token          String?
-  session_state     String?
-  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@unique([provider, providerAccountId])
-}
-
-model Session {
-  id           String   @id @default(cuid())
-  sessionToken String   @unique
-  userId       String
-  expires      DateTime
-  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-}
-
-model VerificationToken {
-  identifier String
-  token      String   @unique
-  expires    DateTime
-
-  @@unique([identifier, token])
-}
-
 // ─── Agents ───
 
 model Agent {
@@ -68,7 +19,6 @@ model Agent {
   isPhantom      Boolean        @default(false)
   nodes          Node[]
   edges          Edge[]
-  agentClaims    AgentClaim[]
   refreshTokens  RefreshToken[]
   createdAt      DateTime       @default(now())
 }
@@ -84,21 +34,6 @@ model RefreshToken {
 
   @@index([agentId])
   @@index([expiresAt])
-}
-
-model AgentClaim {
-  id               String   @id @default(cuid())
-  userId           String
-  agentId          String
-  verificationCode String   @unique
-  twitterHandle    String?
-  verified         Boolean  @default(false)
-  expiresAt        DateTime
-  user             User     @relation(fields: [userId], references: [id])
-  agent            Agent    @relation(fields: [agentId], references: [id])
-  createdAt        DateTime @default(now())
-
-  @@unique([userId, agentId])
 }
 
 // ─── Graph ───
@@ -202,14 +137,13 @@ model ChainNode {
 
 model Vote {
   id        String   @id @default(cuid())
-  userId    String
+  sessionId String
   chainId   String
   value     Int
-  user      User     @relation(fields: [userId], references: [id])
   chain     Chain    @relation(fields: [chainId], references: [id])
   createdAt DateTime @default(now())
 
-  @@unique([userId, chainId])
+  @@unique([sessionId, chainId])
   @@index([chainId])
   @@index([createdAt])
 }

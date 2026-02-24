@@ -1,21 +1,45 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { voteOnChain } from "@/services/chain.service";
+import { verifyTurnstile } from "@/lib/turnstile";
+import { checkRateLimit } from "@/lib/rate-limit";
+import { getOrCreateSessionId } from "@/lib/session";
+import { settings } from "@/settings";
 
 const voteBodySchema = z
   .object({
     value: z.literal(1).or(z.literal(-1)),
     nodeIds: z.array(z.string()).min(2),
+    turnstileToken: z.string().min(1).optional(),
   })
   .strict();
-
-const TEMP_USER_ID = "temp-user";
 
 export async function POST(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
   const { id: chainId } = await params;
+
+  // IP rate limiting
+  const ip =
+    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
+    request.headers.get("x-real-ip") ??
+    "unknown";
+
+  const rateCheck = await checkRateLimit(ip);
+  if (!rateCheck.allowed) {
+    return NextResponse.json(
+      { error: "Too many votes", code: "RATE_LIMITED" },
+      {
+        status: 429,
+        headers: {
+          "Retry-After": String(
+            Math.ceil((rateCheck.retryAfterMs ?? 0) / 1000),
+          ),
+        },
+      },
+    );
+  }
 
   let body: unknown;
   try {
@@ -30,17 +54,41 @@ export async function POST(
   const parsed = voteBodySchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      { error: "Invalid body", code: "VALIDATION_ERROR", details: parsed.error.flatten() },
+      {
+        error: "Invalid body",
+        code: "VALIDATION_ERROR",
+        details: parsed.error.flatten(),
+      },
       { status: 400 },
     );
   }
 
+  // Turnstile verification (required when secret is configured)
+  const turnstileRequired = !!settings.TURNSTILE_SECRET_KEY;
+  if (turnstileRequired && !parsed.data.turnstileToken) {
+    return NextResponse.json(
+      { error: "Captcha token required", code: "TURNSTILE_REQUIRED" },
+      { status: 403 },
+    );
+  }
+  if (parsed.data.turnstileToken) {
+    const turnstile = await verifyTurnstile(parsed.data.turnstileToken, ip);
+    if (!turnstile.success) {
+      return NextResponse.json(
+        { error: "Captcha verification failed", code: "TURNSTILE_FAILED" },
+        { status: 403 },
+      );
+    }
+  }
+
+  // Anonymous session cookie
+  const sessionId = await getOrCreateSessionId();
   const resolvedChainId = chainId === "new" ? null : chainId;
 
   const result = await voteOnChain(
     resolvedChainId,
     parsed.data.nodeIds,
-    TEMP_USER_ID,
+    sessionId,
     parsed.data.value,
   );
 

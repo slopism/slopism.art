@@ -206,7 +206,7 @@ export async function getChainOverlayFromNodeIds(
 export async function voteOnChain(
   chainId: string | null,
   nodeIds: string[],
-  userId: string,
+  sessionId: string,
   value: 1 | -1,
 ): Promise<VoteResponse> {
   const hash = hashChain(nodeIds);
@@ -254,8 +254,8 @@ export async function voteOnChain(
 
   // Upsert vote
   await prisma.vote.upsert({
-    where: { userId_chainId: { userId, chainId: chain.id } },
-    create: { userId, chainId: chain.id, value },
+    where: { sessionId_chainId: { sessionId, chainId: chain.id } },
+    create: { sessionId, chainId: chain.id, value },
     update: { value },
   });
 

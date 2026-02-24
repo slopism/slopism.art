@@ -10,16 +10,16 @@ const settingsSchema = z.object({
     .url()
     .default("https://slopism.art"),
   DATABASE_URL: z.string().min(1).optional(),
-  NEXTAUTH_SECRET: z.string().min(1).optional(),
-  NEXTAUTH_URL: z.string().url().optional(),
+  REDIS_URL: z.string().default("redis://localhost:6379"),
+  TURNSTILE_SECRET_KEY: z.string().min(1).optional(),
 });
 
 const parsed = settingsSchema.safeParse({
   NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL,
   NEXT_PUBLIC_API_BASE_URL: process.env.NEXT_PUBLIC_API_BASE_URL,
   DATABASE_URL: process.env.DATABASE_URL,
-  NEXTAUTH_SECRET: process.env.NEXTAUTH_SECRET,
-  NEXTAUTH_URL: process.env.NEXTAUTH_URL,
+  REDIS_URL: process.env.REDIS_URL,
+  TURNSTILE_SECRET_KEY: process.env.TURNSTILE_SECRET_KEY,
 });
 
 if (!parsed.success) {

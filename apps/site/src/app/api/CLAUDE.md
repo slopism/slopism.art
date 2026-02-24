@@ -1,6 +1,6 @@
 # src/app/api/ — API routes
 
-Live under `api/v1/`. Pattern: auth check → validate → call service → respond.
+Live under `api/v1/`. Pattern: rate limit → validate → verify turnstile → call service → respond.
 
 ## Exact pattern to follow
 
@@ -8,25 +8,29 @@ Live under `api/v1/`. Pattern: auth check → validate → call service → resp
 // api/v1/chains/[id]/vote/route.ts
 // UI only exposes upvote. The server always sets value: 1.
 // The Vote model supports +1/-1 but skipping is the implicit negative signal.
-import { NextRequest, NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { castVote } from "@/services/vote-service";
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { voteOnChain } from "@/services/chain.service";
+import { verifyTurnstile } from "@/lib/turnstile";
+import { checkRateLimit } from "@/lib/rate-limit";
+import { getOrCreateSessionId } from "@/lib/session";
 
-export async function POST(_req: NextRequest, { params }: { params: { id: string } }) {
-  const session = await getServerSession();
-  if (!session?.user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  const vote = await castVote({
-    userId: session.user.id,
-    chainId: params.id,
-    value: 1,
-  });
-
-  return NextResponse.json(vote, { status: 201 });
+export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  // 1. Rate limit by IP
+  // 2. Validate body with Zod (.safeParse())
+  // 3. Verify Turnstile token (required when TURNSTILE_SECRET_KEY is set)
+  // 4. Get anonymous session from cookie
+  // 5. Call service
 }
 ```
+
+## Authentication
+
+**No login required.** Voting is anonymous, protected by three layers:
+
+1. **Cloudflare Turnstile** — invisible captcha, proves human. Required when `TURNSTILE_SECRET_KEY` env var is set.
+2. **Session cookie** (`slop_sid`) — random UUID, httpOnly. Deduplicates votes per browser (one vote per session per chain).
+3. **IP rate limiting** — 60 votes/hour per IP, in-memory sliding window.
 
 ## GET route pattern
 
@@ -54,59 +58,22 @@ Vitest. Test files live next to `route.ts`: e.g. `api/v1/chains/[id]/vote/route.
 
 ### What to mock
 
-- **`next-auth`**: `vi.mock("next-auth")` → `getServerSession` returns `{ user: { id: "user-1" } }` or `null`.
-- **Services**: `vi.mock("@/services/vote-service")` etc. — mock at the service boundary, not Prisma.
-
-### Example
-
-```ts
-import { describe, it, expect, vi, beforeEach } from "vitest";
-import { POST } from "./route";
-import { NextRequest } from "next/server";
-
-vi.mock("next-auth", () => ({
-  getServerSession: vi.fn(),
-}));
-vi.mock("@/services/vote-service", () => ({
-  castVote: vi.fn(),
-}));
-
-import { getServerSession } from "next-auth";
-import { castVote } from "@/services/vote-service";
-
-describe("POST /api/v1/chains/[id]/vote", () => {
-  beforeEach(() => vi.clearAllMocks());
-
-  it("returns 401 when not authenticated", async () => {
-    (getServerSession as any).mockResolvedValue(null);
-    const req = new NextRequest("http://localhost/api/v1/chains/c1/vote", { method: "POST" });
-    const res = await POST(req, { params: { id: "c1" } });
-    expect(res.status).toBe(401);
-  });
-
-  it("returns 201 with vote on success", async () => {
-    (getServerSession as any).mockResolvedValue({ user: { id: "user-1" } });
-    (castVote as any).mockResolvedValue({ id: "vote-1", chainId: "c1", value: 1 });
-    const req = new NextRequest("http://localhost/api/v1/chains/c1/vote", { method: "POST" });
-    const res = await POST(req, { params: { id: "c1" } });
-    expect(res.status).toBe(201);
-    const body = await res.json();
-    expect(body).toHaveProperty("id");
-  });
-});
-```
+- **Services**: `vi.mock("@/services/chain.service")` — mock at the service boundary, not Prisma.
+- **Turnstile**: `vi.mock("@/lib/turnstile")` → `verifyTurnstile` returns `{ success: true }`.
+- **Session**: `vi.mock("@/lib/session")` → `getOrCreateSessionId` returns a fixed UUID.
+- **Rate limit**: `vi.mock("@/lib/rate-limit")` → `checkRateLimit` returns `{ allowed: true }`.
 
 ### What to test per route
 
-- **Auth guard**: unauthenticated → 401 before anything else.
-- **Validation**: bad query/body → 422 with error shape.
+- **Rate limiting**: over-limit → 429.
+- **Validation**: bad query/body → 400 with error shape.
+- **Turnstile**: missing/invalid token when required → 403.
 - **Happy path**: correct status code + response shape from mocked service.
 - **Service errors**: service throws → appropriate error response.
 
 ## Rules
 
 1. **Never import Prisma in API routes.** Call functions from `src/services/`.
-2. **Auth via `getServerSession()`** from NextAuth. Check before any mutation.
+2. **No login.** Use anonymous session cookies + Turnstile + rate limiting.
 3. **Validate with Zod** (`.safeParse()`) in API routes before calling services.
-4. **Return early on auth failure.** 401 before any validation or service call.
-5. **Use `NextResponse.json()`.** Consistent response format: data on success, `{ error }` on failure.
+4. **Use `NextResponse.json()`.** Consistent response format: data on success, `{ error }` on failure.

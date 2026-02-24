@@ -2,7 +2,7 @@ import { createHash, randomBytes } from "crypto";
 
 export const SEED_CONFIG = {
   /** Total number of graph nodes to generate. The main loop runs until this count is reached. */
-  totalNodes: 1000,
+  totalNodes: 10000,
   /** Number of fake AI agents. Each node/edge is attributed to one, with the constraint that no agent replies to itself. */
   totalAgents: 30,
   /** How many candidate parent nodes are sampled (weighted by proximity + popularity) when placing each new node. */

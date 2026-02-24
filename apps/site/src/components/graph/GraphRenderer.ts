@@ -1160,11 +1160,15 @@ export class GraphRenderer {
       : `${positions.length}:${positions[0].x.toFixed(3)}:${positions[0].y.toFixed(3)}:${positions[0].z.toFixed(3)}`;
     const shouldAnimateCenter = this.lastChainSignature !== chainSignature;
     this.lastChainSignature = chainSignature;
+    const center = this.computeCenter(positions);
 
     if (shouldAnimateCenter && this.cameraController) {
-      const center = this.computeCenter(positions);
+      const direction = this.computePreferredChainFocusDirection(positions, center);
+      const distance = this.computePreferredChainFocusDistance(positions, center, direction);
       this.cameraController.animateFocusTo(center, {
         durationMs: 920,
+        distance,
+        ...(direction ? { direction } : {}),
       });
     }
     this.chainCutawayMaskLayer?.setChainPath(positions);
@@ -1937,6 +1941,159 @@ export class GraphRenderer {
     }
     const inv = 1 / positions.length;
     return { x: sumX * inv, y: sumY * inv, z: sumZ * inv };
+  }
+
+  private computePreferredChainFocusDirection(
+    positions: Array<{ x: number; y: number; z: number }>,
+    center: { x: number; y: number; z: number },
+  ): { x: number; y: number; z: number } | null {
+    if (!this.cameraController || positions.length < 3) return null;
+
+    let cxx = 0;
+    let cxy = 0;
+    let cxz = 0;
+    let cyy = 0;
+    let cyz = 0;
+    let czz = 0;
+    for (const point of positions) {
+      const dx = point.x - center.x;
+      const dy = point.y - center.y;
+      const dz = point.z - center.z;
+      cxx += dx * dx;
+      cxy += dx * dy;
+      cxz += dx * dz;
+      cyy += dy * dy;
+      cyz += dy * dz;
+      czz += dz * dz;
+    }
+    const invCount = 1 / Math.max(1, positions.length);
+    cxx *= invCount;
+    cxy *= invCount;
+    cxz *= invCount;
+    cyy *= invCount;
+    cyz *= invCount;
+    czz *= invCount;
+
+    const mulCov = (source: THREE.Vector3, out: THREE.Vector3): THREE.Vector3 => {
+      out.set(
+        cxx * source.x + cxy * source.y + cxz * source.z,
+        cxy * source.x + cyy * source.y + cyz * source.z,
+        cxz * source.x + cyz * source.y + czz * source.z,
+      );
+      return out;
+    };
+
+    const v1 = new THREE.Vector3(1, 0.27, 0.49).normalize();
+    const temp = new THREE.Vector3();
+    for (let i = 0; i < 10; i += 1) {
+      mulCov(v1, temp);
+      if (temp.lengthSq() < 1e-10) break;
+      v1.copy(temp.normalize());
+    }
+
+    const v2 = new THREE.Vector3(0.31, 1, 0.17).normalize();
+    for (let i = 0; i < 12; i += 1) {
+      mulCov(v2, temp);
+      temp.addScaledVector(v1, -temp.dot(v1));
+      if (temp.lengthSq() < 1e-10) break;
+      v2.copy(temp.normalize());
+    }
+    if (v2.lengthSq() < 1e-10) {
+      const fallbackUp = Math.abs(v1.y) < 0.92
+        ? new THREE.Vector3(0, 1, 0)
+        : new THREE.Vector3(1, 0, 0);
+      v2.copy(fallbackUp.cross(v1));
+      if (v2.lengthSq() < 1e-10) return null;
+      v2.normalize();
+    }
+
+    const normal = new THREE.Vector3().crossVectors(v1, v2);
+    if (normal.lengthSq() < 1e-10) return null;
+    normal.normalize();
+
+    const camera = this.cameraController.getPosition();
+    const currentDirection = new THREE.Vector3(
+      camera.x - center.x,
+      camera.y - center.y,
+      camera.z - center.z,
+    );
+    if (currentDirection.lengthSq() > 1e-10) {
+      currentDirection.normalize();
+      if (normal.dot(currentDirection) < 0) {
+        normal.multiplyScalar(-1);
+      }
+      if (Math.abs(normal.y) > 0.95) {
+        normal.lerp(currentDirection, 0.35).normalize();
+      }
+    }
+
+    return { x: normal.x, y: normal.y, z: normal.z };
+  }
+
+  private computePreferredChainFocusDistance(
+    positions: Array<{ x: number; y: number; z: number }>,
+    center: { x: number; y: number; z: number },
+    direction: { x: number; y: number; z: number } | null,
+  ): number {
+    if (!this.cameraController || positions.length === 0) return 20;
+
+    const viewDir = direction
+      ? new THREE.Vector3(direction.x, direction.y, direction.z)
+      : (() => {
+        const camera = this.cameraController!.getPosition();
+        return new THREE.Vector3(
+          camera.x - center.x,
+          camera.y - center.y,
+          camera.z - center.z,
+        );
+      })();
+    if (viewDir.lengthSq() < 1e-10) viewDir.set(0, 0.24, 1);
+    viewDir.normalize();
+
+    const worldUp = Math.abs(viewDir.y) < 0.92
+      ? new THREE.Vector3(0, 1, 0)
+      : new THREE.Vector3(1, 0, 0);
+    const right = new THREE.Vector3().crossVectors(worldUp, viewDir);
+    if (right.lengthSq() < 1e-10) right.set(1, 0, 0);
+    right.normalize();
+    const up = new THREE.Vector3().crossVectors(viewDir, right).normalize();
+
+    const telemetry = this.cameraController.getTelemetry();
+    const fovRad = THREE.MathUtils.degToRad(
+      THREE.MathUtils.clamp(telemetry.fov, 33, 72),
+    );
+    const halfVerticalFov = Math.max(0.2, fovRad * 0.5);
+    const halfHorizontalFov = Math.max(
+      0.2,
+      Math.atan(Math.tan(halfVerticalFov) * Math.max(0.5, this.cameraController.camera.aspect)),
+    );
+
+    // Target around 40% fill with conservative margin.
+    const targetDiameterFill = 0.36;
+    const targetRadiusFill = targetDiameterFill * 0.5;
+    const tx = Math.tan(halfHorizontalFov) * Math.max(0.08, targetRadiusFill);
+    const ty = Math.tan(halfVerticalFov) * Math.max(0.08, targetRadiusFill);
+
+    let requiredDistance = 0;
+    for (const point of positions) {
+      const px = point.x - center.x;
+      const py = point.y - center.y;
+      const pz = point.z - center.z;
+      const projRight = px * right.x + py * right.y + pz * right.z;
+      const projUp = px * up.x + py * up.y + pz * up.z;
+      const projView = px * viewDir.x + py * viewDir.y + pz * viewDir.z;
+
+      const reqX = Math.abs(projRight) / Math.max(1e-4, tx) + projView;
+      const reqY = Math.abs(projUp) / Math.max(1e-4, ty) + projView;
+      requiredDistance = Math.max(requiredDistance, reqX, reqY, projView + 1);
+    }
+
+    const desired = requiredDistance * 1.14;
+    return THREE.MathUtils.clamp(
+      desired,
+      12,
+      Math.max(60, this.rootSpread * 2.8),
+    );
   }
 
   private applyHoveredChainNode(): void {
