@@ -2,6 +2,7 @@
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { VoteResponse } from "@slopism/shared";
+import { trackEvent } from "@/lib/analytics";
 
 type VoteParams = {
   chainId: string | null;
@@ -30,7 +31,11 @@ export function useVote() {
 
   return useMutation({
     mutationFn: postVote,
-    onSuccess: () => {
+    onSuccess: (_data, variables) => {
+      trackEvent("vote", {
+        value: variables.value,
+        chain: variables.chainId ?? "new",
+      });
       queryClient.invalidateQueries({ queryKey: ["sample-chain"] });
     },
   });

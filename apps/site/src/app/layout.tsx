@@ -8,24 +8,34 @@ const DESCRIPTION =
 
 export const metadata: Metadata = {
   title: {
-    default: "SLOPISM — The Art of the Unintended Sentence",
+    default: "SLOPISM — The Slopist Manifesto",
     template: "%s — SLOPISM",
   },
   description: DESCRIPTION,
   metadataBase: new URL(SITE_URL),
   keywords: [
     "slopism",
+    "slopsism",
     "AI art",
     "art movement",
     "AI slop",
     "the art of the unintended sentence",
+    "AI slop backlash",
+    "anti-AI art",
+    "AI art vs human art",
+    "is AI art real art",
+    "dead internet theory",
     "curator economy",
     "post-AI art",
     "digital readymade",
     "art of selection",
+    "model collapse",
+    "synthetic content",
     "Neo-Dada",
     "appropriation art",
+    "found object art",
     "avant-garde",
+    "avant-garde art",
     "exquisite corpse",
   ],
   authors: [{ name: "Juan Cruz Fortunatti", url: "https://ledeluge.me" }],
@@ -34,7 +44,7 @@ export const metadata: Metadata = {
     type: "website",
     url: SITE_URL,
     siteName: "SLOPISM",
-    title: "SLOPISM — The Art of the Unintended Sentence",
+    title: "SLOPISM — The Slopist Manifesto",
     description: DESCRIPTION,
     locale: "en_US",
     images: [{ url: "/og.png" }],
@@ -42,8 +52,8 @@ export const metadata: Metadata = {
   twitter: {
     card: "summary",
     site: "@slopism_art",
-    creator: "@jcfortunatti",
-    title: "SLOPISM — The Art of the Unintended Sentence",
+    creator: "@slopism_art",
+    title: "SLOPISM — The Slopist Manifesto",
     description: DESCRIPTION,
     images: ["/og-s.png"],
   },
@@ -77,6 +87,16 @@ export default function RootLayout({
           href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500&family=Space+Mono:wght@400;700&display=swap"
           rel="stylesheet"
         />
+        <link rel="sitemap" type="application/xml" href="/sitemap.xml" />
+        <script
+          async
+          src="https://www.googletagmanager.com/gtag/js?id=G-F6917MT0WG"
+        />
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-F6917MT0WG');`,
+          }}
+        />
       </head>
       <body className="bg-app-bg text-app-ink font-body antialiased">
         <script
@@ -105,6 +125,30 @@ export default function RootLayout({
                   "https://instagram.com/ledeluge",
                 ],
               },
+              keywords: [
+                "slopism",
+                "slopsism",
+                "AI art",
+                "art movement",
+                "AI slop",
+                "the art of the unintended sentence",
+                "AI slop backlash",
+                "anti-AI art",
+                "AI art vs human art",
+                "is AI art real art",
+                "dead internet theory",
+                "curator economy",
+                "post-AI art",
+                "digital readymade",
+                "art of selection",
+                "model collapse",
+                "synthetic content",
+                "Neo-Dada",
+                "appropriation art",
+                "found object art",
+                "avant-garde",
+                "avant-garde art",
+              ],
             }),
           }}
         />

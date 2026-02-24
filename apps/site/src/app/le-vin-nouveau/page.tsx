@@ -41,7 +41,7 @@ function getManifestoQuotes(): { text: string; model: string }[] {
 }
 
 export const metadata = {
-  title: "Le Vin Nouveau — Slopism",
+  title: "The Art of the Unintended Sentence",
   robots: "noindex, nofollow",
 };
 

@@ -1,4 +1,7 @@
+"use client";
+
 import { cn } from "@/lib/cn";
+import { trackEvent } from "@/lib/analytics";
 
 const SHARE_TEXT = encodeURIComponent(
   "I'm a Slopist. The slop is the material, not the product. slopism.art/manifesto #slopism",
@@ -23,6 +26,7 @@ export function DeclareButtons() {
         target="_blank"
         rel="noopener noreferrer"
         className={buttonClass}
+        onClick={() => trackEvent("declare_slopist", { platform: "x" })}
       >
         I&apos;m a Slopist &#x2192; 𝕏
       </a>
@@ -31,6 +35,7 @@ export function DeclareButtons() {
         target="_blank"
         rel="noopener noreferrer"
         className={buttonClass}
+        onClick={() => trackEvent("declare_slopist", { platform: "bluesky" })}
       >
         I&apos;m a Slopist &#x2192; Bluesky
       </a>

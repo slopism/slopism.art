@@ -19,22 +19,25 @@ function loadManifesto(): ManifestoJson {
   return JSON.parse(raw) as ManifestoJson;
 }
 
+const MANIFESTO_DESCRIPTION =
+  "The machines have learned to finish your sentences. Slopism is the movement that takes judgment seriously, precisely because the machine cannot.";
+
 export const metadata = {
   title: "The Slopist Manifesto",
-  description:
-    "The machines have learned to finish your sentences. Slopism is the movement that takes judgment seriously, precisely because the machine cannot.",
+  description: MANIFESTO_DESCRIPTION,
+  authors: [{ name: "SLOPISM", url: "https://slopism.art" }],
   openGraph: {
-    title: "The Slopist Manifesto — SLOPISM",
-    description:
-      "The machines have learned to finish your sentences. Slopism is the movement that takes judgment seriously, precisely because the machine cannot.",
+    type: "article" as const,
+    title: "The Slopist Manifesto",
+    description: MANIFESTO_DESCRIPTION,
     url: "https://slopism.art/manifesto",
     images: [{ url: "/og-manifesto.png" }],
+    publishedTime: "2026-02-16T00:00:00Z",
   },
   twitter: {
-    title: "The Slopist Manifesto — SLOPISM",
-    description:
-      "The machines have learned to finish your sentences. Slopism is the movement that takes judgment seriously, precisely because the machine cannot.",
-    images: ["/og-manifesto.png"],
+    title: "The Slopist Manifesto",
+    description: MANIFESTO_DESCRIPTION,
+    images: ["/og-s.png"],
   },
   alternates: { canonical: "https://slopism.art/manifesto" },
 };
@@ -56,6 +59,72 @@ export default function ManifestoPage() {
 
   return (
     <PageShell>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify({
+            "@context": "https://schema.org",
+            "@type": "Article",
+            headline: "The Slopist Manifesto",
+            description: MANIFESTO_DESCRIPTION,
+            url: "https://slopism.art/manifesto",
+            datePublished: "2026-02-16",
+            publisher: {
+              "@type": "Organization",
+              name: "SLOPISM",
+              url: "https://slopism.art",
+              sameAs: [
+                "https://x.com/slopism_art",
+                "https://bsky.app/profile/slopism.bsky.social",
+                "https://github.com/slopism",
+                "https://github.com/slopism/manifesto",
+                "https://www.instagram.com/slopism.art",
+              ],
+            },
+            author: {
+              "@type": "Person",
+              name: "Juan Cruz Fortunatti",
+              sameAs: [
+                "https://x.com/jcfortunatti",
+                "https://linkedin.com/in/juancfortunatti",
+                "https://instagram.com/ledeluge",
+              ],
+            },
+            mainEntityOfPage: {
+              "@type": "WebPage",
+              "@id": "https://slopism.art/manifesto",
+            },
+            keywords: [
+              "slopism",
+              "slopsism",
+              "manifesto",
+              "AI art",
+              "art movement",
+              "exquisite corpse",
+              "generative art",
+              "human curation",
+              "AI slop",
+              "the art of the unintended sentence",
+              "AI slop backlash",
+              "anti-AI art",
+              "AI art vs human art",
+              "is AI art real art",
+              "dead internet theory",
+              "curator economy",
+              "post-AI art",
+              "digital readymade",
+              "art of selection",
+              "model collapse",
+              "synthetic content",
+              "Neo-Dada",
+              "appropriation art",
+              "found object art",
+              "avant-garde",
+              "avant-garde art",
+            ],
+          }),
+        }}
+      />
       <Header />
 
       {/* Article */}
