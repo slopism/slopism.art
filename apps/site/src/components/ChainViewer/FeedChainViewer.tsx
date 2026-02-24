@@ -30,14 +30,20 @@ type FeedChainViewerProps = {
   onHoverNodeChange?: (nodeId: string | null) => void;
   hoveredNodeId?: string | null;
   charSpeedMs?: number;
+  samplingMode?: SamplingMode;
+  onSamplingModeChange?: (mode: SamplingMode) => void;
 };
 
 export function FeedChainViewer({
   onHoverNodeChange,
   hoveredNodeId,
   charSpeedMs,
+  samplingMode: controlledMode,
+  onSamplingModeChange: controlledSetMode,
 }: FeedChainViewerProps) {
-  const [samplingMode, setSamplingMode] = useState<SamplingMode>("random");
+  const [internalMode, setInternalMode] = useState<SamplingMode>("random");
+  const samplingMode = controlledMode ?? internalMode;
+  const setSamplingMode = controlledSetMode ?? setInternalMode;
   const { data, isLoading, isFetching, skip } = useSampleChain(samplingMode);
   const vote = useVote();
 
@@ -64,16 +70,15 @@ export function FeedChainViewer({
       return;
     }
 
-    vote.mutate(
-      {
-        chainId: data.chainId,
-        nodeIds: data.nodes.map((n) => n.node.id),
-        value: -1,
-      },
-      {
-        onSettled: () => skip(),
-      },
-    );
+    // Capture before clearing
+    const chainId = data.chainId;
+    const nodeIds = data.nodes.map((n) => n.node.id);
+
+    // Immediately transition to loading
+    skip();
+
+    // Fire downvote in background (fire-and-forget)
+    vote.mutate({ chainId, nodeIds, value: -1 });
   }, [data, vote, skip]);
   const hasData = !!data && data.nodes.length > 0;
   const chain = hasData

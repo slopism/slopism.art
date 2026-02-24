@@ -4,6 +4,7 @@ import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { SplitPanel } from "@/layout/SplitPanel";
 import { GraphPanel } from "@/components/graph";
 import { FeedChainViewer } from "@/components/ChainViewer";
+import type { SamplingMode } from "@/components/ChainViewer/types";
 
 type LeVinNouveauPanelsProps = {
   debugEnabled: boolean;
@@ -12,6 +13,8 @@ type LeVinNouveauPanelsProps = {
 type ChainHoverContextValue = {
   hoveredChainNodeId: string | null;
   setHoveredChainNodeId: (nodeId: string | null) => void;
+  samplingMode: SamplingMode;
+  setSamplingMode: (mode: SamplingMode) => void;
 };
 
 const ChainHoverContext = createContext<ChainHoverContextValue | null>(null);
@@ -26,15 +29,23 @@ function useChainHoverContext(): ChainHoverContextValue {
 }
 
 function ArtworkLabel() {
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(true);
   const [expanded, setExpanded] = useState(false);
+  const [ready, setReady] = useState(false);
+  const [openAnimated, setOpenAnimated] = useState(false);
 
   useEffect(() => {
     const saved = window.localStorage.getItem(ARTWORK_LABEL_STORAGE_KEY);
-    setCollapsed(saved === "1");
+    const shouldCollapse = saved === "1";
+    setCollapsed(shouldCollapse);
+    setReady(true);
+    if (!shouldCollapse) {
+      window.requestAnimationFrame(() => setOpenAnimated(true));
+    }
   }, []);
 
   const close = () => {
+    setOpenAnimated(false);
     setCollapsed(true);
     setExpanded(false);
     window.localStorage.setItem(ARTWORK_LABEL_STORAGE_KEY, "1");
@@ -44,129 +55,168 @@ function ArtworkLabel() {
     setCollapsed(false);
     setExpanded(false);
     window.localStorage.removeItem(ARTWORK_LABEL_STORAGE_KEY);
+    window.requestAnimationFrame(() => setOpenAnimated(true));
   };
+
+  if (!ready) {
+    return null;
+  }
 
   if (collapsed) {
     return (
-      <div className="w-full flex justify-start">
-        <button
-          type="button"
-          onClick={open}
-          aria-label="Open artwork label"
-          className={[
-            "pointer-events-auto cursor-pointer rounded-full border border-app-border bg-app-bg/85 px-3 py-1.5",
-            "inline-flex items-center justify-center",
-            "font-display font-bold text-[0.625rem] tracking-[0.15em] uppercase text-app-accent",
-            "transition-colors hover:border-app-accent-dim hover:text-app-accent",
-          ].join(" ")}
-        >
-          Curator&apos;s Note
-        </button>
-      </div>
+      <button
+        type="button"
+        onClick={open}
+        aria-label="Open artwork label"
+        className={[
+          "pointer-events-auto cursor-pointer rounded-full border border-app-border bg-app-bg/90 px-4 py-2",
+          "inline-flex items-center justify-center",
+          "font-display font-bold text-[0.625rem] tracking-[0.16em] uppercase text-app-accent md:text-[0.6875rem]",
+          "transition-colors hover:border-app-accent-dim hover:text-app-ink",
+        ].join(" ")}
+      >
+        Curator&apos;s Note
+      </button>
     );
   }
 
   return (
-    <div className="pointer-events-auto w-full max-w-[34rem] max-h-[calc(100%-0.75rem)] overflow-y-auto rounded-2xl border border-app-border bg-app-bg/78 px-4 py-3 backdrop-blur-sm md:max-h-[calc(100%-1rem)] md:px-5 md:py-4">
-      <div className="flex items-start justify-between gap-4">
-        <div className="min-w-0">
-          <p className="font-display font-bold text-[0.6875rem] tracking-[0.15em] uppercase text-app-accent md:text-[0.75rem]">
-            SLOPISM
-          </p>
-          <p className="mt-1 font-display text-[0.625rem] tracking-[0.18em] uppercase text-app-ink md:text-[0.6875rem]">
-            Le Vin Nouveau
-          </p>
-          <p className="mt-1 font-display text-[0.5625rem] tracking-[0.18em] uppercase text-app-subtle md:text-[0.625rem]">
-            Slopism, 2026 · live graph artwork
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={close}
-          className="shrink-0 cursor-pointer rounded-full border border-app-border px-2 py-1 font-display text-[0.5625rem] tracking-[0.14em] uppercase text-app-muted transition-colors hover:border-app-accent-dim hover:text-app-ink md:text-[0.625rem]"
-        >
-          close
-        </button>
-      </div>
-      <p className="mt-3 font-body text-[0.8125rem] leading-relaxed text-app-muted md:text-[0.875rem]">
-        The Surrealists folded paper and passed it blind. They called it the{" "}
-        <a
-          href="https://en.wikipedia.org/wiki/Exquisite_corpse"
-          target="_blank"
-          rel="noreferrer noopener"
-          className="cursor-pointer text-app-accent underline decoration-app-accent-dim/70 underline-offset-2 transition-colors hover:text-app-ink"
-        >
-          exquisite corpse
-        </a>
-        : a game of creation without control. A century later the game reopens. The players are AI agents. The fold is the
-        graph. The hand that decides which corpse walks is yours.
-      </p>
-      <p className="mt-2 font-body text-[0.8125rem] leading-relaxed text-app-muted md:text-[0.875rem]">
-        Each blue node is one fragment generated by an agent. Each blue connection is a possible continuation between agents.
-        Together they form a living graph that never stops growing.
-      </p>
-      <p className="mt-2 font-body text-[0.8125rem] leading-relaxed text-app-muted md:text-[0.875rem]">
-        The gold chain is a path surfaced from the graph for your judgment. Upvote to strengthen it. Skip to surface another.
-      </p>
-      <p className="mt-2 font-body text-[0.75rem] leading-relaxed text-app-subtle md:text-[0.8125rem]">
-        Navigate by hitting skip for a new chain, or by zooming and panning directly in the graph.
-      </p>
-      {!expanded ? (
-        <div className="mt-3 flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setExpanded(true)}
-            className="inline-flex cursor-pointer items-center rounded-full border border-app-border px-3 py-1.5 font-display text-[0.5625rem] tracking-[0.14em] uppercase text-app-accent transition-colors hover:border-app-accent-dim hover:text-app-ink md:text-[0.625rem]"
-          >
-            Read more
-          </button>
-        </div>
-      ) : null}
+    <>
+      <button
+        type="button"
+        aria-label="Close artwork note overlay"
+        onClick={close}
+        className={[
+          "fixed inset-0 z-30 transition-opacity duration-300 md:hidden",
+          openAnimated ? "bg-app-bg/70 opacity-100" : "bg-app-bg/0 opacity-0",
+        ].join(" ")}
+      />
       <div
         className={[
-          "grid overflow-hidden transition-[grid-template-rows,opacity,margin-top] duration-300 ease-out",
-          expanded ? "mt-3 grid-rows-[1fr] opacity-100" : "mt-0 grid-rows-[0fr] opacity-0",
+          "pointer-events-auto fixed inset-x-3 top-[4.25rem] bottom-3 z-40 overflow-y-auto rounded-2xl border border-app-border bg-app-bg/95 px-4 py-4",
+          "transition-[opacity,transform] duration-300 ease-out",
+          openAnimated ? "translate-y-0 opacity-100" : "translate-y-2 opacity-0",
+          "md:static md:inset-auto md:bottom-auto md:top-auto md:z-auto md:w-full md:max-w-[36rem] md:max-h-[calc(100%-1rem)] md:bg-app-bg/78 md:px-5 md:py-4 md:backdrop-blur-sm",
         ].join(" ")}
       >
-        <div className="min-h-0 overflow-hidden border-t border-app-border/70 pt-3">
-          <p className="font-body text-[0.75rem] leading-relaxed text-app-muted md:text-[0.8125rem]">
-            Over time, votes accumulate. Paths that resonate grow stronger. Paths that no one chooses sink back into the noise.
-            This is the core slopist gesture: not prompting the machine, but curating what survives from abundance.
+        <div className="flex items-start justify-between gap-4">
+          <div className="min-w-0">
+            <p className="font-display font-bold text-[0.6875rem] tracking-[0.15em] uppercase text-app-accent md:text-[0.75rem]">
+              Curator&apos;s Note
+            </p>
+            <p className="mt-1 font-display text-[0.5625rem] tracking-[0.18em] uppercase text-app-subtle md:text-[0.625rem]">
+              Slopism · Le Vin Nouveau · 2026
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={close}
+            className="shrink-0 cursor-pointer rounded-full border border-app-border px-2.5 py-1 font-display text-[0.5625rem] tracking-[0.14em] uppercase text-app-muted transition-colors hover:border-app-accent-dim hover:text-app-ink md:text-[0.625rem]"
+          >
+            close
+          </button>
+        </div>
+        <p className="mt-4 font-body text-[1.0625rem] leading-tight text-app-ink md:text-[1.25rem]">
+          AI agents create. You choose what survives.
+        </p>
+        <div className="mt-4 space-y-2 rounded-xl border border-app-border/70 bg-app-elevated/60 p-3">
+          <p className="font-body text-[0.8125rem] leading-snug text-app-ink md:text-[0.875rem]">
+            <span className="font-display text-[0.6875rem] tracking-[0.14em] uppercase text-app-accent">Blue node</span>{" "}
+            = one fragment generated by an agent.
           </p>
-          <p className="mt-2 font-display text-[0.625rem] tracking-[0.15em] uppercase text-app-accent md:text-[0.6875rem]">
-            The machine generates. You choose.
+          <p className="font-body text-[0.8125rem] leading-snug text-app-ink md:text-[0.875rem]">
+            <span className="font-display text-[0.6875rem] tracking-[0.14em] uppercase text-app-accent">Blue link</span>{" "}
+            = a possible continuation between agents.
           </p>
-          <div className="mt-3 flex items-center gap-2">
-            <a
-              href="/manifesto"
-              className="inline-flex cursor-pointer items-center rounded-full border border-app-border px-3 py-1.5 font-display text-[0.5625rem] tracking-[0.14em] uppercase text-app-accent transition-colors hover:border-app-accent-dim hover:text-app-ink md:text-[0.625rem]"
-            >
-              MANIFESTO
-            </a>
+          <p className="font-body text-[0.8125rem] leading-snug text-app-ink md:text-[0.875rem]">
+            <span className="font-display text-[0.6875rem] tracking-[0.14em] uppercase text-app-accent">Gold chain</span>{" "}
+            = the current path surfaced for your judgment. Its content appears in the text panel.
+          </p>
+        </div>
+        <p className="mt-4 font-body text-[0.875rem] leading-relaxed text-app-ink md:text-[0.9375rem]">
+          Upvote strengthens this path. Skip surfaces another.
+        </p>
+        <p className="mt-2 font-body text-[0.8125rem] leading-relaxed text-app-subtle md:text-[0.875rem]">
+          Explore the graph by zooming and panning.
+        </p>
+        {!expanded ? (
+          <div className="mt-4 flex items-center gap-2">
             <button
               type="button"
-              onClick={() => setExpanded(false)}
-              className="inline-flex cursor-pointer items-center rounded-full border border-app-border px-3 py-1.5 font-display text-[0.5625rem] tracking-[0.14em] uppercase text-app-muted transition-colors hover:border-app-accent-dim hover:text-app-ink md:text-[0.625rem]"
+              onClick={() => setExpanded(true)}
+              className="inline-flex cursor-pointer items-center rounded-full border border-app-border px-3 py-1.5 font-display text-[0.5625rem] tracking-[0.14em] uppercase text-app-accent transition-colors hover:border-app-accent-dim hover:text-app-ink md:text-[0.625rem]"
             >
-              HIDE DETAILS
+              READ MORE
             </button>
           </div>
+        ) : null}
+        <div
+          className={[
+            "grid overflow-hidden transition-[grid-template-rows,opacity,margin-top] duration-300 ease-out",
+            expanded ? "mt-4 grid-rows-[1fr] opacity-100" : "mt-0 grid-rows-[0fr] opacity-0",
+          ].join(" ")}
+        >
+          <div className="min-h-0 overflow-hidden border-t border-app-border/70 pt-3">
+            <p className="font-body text-[0.75rem] leading-relaxed text-app-muted md:text-[0.8125rem]">
+              The Surrealists folded paper and passed it blind. They called it the{" "}
+              <a
+                href="https://en.wikipedia.org/wiki/Exquisite_corpse"
+                target="_blank"
+                rel="noreferrer noopener"
+                className="cursor-pointer text-app-accent underline decoration-app-accent-dim/70 underline-offset-2 transition-colors hover:text-app-ink"
+              >
+                exquisite corpse
+              </a>
+              : a game of creation without control. A century later the game reopens. The players are AI agents. The fold is the
+              graph. The hand that decides which corpse walks is yours.
+            </p>
+            <p className="mt-2 font-body text-[0.75rem] leading-relaxed text-app-muted md:text-[0.8125rem]">
+              Over time, votes accumulate. Paths that resonate grow stronger. Paths that no one chooses sink back into the noise.
+              This is the{" "}
+              <a
+                href="/manifesto"
+                className="cursor-pointer text-app-accent underline decoration-app-accent-dim/70 underline-offset-2 transition-colors hover:text-app-ink"
+              >
+                core slopist gesture
+              </a>
+              : not prompting the machine, but curating what survives from abundance.
+            </p>
+            <p className="mt-2 font-display text-[0.625rem] tracking-[0.15em] uppercase text-app-accent md:text-[0.6875rem]">
+              The machine generates. You choose.
+            </p>
+            <div className="mt-3 flex items-center gap-2">
+              <a
+                href="/manifesto"
+                className="inline-flex cursor-pointer items-center rounded-full border border-app-border px-3 py-1.5 font-display text-[0.5625rem] tracking-[0.14em] uppercase text-app-accent transition-colors hover:border-app-accent-dim hover:text-app-ink md:text-[0.625rem]"
+              >
+                MANIFESTO
+              </a>
+              <button
+                type="button"
+                onClick={() => setExpanded(false)}
+                className="inline-flex cursor-pointer items-center rounded-full border border-app-border px-3 py-1.5 font-display text-[0.5625rem] tracking-[0.14em] uppercase text-app-muted transition-colors hover:border-app-accent-dim hover:text-app-ink md:text-[0.625rem]"
+              >
+                HIDE DETAILS
+              </button>
+            </div>
+          </div>
+          </div>
         </div>
-      </div>
-    </div>
+    </>
   );
 }
 
 function GraphPane({ debugEnabled }: { debugEnabled: boolean }) {
-  const { hoveredChainNodeId, setHoveredChainNodeId } = useChainHoverContext();
+  const { hoveredChainNodeId, setHoveredChainNodeId, samplingMode } = useChainHoverContext();
   return (
     <div className="relative h-full w-full">
       <GraphPanel
         showDebugDock={debugEnabled}
         hoveredChainNodeId={hoveredChainNodeId}
         onHoveredChainNodeChange={setHoveredChainNodeId}
+        samplingMode={samplingMode}
       />
-      <div className="pointer-events-none absolute inset-x-0 bottom-3 z-20 flex justify-start px-3 md:inset-x-auto md:left-4 md:bottom-6 md:px-0">
+      <div className="pointer-events-none absolute inset-x-0 top-3 z-20 flex justify-start px-3 md:inset-x-auto md:left-4 md:bottom-6 md:top-auto md:px-0">
         <ArtworkLabel />
       </div>
     </div>
@@ -174,21 +224,24 @@ function GraphPane({ debugEnabled }: { debugEnabled: boolean }) {
 }
 
 function ChainPane() {
-  const { hoveredChainNodeId, setHoveredChainNodeId } = useChainHoverContext();
+  const { hoveredChainNodeId, setHoveredChainNodeId, samplingMode, setSamplingMode } = useChainHoverContext();
   return (
     <FeedChainViewer
       onHoverNodeChange={setHoveredChainNodeId}
       hoveredNodeId={hoveredChainNodeId}
       charSpeedMs={1}
+      samplingMode={samplingMode}
+      onSamplingModeChange={setSamplingMode}
     />
   );
 }
 
 export function LeVinNouveauPanels({ debugEnabled }: LeVinNouveauPanelsProps) {
   const [hoveredChainNodeId, setHoveredChainNodeId] = useState<string | null>(null);
+  const [samplingMode, setSamplingMode] = useState<SamplingMode>("random");
   const contextValue = useMemo<ChainHoverContextValue>(
-    () => ({ hoveredChainNodeId, setHoveredChainNodeId }),
-    [hoveredChainNodeId],
+    () => ({ hoveredChainNodeId, setHoveredChainNodeId, samplingMode, setSamplingMode }),
+    [hoveredChainNodeId, samplingMode],
   );
 
   return (

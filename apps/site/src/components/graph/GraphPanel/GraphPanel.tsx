@@ -349,12 +349,14 @@ type GraphPanelProps = {
   showDebugDock?: boolean;
   hoveredChainNodeId?: string | null;
   onHoveredChainNodeChange?: (nodeId: string | null) => void;
+  samplingMode?: string;
 };
 
 export function GraphPanel({
   showDebugDock = true,
   hoveredChainNodeId = null,
   onHoveredChainNodeChange,
+  samplingMode = "random",
 }: GraphPanelProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const rendererRef = useRef<GraphRenderer | null>(null);
@@ -382,7 +384,7 @@ export function GraphPanel({
   const topologyLoadedRef = useRef(false);
   const preferencesHydratedRef = useRef(false);
   const { root, fetchChild, fetchRootLayers } = useGraphData();
-  const { data: sampledChain } = useSampleChain("random");
+  const { data: sampledChain } = useSampleChain(samplingMode);
   const chainId = sampledChain?.chainId ?? null;
   const chainRef = chainId
     ?? (sampledChain?.nodes[0]?.node.id
@@ -1045,8 +1047,11 @@ export function GraphPanel({
 
   useEffect(() => {
     const renderer = rendererRef.current;
-    if (!renderer || !chainOverlay) return;
-    if (chainOverlay.positions.length < 2) return;
+    if (!renderer) return;
+    if (!chainOverlay || chainOverlay.positions.length < 2) {
+      renderer.setChainPositions([], []);
+      return;
+    }
     if (!positionsReady) return;
 
     renderer.setChainPositions(chainOverlay.positions, chainOverlay.nodeIds);

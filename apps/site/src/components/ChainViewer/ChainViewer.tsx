@@ -110,7 +110,7 @@ export function ChainViewer({
         {/* Header */}
         <div className="shrink-0 flex items-center justify-between gap-3">
           <p className="font-display text-[0.6875rem] tracking-[0.25em] uppercase text-app-subtle select-none">
-            Current chain
+            Current chain text
           </p>
           {samplingMode && onSamplingModeChange ? (
             <div className="flex items-center gap-1.5">
