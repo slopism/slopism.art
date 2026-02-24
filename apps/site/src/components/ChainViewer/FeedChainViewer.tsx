@@ -1,10 +1,9 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 import { ChainViewer } from "./ChainViewer";
 import { useSampleChain } from "@/hooks/useSampleChain";
 import { useVote } from "@/hooks/useVote";
-import { useTurnstile } from "@/hooks/useTurnstile";
 import type { ChainCandidateResponse } from "@slopism/shared";
 import type { Chain, SamplingMode } from "./types";
 
@@ -41,9 +40,6 @@ export function FeedChainViewer({
   const [samplingMode, setSamplingMode] = useState<SamplingMode>("random");
   const { data, isLoading, isFetching, skip } = useSampleChain(samplingMode);
   const vote = useVote();
-  const turnstileRef = useRef<HTMLDivElement>(null);
-  const { token: turnstileToken, reset: resetTurnstile } =
-    useTurnstile(turnstileRef);
 
   const handleUpvote = useCallback(
     (value: 1 | -1) => {
@@ -53,17 +49,13 @@ export function FeedChainViewer({
           chainId: data.chainId,
           nodeIds: data.nodes.map((n) => n.node.id),
           value,
-          turnstileToken: turnstileToken ?? undefined,
         },
         {
-          onSuccess: () => {
-            resetTurnstile();
-            skip();
-          },
+          onSuccess: () => skip(),
         },
       );
     },
-    [data, vote, turnstileToken, resetTurnstile, skip],
+    [data, vote, skip],
   );
 
   const handleSkip = useCallback(() => {
@@ -77,36 +69,31 @@ export function FeedChainViewer({
         chainId: data.chainId,
         nodeIds: data.nodes.map((n) => n.node.id),
         value: -1,
-        turnstileToken: turnstileToken ?? undefined,
       },
       {
-        onSuccess: () => resetTurnstile(),
         onSettled: () => skip(),
       },
     );
-  }, [data, vote, turnstileToken, resetTurnstile, skip]);
+  }, [data, vote, skip]);
   const hasData = !!data && data.nodes.length > 0;
   const chain = hasData
     ? candidateToChain(data)
     : { id: `pending-${samplingMode}`, nodes: [] };
 
   return (
-    <>
-      <ChainViewer
-        key={chain.id}
-        chain={chain}
-        onVote={handleUpvote}
-        onSkip={handleSkip}
-        votePending={vote.isPending}
-        contentLoading={!hasData || isLoading || isFetching}
-        disableVote={!hasData}
-        samplingMode={samplingMode}
-        onSamplingModeChange={setSamplingMode}
-        onHoverNodeChange={onHoverNodeChange}
-        hoveredNodeId={hoveredNodeId}
-        charSpeedMs={charSpeedMs}
-      />
-      <div ref={turnstileRef} />
-    </>
+    <ChainViewer
+      key={chain.id}
+      chain={chain}
+      onVote={handleUpvote}
+      onSkip={handleSkip}
+      votePending={vote.isPending}
+      contentLoading={!hasData || isLoading || isFetching}
+      disableVote={!hasData}
+      samplingMode={samplingMode}
+      onSamplingModeChange={setSamplingMode}
+      onHoverNodeChange={onHoverNodeChange}
+      hoveredNodeId={hoveredNodeId}
+      charSpeedMs={charSpeedMs}
+    />
   );
 }
