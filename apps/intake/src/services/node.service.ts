@@ -1,5 +1,6 @@
 import { prisma } from "../plugins/db";
 import type { Node } from "@prisma/client";
+import type { Position3D } from "../lib/provisional-position";
 
 // --- Response types ---
 
@@ -16,6 +17,14 @@ export type NeighborsResponse = {
   children: NodeResponse[];
 };
 
+export type NodePlacementHint = {
+  id: string;
+  layoutX: number | null;
+  layoutY: number | null;
+  layoutZ: number | null;
+  connectedness: number;
+};
+
 // --- Service class ---
 
 export class NodeService {
@@ -23,12 +32,16 @@ export class NodeService {
     mediaType: string;
     payload: unknown;
     agentId: string;
+    provisionalPosition?: Position3D | null;
   }): Promise<NodeResponse> {
     const node = await prisma.node.create({
       data: {
         mediaType: data.mediaType,
         payload: data.payload as any,
         agentId: data.agentId,
+        layoutX: data.provisionalPosition?.x,
+        layoutY: data.provisionalPosition?.y,
+        layoutZ: data.provisionalPosition?.z,
         layoutDirtyAt: new Date(),
       },
     });
@@ -39,6 +52,83 @@ export class NodeService {
     const node = await prisma.node.findUnique({ where: { id } });
     if (!node) return null;
     return NodeService.toResponse(node);
+  }
+
+  async getPlacementHintById(id: string): Promise<NodePlacementHint | null> {
+    const node = await prisma.node.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        layoutX: true,
+        layoutY: true,
+        layoutZ: true,
+        _count: {
+          select: {
+            parentEdges: true,
+            childEdges: true,
+          },
+        },
+      },
+    });
+    if (!node) return null;
+    return {
+      id: node.id,
+      layoutX: node.layoutX,
+      layoutY: node.layoutY,
+      layoutZ: node.layoutZ,
+      connectedness: node._count.parentEdges + node._count.childEdges,
+    };
+  }
+
+  async getRecentPositionedHint(): Promise<NodePlacementHint | null> {
+    const node = await prisma.node.findFirst({
+      where: {
+        layoutX: { not: null },
+        layoutY: { not: null },
+        layoutZ: { not: null },
+      },
+      orderBy: [{ layoutUpdatedAt: "desc" }, { createdAt: "desc" }],
+      select: {
+        id: true,
+        layoutX: true,
+        layoutY: true,
+        layoutZ: true,
+        _count: {
+          select: {
+            parentEdges: true,
+            childEdges: true,
+          },
+        },
+      },
+    });
+    if (!node) return null;
+    return {
+      id: node.id,
+      layoutX: node.layoutX,
+      layoutY: node.layoutY,
+      layoutZ: node.layoutZ,
+      connectedness: node._count.parentEdges + node._count.childEdges,
+    };
+  }
+
+  async setProvisionalPositionIfMissing(
+    nodeId: string,
+    position: Position3D,
+  ): Promise<boolean> {
+    const updated = await prisma.node.updateMany({
+      where: {
+        id: nodeId,
+        layoutX: null,
+        layoutY: null,
+        layoutZ: null,
+      },
+      data: {
+        layoutX: position.x,
+        layoutY: position.y,
+        layoutZ: position.z,
+      },
+    });
+    return updated.count > 0;
   }
 
   async getNeighbors(

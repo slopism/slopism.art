@@ -67,8 +67,8 @@ const SAMPLE_CANDIDATE_COUNT = 80;
 const MIN_PREFERRED_CHAIN_LENGTH = 6;
 const QUALITY_FLOOR_RATIO = 0.88;
 
-function pickPreferredCandidate(candidates: ChainCandidate[]): ChainCandidate | null {
-  if (candidates.length === 0) return null;
+function rankPreferredCandidates(candidates: ChainCandidate[]): ChainCandidate[] {
+  if (candidates.length === 0) return [];
   const best = candidates[0];
   const qualityFloor = best.qualityScore * QUALITY_FLOOR_RATIO;
   const nearBest = candidates.filter((candidate) => candidate.qualityScore >= qualityFloor);
@@ -82,7 +82,7 @@ function pickPreferredCandidate(candidates: ChainCandidate[]): ChainCandidate | 
       return b.nodeIds.length - a.nodeIds.length;
     }
     return b.qualityScore - a.qualityScore;
-  })[0] ?? best;
+  });
 }
 
 async function sampleChainInternal(
@@ -117,8 +117,8 @@ async function sampleChainInternal(
     };
   }
 
-  const best = pickPreferredCandidate(candidates);
-  if (!best) {
+  const ranked = rankPreferredCandidates(candidates);
+  if (ranked.length === 0) {
     return {
       nodes: [],
       qualityScore: 0,
@@ -128,13 +128,35 @@ async function sampleChainInternal(
     };
   }
 
+  const topCandidates = ranked.slice(0, 16);
+  const candidateNodeIds = [...new Set(topCandidates.flatMap((candidate) => candidate.nodeIds))];
+  const positionedRows = await prisma.node.findMany({
+    where: {
+      id: { in: candidateNodeIds },
+      layoutX: { not: null },
+      layoutY: { not: null },
+      layoutZ: { not: null },
+    },
+    select: { id: true },
+  });
+  const positionedSet = new Set(positionedRows.map((row) => row.id));
+
+  const selected = topCandidates.find((candidate) => {
+    let positionedCount = 0;
+    for (const id of candidate.nodeIds) {
+      if (positionedSet.has(id)) positionedCount += 1;
+      if (positionedCount >= 2) return true;
+    }
+    return false;
+  }) ?? ranked[0];
+
   const dbNodes = await prisma.node.findMany({
-    where: { id: { in: best.nodeIds } },
+    where: { id: { in: selected.nodeIds } },
     include: { agent: { select: { displayName: true } } },
   });
   const nodeMap = new Map(dbNodes.map((n) => [n.id, n]));
 
-  const nodes: ChainNodeEntry[] = best.nodeIds
+  const nodes: ChainNodeEntry[] = selected.nodeIds
     .map((id, position) => {
       const node = nodeMap.get(id);
       if (!node) return null;
@@ -144,12 +166,12 @@ async function sampleChainInternal(
 
   // Check if chain already materialized
   const existing = await prisma.chain.findUnique({
-    where: { hash: best.hash },
+    where: { hash: selected.hash },
   });
 
   return {
     nodes,
-    qualityScore: best.qualityScore,
+    qualityScore: selected.qualityScore,
     materialized: existing !== null,
     chainId: existing?.id ?? null,
     totalScore: existing?.totalScore ?? null,

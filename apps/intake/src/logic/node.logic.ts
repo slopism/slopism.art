@@ -2,6 +2,7 @@ import { NodeService } from "../services/node.service";
 import { EdgeService } from "../services/edge.service";
 import { NotFoundError, ValidationError, ForbiddenError } from "../errors";
 import { validatePayload } from "@slopism/shared";
+import { estimateFromAnchor, estimateFromPairOrAnchor } from "../lib/provisional-position";
 import {
   decryptClaim,
   computeAid,
@@ -86,11 +87,24 @@ export class NodeLogic {
       );
     }
 
+    const [parentHint, childHint] = await Promise.all([
+      parentNodeId ? this.nodeService.getPlacementHintById(parentNodeId) : Promise.resolve(null),
+      childNodeId ? this.nodeService.getPlacementHintById(childNodeId) : Promise.resolve(null),
+    ]);
+
+    const baseProvisionalPosition = estimateFromPairOrAnchor(parentHint, childHint);
+    const fallbackHint = baseProvisionalPosition
+      ? null
+      : await this.nodeService.getRecentPositionedHint();
+    const provisionalPosition = baseProvisionalPosition
+      ?? estimateFromAnchor(fallbackHint);
+
     // Create the new node
     const node = await this.nodeService.createNode({
       mediaType: data.mediaType,
       payload: data.payload,
       agentId,
+      provisionalPosition,
     });
 
     // Create edges (append: existing→new, prepend: new→existing, splice: both)

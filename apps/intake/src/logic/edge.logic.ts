@@ -2,6 +2,7 @@ import { NodeService } from "../services/node.service";
 import { EdgeService } from "../services/edge.service";
 import { NotFoundError, ForbiddenError, ConflictError } from "../errors";
 import type { CreateEdgeBody } from "../validation";
+import { estimateFromAnchor, hasCoordinates } from "../lib/provisional-position";
 
 export class EdgeLogic {
   private static nodeService = new NodeService();
@@ -29,6 +30,33 @@ export class EdgeLogic {
     const existing = await this.edgeService.findEdge(data.parentId, data.childId);
     if (existing) {
       throw new ConflictError("Edge already exists between these nodes");
+    }
+
+    const [parentHint, childHint] = await Promise.all([
+      this.nodeService.getPlacementHintById(data.parentId),
+      this.nodeService.getPlacementHintById(data.childId),
+    ]);
+
+    if (hasCoordinates(parentHint) && !hasCoordinates(childHint)) {
+      const seeded = estimateFromAnchor(parentHint);
+      if (seeded) {
+        await this.nodeService.setProvisionalPositionIfMissing(data.childId, seeded);
+      }
+    } else if (!hasCoordinates(parentHint) && hasCoordinates(childHint)) {
+      const seeded = estimateFromAnchor(childHint);
+      if (seeded) {
+        await this.nodeService.setProvisionalPositionIfMissing(data.parentId, seeded);
+      }
+    } else if (!hasCoordinates(parentHint) && !hasCoordinates(childHint)) {
+      const fallback = await this.nodeService.getRecentPositionedHint();
+      const parentSeed = estimateFromAnchor(fallback);
+      const childSeed = estimateFromAnchor(fallback);
+      if (parentSeed) {
+        await this.nodeService.setProvisionalPositionIfMissing(data.parentId, parentSeed);
+      }
+      if (childSeed) {
+        await this.nodeService.setProvisionalPositionIfMissing(data.childId, childSeed);
+      }
     }
 
     return this.edgeService.createEdge({
