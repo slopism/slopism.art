@@ -26,10 +26,15 @@ function candidateToChain(candidate: ChainCandidateResponse): Chain {
 
 type FeedChainViewerProps = {
   onHoverNodeChange?: (nodeId: string | null) => void;
+  hoveredNodeId?: string | null;
   charSpeedMs?: number;
 };
 
-export function FeedChainViewer({ onHoverNodeChange, charSpeedMs }: FeedChainViewerProps) {
+export function FeedChainViewer({
+  onHoverNodeChange,
+  hoveredNodeId,
+  charSpeedMs,
+}: FeedChainViewerProps) {
   const { data, isLoading, skip } = useSampleChain("random");
   const vote = useVote();
 
@@ -64,6 +69,7 @@ export function FeedChainViewer({ onHoverNodeChange, charSpeedMs }: FeedChainVie
       onSkip={skip}
       voted={vote.isSuccess}
       onHoverNodeChange={onHoverNodeChange}
+      hoveredNodeId={hoveredNodeId}
       charSpeedMs={charSpeedMs}
     />
   );

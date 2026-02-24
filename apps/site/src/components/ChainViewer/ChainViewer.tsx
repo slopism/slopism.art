@@ -18,6 +18,7 @@ type ChainViewerProps = {
   onSkip?: () => void;
   voted?: boolean;
   onHoverNodeChange?: (nodeId: string | null) => void;
+  hoveredNodeId?: string | null;
   charSpeedMs?: number;
 };
 
@@ -27,6 +28,7 @@ export function ChainViewer({
   onSkip,
   voted,
   onHoverNodeChange,
+  hoveredNodeId = null,
   charSpeedMs,
 }: ChainViewerProps) {
   const [tw, setTw] = useState<TypewriterState>({ nodeIndex: 0, charCount: 0 });
@@ -81,6 +83,8 @@ export function ChainViewer({
     onSkip?.();
   }, [onSkip, setHovered]);
 
+  const activeHoveredNodeId = hoveredNode?.id ?? hoveredNodeId;
+
   return (
     <div className="relative h-full px-6 py-6 md:px-8 md:py-10">
       <div className="flex h-full min-h-0 flex-col">
@@ -102,7 +106,7 @@ export function ChainViewer({
                 <SentenceSpan
                   key={node.id}
                   text={visibleText}
-                  isHovered={hoveredNode?.id === node.id}
+                  isHovered={activeHoveredNodeId === node.id}
                   isTyping={i === tw.nodeIndex}
                   onMouseEnter={() => setHovered(node)}
                 />

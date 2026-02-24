@@ -340,7 +340,14 @@ export class GraphRenderer {
   private rootSpread = 50;
   private focusChainNodeIds = new Set<string>();
   private chainFocusPositions: Array<{ id: string; index: number; x: number; y: number; z: number }> = [];
-  private hoveredChainNodeId: string | null = null;
+  private externalHoveredChainNodeId: string | null = null;
+  private pointerHoveredChainNodeId: string | null = null;
+  private onHoveredChainNodeChange: ((nodeId: string | null) => void) | null = null;
+  private pointerOverCanvas = false;
+  private pointerCanvasX = 0;
+  private pointerCanvasY = 0;
+  private pointerPickVector = new THREE.Vector3();
+  private readonly pointerPickRadiusPx = 18;
   private lastChainSignature: string | null = null;
   private layerVisibility: GraphLayerVisibility = {
     nebula: true,
@@ -391,6 +398,8 @@ export class GraphRenderer {
     this.renderer.setClearColor(0x000000, 0);
     this.renderer.toneMapping = THREE.NoToneMapping;
     this.container.appendChild(this.renderer.domElement);
+    this.renderer.domElement.addEventListener("pointermove", this.handlePointerMove, { passive: true });
+    this.renderer.domElement.addEventListener("pointerleave", this.handlePointerLeave);
 
     this.scene = new THREE.Scene();
 
@@ -1164,6 +1173,7 @@ export class GraphRenderer {
     this.chainTelemetryLayer?.setChainNodes(this.chainFocusPositions);
     this.stellarNodesLayer?.setChainPath(positions);
     this.stellarLinksLayer?.setChainPath(positions);
+    this.updatePointerHoveredChainNodeId();
     this.applyHoveredChainNode();
   }
   setChainTextEntries(
@@ -1201,8 +1211,14 @@ export class GraphRenderer {
   }
 
   setHoveredChainNodeId(nodeId: string | null): void {
-    this.hoveredChainNodeId = nodeId;
+    this.externalHoveredChainNodeId = nodeId;
     this.applyHoveredChainNode();
+  }
+
+  setHoveredChainNodeChangeHandler(
+    handler: ((nodeId: string | null) => void) | null,
+  ): void {
+    this.onHoveredChainNodeChange = handler;
   }
 
   getFocusNodeIds(limit = 6): string[] {
@@ -1321,6 +1337,8 @@ export class GraphRenderer {
     this.cameraController = null;
 
     if (this.renderer) {
+      this.renderer.domElement.removeEventListener("pointermove", this.handlePointerMove);
+      this.renderer.domElement.removeEventListener("pointerleave", this.handlePointerLeave);
       this.renderer.dispose();
       if (this.renderer.domElement.parentElement) {
         this.renderer.domElement.parentElement.removeChild(
@@ -1333,6 +1351,10 @@ export class GraphRenderer {
     this.scene = null;
     this.storedPositions = [];
     this.chainFocusPositions = [];
+    this.externalHoveredChainNodeId = null;
+    this.pointerHoveredChainNodeId = null;
+    this.onHoveredChainNodeChange = null;
+    this.pointerOverCanvas = false;
   }
 
   private applyAllLayerControlState(): void {
@@ -1919,12 +1941,81 @@ export class GraphRenderer {
 
   private applyHoveredChainNode(): void {
     if (!this.chainLayer) return;
-    if (!this.hoveredChainNodeId) {
+    const hoveredNodeId = this.getEffectiveHoveredChainNodeId();
+    if (!hoveredNodeId) {
       this.chainLayer.setHoveredNodeIndex(null);
       return;
     }
-    const hovered = this.chainFocusPositions.find((node) => node.id === this.hoveredChainNodeId);
+    const hovered = this.chainFocusPositions.find((node) => node.id === hoveredNodeId);
     this.chainLayer.setHoveredNodeIndex(hovered ? hovered.index : null);
+  }
+
+  private getEffectiveHoveredChainNodeId(): string | null {
+    return this.externalHoveredChainNodeId ?? this.pointerHoveredChainNodeId;
+  }
+
+  private emitPointerHoverChange(nodeId: string | null): void {
+    this.onHoveredChainNodeChange?.(nodeId);
+  }
+
+  private setPointerHoveredChainNodeId(nodeId: string | null): void {
+    if (this.pointerHoveredChainNodeId === nodeId) return;
+    this.pointerHoveredChainNodeId = nodeId;
+    this.applyHoveredChainNode();
+    this.emitPointerHoverChange(nodeId);
+  }
+
+  private handlePointerMove = (event: PointerEvent): void => {
+    if (!this.renderer) return;
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    this.pointerCanvasX = event.clientX - rect.left;
+    this.pointerCanvasY = event.clientY - rect.top;
+    this.pointerOverCanvas = true;
+    this.updatePointerHoveredChainNodeId();
+  };
+
+  private handlePointerLeave = (): void => {
+    this.pointerOverCanvas = false;
+    this.setPointerHoveredChainNodeId(null);
+  };
+
+  private updatePointerHoveredChainNodeId(): void {
+    if (!this.pointerOverCanvas || !this.renderer || !this.cameraController) {
+      this.setPointerHoveredChainNodeId(null);
+      return;
+    }
+    if (this.chainFocusPositions.length === 0) {
+      this.setPointerHoveredChainNodeId(null);
+      return;
+    }
+
+    const width = this.renderer.domElement.clientWidth;
+    const height = this.renderer.domElement.clientHeight;
+    if (width <= 0 || height <= 0) {
+      this.setPointerHoveredChainNodeId(null);
+      return;
+    }
+
+    const maxDistanceSq = this.pointerPickRadiusPx * this.pointerPickRadiusPx;
+    let bestNodeId: string | null = null;
+    let bestDistanceSq = maxDistanceSq;
+
+    for (const node of this.chainFocusPositions) {
+      this.pointerPickVector.set(node.x, node.y, node.z).project(this.cameraController.camera);
+      if (this.pointerPickVector.z < -1 || this.pointerPickVector.z > 1) continue;
+
+      const sx = (this.pointerPickVector.x * 0.5 + 0.5) * width;
+      const sy = (this.pointerPickVector.y * -0.5 + 0.5) * height;
+      const dx = sx - this.pointerCanvasX;
+      const dy = sy - this.pointerCanvasY;
+      const distanceSq = dx * dx + dy * dy;
+      if (distanceSq <= bestDistanceSq) {
+        bestDistanceSq = distanceSq;
+        bestNodeId = node.id;
+      }
+    }
+
+    this.setPointerHoveredChainNodeId(bestNodeId);
   }
 
   private loop = (): void => {
@@ -1937,6 +2028,9 @@ export class GraphRenderer {
     const now = performance.now();
 
     this.cameraController?.update();
+    if (this.pointerOverCanvas) {
+      this.updatePointerHoveredChainNodeId();
+    }
     const cameraDistance = this.computeCameraDistance();
     const detailOpacity = this.layerVisibility.detail
       ? this.computeDetailOpacity(cameraDistance)

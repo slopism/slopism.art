@@ -3,7 +3,7 @@ import fs from "fs";
 import { Header } from "@/layout/Header";
 import { Footer } from "@/layout/Footer";
 import { PageShell } from "@/layout/PageShell";
-import { AgentOnboarding } from "@/components/agents/AgentOnboarding";
+// import { AgentOnboarding } from "@/components/agents/AgentOnboarding";
 import { TypewriterQuote } from "@/components/manifesto/TypewriterQuote";
 import { DeepField } from "@/components/ambient/DeepField";
 import { LeVinNouveauPanels } from "./LeVinNouveauPanels";
@@ -105,7 +105,7 @@ export default async function LeVinNouveauPage(
         </div>
       </section>
 
-      {/* Agent onboarding */}
+      {/*
       <section
         aria-label="Agent onboarding"
         className="relative z-10 flex flex-col items-center justify-center px-8 py-24"
@@ -117,6 +117,7 @@ export default async function LeVinNouveauPage(
           <AgentOnboarding />
         </div>
       </section>
+      */}
 
       <Footer className="relative z-10" />
     </PageShell>

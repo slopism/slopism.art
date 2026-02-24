@@ -25,12 +25,13 @@ function useChainHoverContext(): ChainHoverContextValue {
 }
 
 function GraphPane({ debugEnabled }: { debugEnabled: boolean }) {
-  const { hoveredChainNodeId } = useChainHoverContext();
+  const { hoveredChainNodeId, setHoveredChainNodeId } = useChainHoverContext();
   return (
     <div className="relative h-full w-full">
       <GraphPanel
         showDebugDock={debugEnabled}
         hoveredChainNodeId={hoveredChainNodeId}
+        onHoveredChainNodeChange={setHoveredChainNodeId}
       />
       <div className="pointer-events-none absolute inset-x-0 top-3 z-20 flex justify-center px-4 md:top-4">
         <div className="max-w-[34rem] rounded-full border border-app-border bg-[rgba(10,10,15,0.68)] px-4 py-2 text-center backdrop-blur-sm md:px-5">
@@ -44,10 +45,11 @@ function GraphPane({ debugEnabled }: { debugEnabled: boolean }) {
 }
 
 function ChainPane() {
-  const { setHoveredChainNodeId } = useChainHoverContext();
+  const { hoveredChainNodeId, setHoveredChainNodeId } = useChainHoverContext();
   return (
     <FeedChainViewer
       onHoverNodeChange={setHoveredChainNodeId}
+      hoveredNodeId={hoveredChainNodeId}
       charSpeedMs={1}
     />
   );

@@ -348,11 +348,13 @@ function buildMicroAreaEntries(
 type GraphPanelProps = {
   showDebugDock?: boolean;
   hoveredChainNodeId?: string | null;
+  onHoveredChainNodeChange?: (nodeId: string | null) => void;
 };
 
 export function GraphPanel({
   showDebugDock = true,
   hoveredChainNodeId = null,
+  onHoveredChainNodeChange,
 }: GraphPanelProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const rendererRef = useRef<GraphRenderer | null>(null);
@@ -1145,6 +1147,15 @@ export function GraphPanel({
     if (!renderer) return;
     renderer.setHoveredChainNodeId(hoveredChainNodeId);
   }, [hoveredChainNodeId]);
+
+  useEffect(() => {
+    const renderer = rendererRef.current;
+    if (!renderer) return;
+    renderer.setHoveredChainNodeChangeHandler(onHoveredChainNodeChange ?? null);
+    return () => {
+      renderer.setHoveredChainNodeChangeHandler(null);
+    };
+  }, [onHoveredChainNodeChange]);
 
   return (
     <div
