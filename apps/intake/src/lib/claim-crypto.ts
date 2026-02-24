@@ -107,7 +107,9 @@ export function decryptClaim(token: string): DecryptedClaim | null {
     const decipher = crypto.createDecipheriv("aes-256-ctr", key, iv);
     const payload = Buffer.concat([decipher.update(encrypted), decipher.final()]);
 
-    const nid = payload.subarray(0, NID_SIZE).toString("utf8");
+    const nidBuf = payload.subarray(0, NID_SIZE);
+    const nullIdx = nidBuf.indexOf(0);
+    const nid = nidBuf.subarray(0, nullIdx === -1 ? NID_SIZE : nullIdx).toString("utf8");
     const aid = Buffer.from(payload.subarray(NID_SIZE, NID_SIZE + AID_SIZE));
     const bid = payload.readUInt32BE(NID_SIZE + AID_SIZE);
     const exp = payload.readUInt32BE(NID_SIZE + AID_SIZE + BID_SIZE);
