@@ -197,13 +197,17 @@ function parseRootLayers(root: OctreeApiResponse | null): RootLayerBundle {
   const topology = topologyRaw
     ? {
       version: topologyRaw.version,
-      bundles: topologyRaw.bundles ?? [],
-      scaffoldPoints: (topologyRaw.scaffoldPoints ?? []).map((point, idx) => ({
-        id: point.id ?? `tp_${idx}`,
-        x: point.x,
-        y: point.y,
-        z: point.z,
-      })),
+      bundles: (topologyRaw.bundles ?? []).filter((b) =>
+        b.path.every((p) => isFiniteCoord(p.x) && isFiniteCoord(p.y) && isFiniteCoord(p.z)),
+      ),
+      scaffoldPoints: (topologyRaw.scaffoldPoints ?? [])
+        .filter((p) => isFiniteCoord(p.x) && isFiniteCoord(p.y) && isFiniteCoord(p.z))
+        .map((point, idx) => ({
+          id: point.id ?? `tp_${idx}`,
+          x: point.x,
+          y: point.y,
+          z: point.z,
+        })),
       totalEdgeWeight: topologyRaw.totalEdgeWeight ?? 0,
     }
     : null;
@@ -215,15 +219,17 @@ function parseRootLayers(root: OctreeApiResponse | null): RootLayerBundle {
       gridSize: topologyHeatRaw.gridSize,
       maxFlux: topologyHeatRaw.maxFlux ?? 0,
       cellCount: topologyHeatRaw.cellCount ?? 0,
-      cells: (topologyHeatRaw.cells ?? []).map((cell, idx) => ({
-        id: cell.id ?? `heat_${idx}`,
-        x: cell.x,
-        y: cell.y,
-        z: cell.z,
-        flux: cell.flux,
-        branchiness: cell.branchiness,
-        curation: cell.curation,
-      })),
+      cells: (topologyHeatRaw.cells ?? [])
+        .filter((c) => isFiniteCoord(c.x) && isFiniteCoord(c.y) && isFiniteCoord(c.z))
+        .map((cell, idx) => ({
+          id: cell.id ?? `heat_${idx}`,
+          x: cell.x,
+          y: cell.y,
+          z: cell.z,
+          flux: cell.flux,
+          branchiness: cell.branchiness,
+          curation: cell.curation,
+        })),
     }
     : null;
   return {
