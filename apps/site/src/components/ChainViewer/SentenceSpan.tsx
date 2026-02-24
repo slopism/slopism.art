@@ -7,7 +7,7 @@ type SentenceSpanProps = {
   isHovered: boolean;
   isTyping: boolean;
   onMouseEnter: () => void;
-  onMouseLeave: () => void;
+  onMouseLeave?: () => void;
 };
 
 export function SentenceSpan({
@@ -20,8 +20,8 @@ export function SentenceSpan({
   return (
     <span
       className={cn(
-        "rounded-sm px-0.5 -mx-0.5 transition-colors duration-150 cursor-default",
-        isHovered && "bg-[rgba(212,168,42,0.07)]",
+        "cursor-default rounded-sm px-0.5 -mx-0.5 transition-colors duration-150",
+        isHovered && "bg-app-accent/18 text-app-ink ring-1 ring-inset ring-app-accent/45",
       )}
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}

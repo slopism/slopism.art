@@ -28,14 +28,26 @@ export function VoteControls({ chainId: _chainId, onSkip, onVote, voted: externa
         size="sm"
         onClick={handleVote}
         disabled={voted}
-        className={cn("gap-1.5", voted && "text-app-accent-dim border-[rgba(212,168,42,0.1)]")}
+        className={cn(
+          "min-h-10 gap-2 px-4 py-2 text-xs tracking-[0.08em]",
+          "md:min-h-0 md:gap-1.5 md:px-3 md:py-1.5 md:text-[0.6875rem] md:tracking-[0.06em]",
+          voted && "text-app-accent-dim border-[rgba(212,168,42,0.1)]",
+        )}
       >
-        <ArrowUp className="h-3.5 w-3.5" />
+        <ArrowUp className="h-4 w-4 md:h-3.5 md:w-3.5" />
         {voted ? "voted" : "upvote"}
       </Button>
-      <Button variant="secondary" size="sm" className="gap-1.5" onClick={onSkip}>
+      <Button
+        variant="secondary"
+        size="sm"
+        className={cn(
+          "min-h-10 gap-2 px-4 py-2 text-xs tracking-[0.08em]",
+          "md:min-h-0 md:gap-1.5 md:px-3 md:py-1.5 md:text-[0.6875rem] md:tracking-[0.06em]",
+        )}
+        onClick={onSkip}
+      >
         skip
-        <SkipForward className="h-3.5 w-3.5" />
+        <SkipForward className="h-4 w-4 md:h-3.5 md:w-3.5" />
       </Button>
     </div>
   );

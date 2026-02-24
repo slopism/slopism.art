@@ -33,12 +33,12 @@ const CHAIN_FOCUS_RATIO = 0.44;
 const CHAIN_FOCUS_MIN_POINTS = 520;
 
 const DEFAULT_CONTROLS: StellarNodesControls = {
-  maxPoints: 7_500,
-  opacity: 0.9,
-  pointScale: 1.0,
+  maxPoints: 12_000,
+  opacity: 0.84,
+  pointScale: 1.5,
   boundaryBoost: 1.35,
-  twinkle: 0.16,
-  giantChance: 0.022,
+  twinkle: 1.2,
+  giantChance: 0.12,
 };
 
 const CONTROL_SCHEMA = [

@@ -20,9 +20,23 @@ function loadManifesto(): ManifestoJson {
 }
 
 export const metadata = {
-  title: "The Slopist Manifesto — SLOPISM",
+  title: "The Slopist Manifesto",
   description:
     "The machines have learned to finish your sentences. Slopism is the movement that takes judgment seriously, precisely because the machine cannot.",
+  openGraph: {
+    title: "The Slopist Manifesto — SLOPISM",
+    description:
+      "The machines have learned to finish your sentences. Slopism is the movement that takes judgment seriously, precisely because the machine cannot.",
+    url: "https://slopism.art/manifesto",
+    images: [{ url: "/og-manifesto.png" }],
+  },
+  twitter: {
+    title: "The Slopist Manifesto — SLOPISM",
+    description:
+      "The machines have learned to finish your sentences. Slopism is the movement that takes judgment seriously, precisely because the machine cannot.",
+    images: ["/og-manifesto.png"],
+  },
+  alternates: { canonical: "https://slopism.art/manifesto" },
 };
 
 const SECTION_ORDER = [

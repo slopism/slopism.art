@@ -17,12 +17,16 @@ const DEFAULT_CHAIN_EDGE_OPACITY = 0.18;
 const pointVertexShader = /* glsl */ `
   uniform float uGlowSize;
   uniform float uPointScale;
+  attribute float aFocus;
   varying float vDist;
+  varying float vFocus;
 
   void main() {
     vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
     vDist = length(mvPos.xyz);
-    gl_PointSize = uGlowSize * (uPointScale / vDist);
+    vFocus = aFocus;
+    float focusSizeBoost = mix(1.0, 1.9, aFocus);
+    gl_PointSize = uGlowSize * (uPointScale / vDist) * focusSizeBoost;
     gl_Position = projectionMatrix * mvPos;
   }
 `;
@@ -32,15 +36,18 @@ const pointFragmentShader = /* glsl */ `
   uniform vec3 uOuterColor;
   uniform float uAlpha;
   varying float vDist;
+  varying float vFocus;
 
   void main() {
     float d = length(gl_PointCoord - 0.5) * 2.0;
     if (d > 1.0) discard;
     float core = pow(smoothstep(1.0, 0.0, d), 2.2);
     float halo = pow(smoothstep(1.0, 0.0, d), 0.72);
-    float alpha = (core * 1.6 + halo * 0.56) * uAlpha;
+    float focusAlphaBoost = mix(1.0, 2.4, vFocus);
+    float alpha = (core * 1.6 + halo * 0.56) * uAlpha * focusAlphaBoost;
     vec3 color = mix(uOuterColor, uInnerColor, clamp(core * 1.18, 0.0, 1.0));
     color = mix(color, vec3(1.0, 0.98, 0.9), core * 0.46);
+    color = mix(color, vec3(1.0, 0.95, 0.74), clamp(vFocus, 0.0, 1.0) * 0.85);
     gl_FragColor = vec4(color * alpha, alpha);
   }
 `;
@@ -52,6 +59,9 @@ export class ChainLayer {
   private edgeLine: THREE.Line | null = null;
   private edgeGeometry: THREE.BufferGeometry | null = null;
   private edgeMaterial: THREE.LineBasicMaterial | null = null;
+  private focusAttribute: THREE.BufferAttribute | null = null;
+  private focusCurrent: Float32Array | null = null;
+  private focusTarget: Float32Array | null = null;
   private pointScale = 400.0;
   private basePointScale = 400.0;
   private visible = true;
@@ -59,6 +69,8 @@ export class ChainLayer {
   private edgeOpacity = DEFAULT_CHAIN_EDGE_OPACITY;
   private pointScaleMultiplier = 1;
   private nodeAlpha = 0.56;
+  private hoveredNodeIndex: number | null = null;
+  private nodeCount = 0;
 
   constructor(private scene: THREE.Scene) {}
 
@@ -106,6 +118,40 @@ export class ChainLayer {
     }
   }
 
+  setHoveredNodeIndex(index: number | null): void {
+    if (index === null || !Number.isFinite(index)) {
+      this.hoveredNodeIndex = null;
+      this.updateFocusTarget();
+      return;
+    }
+    const normalized = Math.round(index);
+    this.hoveredNodeIndex = normalized >= 0 && normalized < this.nodeCount
+      ? normalized
+      : null;
+    this.updateFocusTarget();
+  }
+
+  animate(delta: number): void {
+    if (!this.focusAttribute || !this.focusCurrent || !this.focusTarget) return;
+    const t = Math.min(1, Math.max(0, 1 - Math.exp(-Math.max(0, delta) * 14)));
+    let changed = false;
+    for (let i = 0; i < this.focusCurrent.length; i++) {
+      const from = this.focusCurrent[i];
+      const to = this.focusTarget[i];
+      let next = from + (to - from) * t;
+      if (Math.abs(to - next) <= 0.002) {
+        next = to;
+      }
+      if (Math.abs(next - from) > 1e-6) {
+        this.focusCurrent[i] = next;
+        changed = true;
+      }
+    }
+    if (changed) {
+      this.focusAttribute.needsUpdate = true;
+    }
+  }
+
   /** Update from raw 3D positions (octree/DB path). */
   updateFromPositions(positions: { x: number; y: number; z: number }[]): void {
     if (positions.length === 0) return;
@@ -129,6 +175,11 @@ export class ChainLayer {
       "position",
       new THREE.BufferAttribute(positions, 3),
     );
+    this.nodeCount = count;
+    this.focusCurrent = new Float32Array(count);
+    this.focusTarget = new Float32Array(count);
+    this.focusAttribute = new THREE.BufferAttribute(this.focusCurrent, 1);
+    this.nodeGeometry.setAttribute("aFocus", this.focusAttribute);
 
     this.nodeMaterial = new THREE.ShaderMaterial({
       transparent: true,
@@ -154,6 +205,7 @@ export class ChainLayer {
     this.nodePoints.renderOrder = 10.8;
     this.nodePoints.visible = this.visible;
     this.scene.add(this.nodePoints);
+    this.updateFocusTarget();
 
     // Chain line — simple amber path
     if (count >= 2) {
@@ -187,6 +239,15 @@ export class ChainLayer {
     return THREE.MathUtils.clamp(this.edgeOpacity * 1.18, 0, 1);
   }
 
+  private updateFocusTarget(): void {
+    if (!this.focusTarget) return;
+    this.focusTarget.fill(0);
+    const index = this.hoveredNodeIndex;
+    if (index !== null && index >= 0 && index < this.focusTarget.length) {
+      this.focusTarget[index] = 1;
+    }
+  }
+
   dispose(): void {
     if (this.nodePoints) {
       this.scene.remove(this.nodePoints);
@@ -198,11 +259,16 @@ export class ChainLayer {
     }
     this.nodeGeometry?.dispose();
     this.nodeGeometry = null;
+    this.focusAttribute = null;
+    this.focusCurrent = null;
+    this.focusTarget = null;
     this.nodeMaterial?.dispose();
     this.nodeMaterial = null;
     this.edgeGeometry?.dispose();
     this.edgeGeometry = null;
     this.edgeMaterial?.dispose();
     this.edgeMaterial = null;
+    this.hoveredNodeIndex = null;
+    this.nodeCount = 0;
   }
 }

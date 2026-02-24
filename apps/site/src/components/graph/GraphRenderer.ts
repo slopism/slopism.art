@@ -228,10 +228,10 @@ const DEFAULT_TOPOLOGY_TEXTURE_CONTROLS: TopologyTextureControls = {
 };
 
 const CHAIN_TEXT_PINS_STYLE: TextBillboardStyle = {
-  font: "500 10px 'Space Grotesk', sans-serif",
+  font: "500 11px 'Space Grotesk', sans-serif",
   maxWidthPx: 220,
   maxLines: 3,
-  lineHeight: 12,
+  lineHeight: 13,
   padX: 7,
   padY: 5,
   minWorldHeight: 0.24,
@@ -240,16 +240,14 @@ const CHAIN_TEXT_PINS_STYLE: TextBillboardStyle = {
   offsetX: 0.9,
   offsetY: 0.68,
   renderOrder: 12.6,
-  bg: "rgba(12,18,33,0.50)",
-  border: "rgba(106,177,255,0.42)",
-  text: "rgba(225,241,255,0.96)",
+  text: "rgba(232,228,220,0.98)",
 };
 
 const CHAIN_TEXT_WHISPERS_STYLE: TextBillboardStyle = {
-  font: "500 9px 'Space Mono', monospace",
+  font: "500 10px 'Space Grotesk', sans-serif",
   maxWidthPx: 180,
   maxLines: 2,
-  lineHeight: 11,
+  lineHeight: 12,
   padX: 6,
   padY: 4,
   minWorldHeight: 0.18,
@@ -258,16 +256,14 @@ const CHAIN_TEXT_WHISPERS_STYLE: TextBillboardStyle = {
   offsetX: 0.84,
   offsetY: 0.6,
   renderOrder: 12.1,
-  bg: "rgba(9,15,29,0.38)",
-  border: "rgba(92,153,235,0.30)",
-  text: "rgba(191,222,252,0.90)",
+  text: "rgba(138,134,120,0.92)",
 };
 
 const CHAIN_TEXT_FULL_STYLE: TextBillboardStyle = {
-  font: "500 10px 'Space Grotesk', sans-serif",
+  font: "500 11px 'Space Grotesk', sans-serif",
   maxWidthPx: 320,
   maxLines: 6,
-  lineHeight: 12,
+  lineHeight: 13,
   padX: 8,
   padY: 6,
   minWorldHeight: 0.28,
@@ -276,13 +272,11 @@ const CHAIN_TEXT_FULL_STYLE: TextBillboardStyle = {
   offsetX: 0.95,
   offsetY: 0.72,
   renderOrder: 13.2,
-  bg: "rgba(10,14,26,0.72)",
-  border: "rgba(117,188,255,0.44)",
-  text: "rgba(234,245,255,0.97)",
+  text: "rgba(232,228,220,0.98)",
 };
 
 const AREA_LABEL_MACRO_STYLE: TextBillboardStyle = {
-  font: "600 12px 'Space Mono', monospace",
+  font: "700 12px 'Space Mono', monospace",
   maxWidthPx: 170,
   maxLines: 2,
   lineHeight: 14,
@@ -294,9 +288,7 @@ const AREA_LABEL_MACRO_STYLE: TextBillboardStyle = {
   offsetX: 0.72,
   offsetY: 0.8,
   renderOrder: 11.8,
-  bg: "rgba(9,17,34,0.54)",
-  border: "rgba(109,172,255,0.38)",
-  text: "rgba(219,237,255,0.95)",
+  text: "rgba(212,168,42,0.96)",
 };
 
 const AREA_LABEL_MICRO_STYLE: TextBillboardStyle = {
@@ -312,9 +304,7 @@ const AREA_LABEL_MICRO_STYLE: TextBillboardStyle = {
   offsetX: 0.8,
   offsetY: 0.72,
   renderOrder: 12.2,
-  bg: "rgba(8,15,30,0.46)",
-  border: "rgba(99,158,239,0.30)",
-  text: "rgba(208,230,252,0.92)",
+  text: "rgba(232,228,220,0.92)",
 };
 export class GraphRenderer {
   private renderer: THREE.WebGLRenderer | null = null;
@@ -350,6 +340,7 @@ export class GraphRenderer {
   private rootSpread = 50;
   private focusChainNodeIds = new Set<string>();
   private chainFocusPositions: Array<{ id: string; index: number; x: number; y: number; z: number }> = [];
+  private hoveredChainNodeId: string | null = null;
   private lastChainSignature: string | null = null;
   private layerVisibility: GraphLayerVisibility = {
     nebula: true,
@@ -1173,6 +1164,7 @@ export class GraphRenderer {
     this.chainTelemetryLayer?.setChainNodes(this.chainFocusPositions);
     this.stellarNodesLayer?.setChainPath(positions);
     this.stellarLinksLayer?.setChainPath(positions);
+    this.applyHoveredChainNode();
   }
   setChainTextEntries(
     chainEntries: TextBillboardEntry[],
@@ -1206,6 +1198,11 @@ export class GraphRenderer {
   }
   setFocusScope(chainNodeIds: string[] | null): void {
     this.focusChainNodeIds = new Set(chainNodeIds ?? []);
+  }
+
+  setHoveredChainNodeId(nodeId: string | null): void {
+    this.hoveredChainNodeId = nodeId;
+    this.applyHoveredChainNode();
   }
 
   getFocusNodeIds(limit = 6): string[] {
@@ -1920,6 +1917,16 @@ export class GraphRenderer {
     return { x: sumX * inv, y: sumY * inv, z: sumZ * inv };
   }
 
+  private applyHoveredChainNode(): void {
+    if (!this.chainLayer) return;
+    if (!this.hoveredChainNodeId) {
+      this.chainLayer.setHoveredNodeIndex(null);
+      return;
+    }
+    const hovered = this.chainFocusPositions.find((node) => node.id === this.hoveredChainNodeId);
+    this.chainLayer.setHoveredNodeIndex(hovered ? hovered.index : null);
+  }
+
   private loop = (): void => {
     if (!this.renderer) return;
 
@@ -1955,6 +1962,7 @@ export class GraphRenderer {
       this.areaLabelsMicroLayer?.updateForCamera(this.cameraController.camera, zoomLevel);
     }
     this.nebulaLayer?.animate(delta);
+    this.chainLayer?.animate(delta);
     this.detailLayer?.animate(delta);
     this.topologyTextureLayer?.animate(delta);
     this.topologyVolumeLayer?.animate(delta);

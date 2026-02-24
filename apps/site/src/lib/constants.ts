@@ -8,8 +8,8 @@ export const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_BASE_URL ?? "https://slopism.art";
 
 export const SOCIAL_LINKS = {
-  twitter: "https://x.com/ledeluge",
-  bluesky: "https://bsky.app/profile/ledeluge.bsky.social",
+  twitter: "https://x.com/slopism_art",
+  bluesky: "https://bsky.app/profile/slopism.bsky.social",
   github: "https://github.com/slopism",
   author: "https://ledeluge.me",
 } as const;

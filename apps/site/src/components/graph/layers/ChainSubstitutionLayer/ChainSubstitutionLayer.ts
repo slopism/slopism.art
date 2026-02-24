@@ -44,7 +44,7 @@ const CONTROL_PANEL_ID = "chainSubstitutions";
 const DEFAULT_CONTROLS: SubstitutionControls = {
   strictOnly: false,
   showLinks: true,
-  lineOpacity: 0.34,
+  lineOpacity: 0.31,
   hopDepth: 1,
   maxPoints: 60_000,
   opacity: 0.9,

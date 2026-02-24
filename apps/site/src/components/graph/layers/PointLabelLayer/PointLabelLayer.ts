@@ -14,8 +14,6 @@ type LabelStyle = {
   offsetX: number;
   offsetY: number;
   renderOrder: number;
-  bg: string;
-  border: string;
   text: string;
 };
 
@@ -30,10 +28,10 @@ export type PointLabel = {
 
 const DEFAULT_MAX_LABELS = 8;
 const NODE_STYLE: LabelStyle = {
-  font: "500 10px 'Space Grotesk', sans-serif",
+  font: "500 11px 'Space Grotesk', sans-serif",
   maxWidthPx: 150,
   maxLines: 4,
-  lineHeight: 12,
+  lineHeight: 13,
   padX: 7,
   padY: 5,
   minWorldHeight: 0.22,
@@ -42,9 +40,7 @@ const NODE_STYLE: LabelStyle = {
   offsetX: 0.95,
   offsetY: 0.72,
   renderOrder: 12,
-  bg: "rgba(10,10,15,0.30)",
-  border: "rgba(31,31,42,0.34)",
-  text: "rgba(232,228,220,0.88)",
+  text: "rgba(232,228,220,0.94)",
 } as const;
 
 const CLUSTER_STYLE: LabelStyle = {
@@ -60,9 +56,7 @@ const CLUSTER_STYLE: LabelStyle = {
   offsetX: 0.8,
   offsetY: 0.9,
   renderOrder: 9,
-  bg: "rgba(10,10,15,0.5)",
-  border: "rgba(31,31,42,0.5)",
-  text: "rgba(232,228,220,0.94)",
+  text: "rgba(212,168,42,0.96)",
 } as const;
 
 function clampText(text: string): string {
@@ -142,21 +136,22 @@ function buildLabelSprite(text: string, kind: LabelKind): THREE.Sprite {
   const lines = wrapTextLines(ctx, text, style.maxWidthPx, style.maxLines);
   const measured = lines.map((line) => Math.ceil(ctx.measureText(line).width));
   const maxTextWidth = measured.reduce((a, b) => Math.max(a, b), 1);
-  canvas.width = Math.min(
+  const width = Math.min(
     style.maxWidthPx + style.padX * 2,
     maxTextWidth + style.padX * 2,
   );
-  canvas.height = lines.length * style.lineHeight + style.padY * 2;
+  const height = lines.length * style.lineHeight + style.padY * 2;
+  const pixelRatio = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
+  canvas.width = Math.max(1, Math.round(width * pixelRatio));
+  canvas.height = Math.max(1, Math.round(height * pixelRatio));
 
   const draw = canvas.getContext("2d");
   if (draw) {
+    draw.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
     draw.font = style.font;
-    draw.fillStyle = style.bg;
-    draw.fillRect(0, 0, canvas.width, canvas.height);
-    draw.strokeStyle = style.border;
-    draw.lineWidth = 1;
-    draw.strokeRect(0.5, 0.5, canvas.width - 1, canvas.height - 1);
     draw.fillStyle = style.text;
+    draw.shadowColor = "rgba(0, 0, 0, 0.56)";
+    draw.shadowBlur = 2;
     draw.textBaseline = "top";
     for (let i = 0; i < lines.length; i++) {
       draw.fillText(lines[i], style.padX, style.padY + i * style.lineHeight);
@@ -179,7 +174,7 @@ function buildLabelSprite(text: string, kind: LabelKind): THREE.Sprite {
   sprite.userData = {
     kind,
     text,
-    aspect: canvas.width / canvas.height,
+    aspect: width / height,
     anchor: new THREE.Vector3(0, 0, 0),
   };
   sprite.renderOrder = style.renderOrder;

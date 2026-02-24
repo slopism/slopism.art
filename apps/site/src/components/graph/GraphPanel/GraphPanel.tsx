@@ -345,7 +345,15 @@ function buildMicroAreaEntries(
   });
 }
 
-export function GraphPanel() {
+type GraphPanelProps = {
+  showDebugDock?: boolean;
+  hoveredChainNodeId?: string | null;
+};
+
+export function GraphPanel({
+  showDebugDock = true,
+  hoveredChainNodeId = null,
+}: GraphPanelProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const rendererRef = useRef<GraphRenderer | null>(null);
   const cellCacheRef = useRef<Map<string, OctreeCell>>(new Map());
@@ -1132,26 +1140,34 @@ export function GraphPanel() {
     renderer.setFocusLabels(pointLabels ?? []);
   }, [pointLabels]);
 
+  useEffect(() => {
+    const renderer = rendererRef.current;
+    if (!renderer) return;
+    renderer.setHoveredChainNodeId(hoveredChainNodeId);
+  }, [hoveredChainNodeId]);
+
   return (
     <div
       className="relative w-full h-full"
       aria-label="Graph visualization"
     >
       <div ref={containerRef} className="w-full h-full" />
-      <GraphTelemetryDock
-        telemetry={telemetry}
-        chainId={chainRef}
-        chainNodeCount={chainNodeCount}
-        nodeTelemetry={chainTelemetry}
-        layerVisibility={layerVisibility}
-        layerControlPanels={layerControlPanels}
-        layerControlValues={layerControlValues}
-        activeTab={activeDockTab}
-        onTabChange={setActiveDockTab}
-        onToggleLayer={onToggleLayer}
-        onLayerControlChange={onLayerControlChange}
-        onResetPanel={onResetPanel}
-      />
+      {showDebugDock ? (
+        <GraphTelemetryDock
+          telemetry={telemetry}
+          chainId={chainRef}
+          chainNodeCount={chainNodeCount}
+          nodeTelemetry={chainTelemetry}
+          layerVisibility={layerVisibility}
+          layerControlPanels={layerControlPanels}
+          layerControlValues={layerControlValues}
+          activeTab={activeDockTab}
+          onTabChange={setActiveDockTab}
+          onToggleLayer={onToggleLayer}
+          onLayerControlChange={onLayerControlChange}
+          onResetPanel={onResetPanel}
+        />
+      ) : null}
     </div>
   );
 }

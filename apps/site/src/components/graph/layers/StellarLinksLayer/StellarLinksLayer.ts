@@ -18,12 +18,12 @@ type StellarLinksControls = {
 const CONTROL_PANEL_ID = "stellarLinks";
 
 const DEFAULT_CONTROLS: StellarLinksControls = {
-  opacity: 0.3,
-  maxBundleSegments: 5_000,
-  bundleWeightMin: 0.012,
-  maxLocalSegments: 8_400,
-  localNodeBudget: 5_400,
-  localDistanceMul: 1.0,
+  opacity: 0.23,
+  maxBundleSegments: 12_000,
+  bundleWeightMin: 0.00,
+  maxLocalSegments: 20_000,
+  localNodeBudget: 6_200,
+  localDistanceMul: 1.1,
   localEnabled: true,
   goldMix: 0.08,
 };

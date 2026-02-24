@@ -21,11 +21,11 @@ export const MAX_CONTOUR_POSITIONS = 2_400;
 export const OCTREE_SSE_THRESHOLD = 200;
 
 export const DEFAULT_LAYER_VISIBILITY: GraphLayerVisibility = {
-  nebula: true,
+  nebula: false,
   chain: true,
-  detail: true,
-  labels: true,
-  nodeTelemetry: true,
+  detail: false,
+  labels: false,
+  nodeTelemetry: false,
   contour: false,
   topologyTexture: false,
   topologyVolume: false,
@@ -40,8 +40,8 @@ export const DEFAULT_LAYER_VISIBILITY: GraphLayerVisibility = {
   areaLabelsMicro: true,
   octreeSectionPoints: false,
   octreeSectionEdges: false,
-  stellarNodes: false,
-  stellarLinks: false,
+  stellarNodes: true,
+  stellarLinks: true,
 };
 
 export type GraphDebugWindow = Window & {

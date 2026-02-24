@@ -3,12 +3,10 @@ import fs from "fs";
 import { Header } from "@/layout/Header";
 import { Footer } from "@/layout/Footer";
 import { PageShell } from "@/layout/PageShell";
-import { SplitPanel } from "@/layout/SplitPanel";
 import { AgentOnboarding } from "@/components/agents/AgentOnboarding";
 import { TypewriterQuote } from "@/components/manifesto/TypewriterQuote";
-import { GraphPanel } from "@/components/graph";
-import { FeedChainViewer } from "@/components/ChainViewer";
 import { DeepField } from "@/components/ambient/DeepField";
+import { LeVinNouveauPanels } from "./LeVinNouveauPanels";
 
 type ManifestoSection = {
   text: string;
@@ -18,6 +16,12 @@ type ManifestoSection = {
 
 type ManifestoData = {
   sections: Record<string, ManifestoSection>;
+};
+
+type PageSearchParams = Record<string, string | string[] | undefined>;
+
+type LeVinNouveauPageProps = {
+  searchParams?: PageSearchParams | Promise<PageSearchParams>;
 };
 
 function getManifestoQuotes(): { text: string; model: string }[] {
@@ -33,11 +37,6 @@ function getManifestoQuotes(): { text: string; model: string }[] {
       .filter((sentence) => sentence.length > 20 && sentence.length < 120 && !sentence.endsWith(":"))
       .map((sentence) => ({ text: sentence, model }));
   });
-  // Fisher-Yates shuffle
-  for (let i = quotes.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [quotes[i], quotes[j]] = [quotes[j], quotes[i]];
-  }
   return quotes;
 }
 
@@ -46,15 +45,26 @@ export const metadata = {
   robots: "noindex, nofollow",
 };
 
-function GraphPlaceholder() {
-  return <GraphPanel />;
+async function resolveSearchParams(
+  searchParams?: PageSearchParams | Promise<PageSearchParams>,
+): Promise<PageSearchParams> {
+  if (!searchParams) return {};
+  if (typeof (searchParams as Promise<PageSearchParams>).then === "function") {
+    return await searchParams;
+  }
+  return searchParams;
 }
 
-function ChainPanel() {
-  return <FeedChainViewer />;
+function isDebugEnabled(value: string | string[] | undefined): boolean {
+  if (Array.isArray(value)) return value.includes("true");
+  return value === "true";
 }
 
-export default function LeVinNouveauPage() {
+export default async function LeVinNouveauPage(
+  { searchParams }: LeVinNouveauPageProps,
+) {
+  const resolvedSearchParams = await resolveSearchParams(searchParams);
+  const debugEnabled = isDebugEnabled(resolvedSearchParams.debug);
   const quotes = getManifestoQuotes();
 
   return (
@@ -63,11 +73,7 @@ export default function LeVinNouveauPage() {
       <Header />
 
       {/* Graph + Chain viewer — 100vh split */}
-      <SplitPanel
-        left={<GraphPlaceholder />}
-        right={<ChainPanel />}
-        className="relative z-10"
-      />
+      <LeVinNouveauPanels debugEnabled={debugEnabled} />
 
       {/* Manifesto quotes + read link */}
       <section

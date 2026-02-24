@@ -27,8 +27,6 @@ export type TextBillboardStyle = {
   offsetX: number;
   offsetY: number;
   renderOrder: number;
-  bg: string;
-  border: string;
   text: string;
 };
 
@@ -338,18 +336,19 @@ function buildSprite(text: string, style: TextBillboardStyle): THREE.Sprite {
   ctx.font = style.font;
   const lines = wrapLines(ctx, text, style.maxWidthPx, style.maxLines);
   const textWidth = Math.max(1, ...lines.map((line) => Math.ceil(ctx.measureText(line).width)));
-  canvas.width = Math.min(style.maxWidthPx + style.padX * 2, textWidth + style.padX * 2);
-  canvas.height = lines.length * style.lineHeight + style.padY * 2;
+  const width = Math.min(style.maxWidthPx + style.padX * 2, textWidth + style.padX * 2);
+  const height = lines.length * style.lineHeight + style.padY * 2;
+  const pixelRatio = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
+  canvas.width = Math.max(1, Math.round(width * pixelRatio));
+  canvas.height = Math.max(1, Math.round(height * pixelRatio));
 
   const draw = canvas.getContext("2d");
   if (draw) {
+    draw.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
     draw.font = style.font;
-    draw.fillStyle = style.bg;
-    draw.fillRect(0, 0, canvas.width, canvas.height);
-    draw.strokeStyle = style.border;
-    draw.lineWidth = 1;
-    draw.strokeRect(0.5, 0.5, canvas.width - 1, canvas.height - 1);
     draw.fillStyle = style.text;
+    draw.shadowColor = "rgba(0, 0, 0, 0.5)";
+    draw.shadowBlur = 2;
     draw.textBaseline = "top";
     for (let i = 0; i < lines.length; i++) {
       draw.fillText(lines[i], style.padX, style.padY + i * style.lineHeight);
@@ -369,7 +368,7 @@ function buildSprite(text: string, style: TextBillboardStyle): THREE.Sprite {
   sprite.renderOrder = style.renderOrder;
   sprite.userData = {
     text,
-    aspect: canvas.width / canvas.height,
+    aspect: width / height,
     anchor: new THREE.Vector3(0, 0, 0),
   };
   return sprite;

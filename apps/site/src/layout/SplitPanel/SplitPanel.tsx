@@ -10,18 +10,18 @@ export function SplitPanel({ left, right, className }: SplitPanelProps) {
   return (
     <div
       className={cn(
-        "flex h-screen w-full",
-        "pt-[3.75rem]", // offset for fixed header
+        // Keep the split region fully within viewport under the fixed header.
+        "mt-[3.75rem] flex h-[calc(100svh-3.75rem)] w-full flex-col md:flex-row",
         className,
       )}
     >
       {/* Left panel — graph */}
-      <div className="flex-1 relative overflow-hidden">
+      <div className="relative h-[30svh] min-h-[220px] overflow-hidden md:h-auto md:flex-1">
         {left}
       </div>
 
       {/* Right panel — chain viewer */}
-      <div className="w-full max-w-[480px] flex-shrink-0 overflow-y-auto">
+      <div className="min-h-0 flex-1 overflow-hidden md:w-full md:max-w-[480px] md:flex-shrink-0">
         {right}
       </div>
     </div>
