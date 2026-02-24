@@ -39,7 +39,7 @@ export function FeedChainViewer({
   charSpeedMs,
 }: FeedChainViewerProps) {
   const [samplingMode, setSamplingMode] = useState<SamplingMode>("random");
-  const { data, isLoading, skip } = useSampleChain(samplingMode);
+  const { data, isLoading, isFetching, skip } = useSampleChain(samplingMode);
   const vote = useVote();
   const turnstileRef = useRef<HTMLDivElement>(null);
   const { token: turnstileToken, reset: resetTurnstile } =
@@ -93,11 +93,12 @@ export function FeedChainViewer({
   return (
     <>
       <ChainViewer
+        key={chain.id}
         chain={chain}
         onVote={handleUpvote}
         onSkip={handleSkip}
         votePending={vote.isPending}
-        contentLoading={!hasData || isLoading}
+        contentLoading={!hasData || isLoading || isFetching}
         disableVote={!hasData}
         samplingMode={samplingMode}
         onSamplingModeChange={setSamplingMode}
