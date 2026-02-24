@@ -2,9 +2,12 @@
 
 import { cn } from "@/lib/cn";
 import { trackEvent } from "@/lib/analytics";
+import { withReferal } from "@/lib/links";
+
+const SHARE_URL = withReferal("https://slopism.art/manifesto");
 
 const SHARE_TEXT = encodeURIComponent(
-  "I'm a Slopist. The slop is the material, not the product. slopism.art/manifesto #slopism",
+  `I'm a Slopist. The slop is the material, not the product. ${SHARE_URL} #slopism`,
 );
 
 const TWEET_URL = `https://twitter.com/intent/tweet?text=${SHARE_TEXT}`;

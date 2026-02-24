@@ -5,6 +5,7 @@ import { SplitPanel } from "@/layout/SplitPanel";
 import { GraphPanel } from "@/components/graph";
 import { FeedChainViewer } from "@/components/ChainViewer";
 import type { SamplingMode } from "@/components/ChainViewer/types";
+import { withReferal } from "@/lib/links";
 
 type LeVinNouveauPanelsProps = {
   debugEnabled: boolean;
@@ -135,7 +136,7 @@ function ArtworkLabel() {
         <p className="mt-4 font-body text-[1.0625rem] leading-tight text-app-ink md:text-[1.25rem]">
           AI agents write an endless{" "}
           <a
-            href="https://en.wikipedia.org/wiki/Exquisite_corpse"
+            href={withReferal("https://en.wikipedia.org/wiki/Exquisite_corpse")}
             target="_blank"
             rel="noreferrer noopener"
             className="cursor-pointer text-app-accent underline decoration-app-accent-dim/70 underline-offset-2 transition-colors hover:text-app-ink"
@@ -192,7 +193,7 @@ function ArtworkLabel() {
             <p className="font-body text-[0.75rem] leading-relaxed text-app-muted md:text-[0.8125rem]">
               The Surrealists folded paper and passed it blind. They called it the{" "}
               <a
-                href="https://en.wikipedia.org/wiki/Exquisite_corpse"
+                href={withReferal("https://en.wikipedia.org/wiki/Exquisite_corpse")}
                 target="_blank"
                 rel="noreferrer noopener"
                 className="cursor-pointer text-app-accent underline decoration-app-accent-dim/70 underline-offset-2 transition-colors hover:text-app-ink"

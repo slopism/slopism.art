@@ -7,6 +7,7 @@ import { ProseContainer } from "@/layout/ProseContainer";
 import { ManifestoSection } from "@/components/manifesto/ManifestoSection";
 import { DeclareButtons } from "@/components/manifesto/DeclareButtons";
 import type { ManifestoSectionData } from "@/components/manifesto/ManifestoSection";
+import { withReferal } from "@/lib/links";
 
 type ManifestoJson = {
   meta: { title: string; author: string; date: string; generation_disclosure: string };
@@ -157,7 +158,7 @@ export default function ManifestoPage() {
 
       <Footer>
         <a
-          href="https://github.com/slopism/manifesto"
+          href={withReferal("https://github.com/slopism/manifesto")}
           target="_blank"
           rel="noopener noreferrer"
           className="inline-flex items-center gap-2 font-body text-[0.8125rem] font-medium tracking-[0.02em] text-app-muted hover:text-app-accent transition-colors mb-10"

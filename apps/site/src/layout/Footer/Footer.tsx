@@ -1,5 +1,6 @@
 import { cn } from "@/lib/cn";
 import { SOCIAL_LINKS } from "@/lib/constants";
+import { withReferal } from "@/lib/links";
 
 type SocialLinkProps = {
   href: string;
@@ -10,7 +11,7 @@ type SocialLinkProps = {
 function SocialLink({ href, label, children }: SocialLinkProps) {
   return (
     <a
-      href={href}
+      href={withReferal(href)}
       target="_blank"
       rel="noopener noreferrer"
       aria-label={label}
