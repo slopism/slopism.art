@@ -67,23 +67,25 @@ export function simulateSubgraph(
     .id((d: SimNode) => d.id)
     .strength((l: any) => 0.1 + 0.9 * (l.creditScore / maxCredit));
 
-  // Repulsion: lighter nodes get pushed more
-  const chargeForce = forceManyBody<SimNode>().strength(-30);
+  // Repulsion: moderate, scales inversely with sqrt(mass)
+  // so heavy (well-connected) nodes repel less aggressively
+  const chargeForce = forceManyBody<SimNode>()
+    .strength((d: any) => -3 / Math.sqrt(d.mass || 1));
 
-  // Gravity toward centroid
-  const centerForce = forceCenter<SimNode>(cx, cy, cz).strength(0.05);
+  // Gravity toward centroid — strong enough to prevent any node from escaping
+  const centerForce = forceCenter<SimNode>(cx, cy, cz).strength(0.5);
 
   const sim = forceSimulation<SimNode>(simNodes, 3)
     .force("link", linkForce as any)
     .force("charge", chargeForce as any)
     .force("center", centerForce as any)
-    .velocityDecay(0.2)
+    .velocityDecay(0.6)
     .alphaDecay(0.02)
     .stop();
 
   // Mass-proportional damping: heavy nodes settle faster (design invariant).
-  // Base velocityDecay is lower (0.2); the rest comes from mass scaling.
-  const MASS_DAMPING = 0.3;
+  // Base velocityDecay is high (0.6); supplemental mass damping is light.
+  const MASS_DAMPING = 0.15;
   const maxMass = Math.max(1, ...simNodes.map((n) => n.mass));
 
   // Run iterations, check for early convergence

@@ -130,12 +130,13 @@ async function sampleChainInternal(
 
   const topCandidates = ranked.slice(0, 16);
   const candidateNodeIds = [...new Set(topCandidates.flatMap((candidate) => candidate.nodeIds))];
+  const COORD_MAX = 1e4;
   const positionedRows = await prisma.node.findMany({
     where: {
       id: { in: candidateNodeIds },
-      layoutX: { not: null },
-      layoutY: { not: null },
-      layoutZ: { not: null },
+      layoutX: { not: null, gt: -COORD_MAX, lt: COORD_MAX },
+      layoutY: { not: null, gt: -COORD_MAX, lt: COORD_MAX },
+      layoutZ: { not: null, gt: -COORD_MAX, lt: COORD_MAX },
     },
     select: { id: true },
   });
