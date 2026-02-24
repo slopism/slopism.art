@@ -25,7 +25,8 @@ export async function rateLimit(
     }
     const remaining = Math.max(0, limit - count);
     if (count > limit) {
-      throw new TooManyRequestsError();
+      const ttl = await redis.ttl(key);
+      throw new TooManyRequestsError(ttl > 0 ? ttl : windowSeconds);
     }
     return { allowed: true, remaining, resetSeconds: windowSeconds };
   } catch (err) {
@@ -48,7 +49,8 @@ export async function reserveRateLimit(
   try {
     const result = await redis.set(key, "1", "EX", windowSeconds, "NX");
     if (result !== "OK") {
-      throw new TooManyRequestsError();
+      const ttl = await redis.ttl(key);
+      throw new TooManyRequestsError(ttl > 0 ? ttl : windowSeconds);
     }
     return { allowed: true, resetSeconds: windowSeconds };
   } catch (err) {

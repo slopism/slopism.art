@@ -33,8 +33,12 @@ export class ConflictError extends Error {
 }
 
 export class TooManyRequestsError extends Error {
-  constructor(message = "Too many requests") {
+  public retryAfter: string;
+  constructor(retryAfterSeconds: number, message = "Too many requests") {
     super(message);
+    this.retryAfter = new Date(
+      Date.now() + retryAfterSeconds * 1000
+    ).toISOString();
   }
 }
 
@@ -67,7 +71,8 @@ export function errorHandler(
     return;
   }
   if (err instanceof TooManyRequestsError) {
-    res.status(429).json({ error: err.message });
+    res.setHeader("Retry-After", err.retryAfter);
+    res.status(429).json({ error: err.message, retryAfter: err.retryAfter });
     return;
   }
   console.error("Unhandled error:", err);

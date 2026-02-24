@@ -71,7 +71,11 @@ export default async function LeVinNouveauPage(
   return (
     <PageShell ambient>
       <DeepField />
-      <Header showBack={false} />
+      <Header showBack={false}>
+        <p className="max-w-[13rem] text-right font-display text-[0.5rem] tracking-[0.1em] uppercase text-app-subtle md:hidden">
+          Come back tomorrow. The graph will be completely different.
+        </p>
+      </Header>
 
       {/* Graph + Chain viewer — 100vh split */}
       <LeVinNouveauPanels debugEnabled={debugEnabled} />

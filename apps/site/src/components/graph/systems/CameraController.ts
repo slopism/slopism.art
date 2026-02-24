@@ -2,6 +2,20 @@ import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import type { FrustumTest } from "./OctreeTraversal";
 
+type FocusWindow = {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+};
+
+const FULL_FOCUS_WINDOW: FocusWindow = {
+  x0: 0,
+  y0: 0,
+  x1: 1,
+  y1: 1,
+};
+
 /**
  * Camera controller wrapping Three.js OrbitControls.
  * Provides orbit, pan, zoom for 3D navigation.
@@ -20,6 +34,9 @@ export class CameraController {
   private readonly projScreenMatrix = new THREE.Matrix4();
   private readonly toCenter = new THREE.Vector3();
   private readonly forward = new THREE.Vector3();
+  private viewWidth = 1;
+  private viewHeight = 1;
+  private focusWindow: FocusWindow = { ...FULL_FOCUS_WINDOW };
   private readonly onControlStart = () => {
     this.userInteracting = true;
     this.panTween = null;
@@ -58,6 +75,9 @@ export class CameraController {
     this.controls.addEventListener("start", this.onControlStart);
     this.controls.addEventListener("end", this.onControlEnd);
     this.domElement.addEventListener("wheel", this.onWheel, { passive: true });
+    this.viewWidth = Math.max(1, Math.round(domElement.clientWidth));
+    this.viewHeight = Math.max(1, Math.round(domElement.clientHeight));
+    this.applyFocusWindowProjection();
   }
 
   /**
@@ -326,8 +346,15 @@ export class CameraController {
   }
 
   resize(width: number, height: number): void {
-    this.camera.aspect = width / height;
-    this.camera.updateProjectionMatrix();
+    this.viewWidth = Math.max(1, Math.round(width));
+    this.viewHeight = Math.max(1, Math.round(height));
+    this.camera.aspect = this.viewWidth / this.viewHeight;
+    this.applyFocusWindowProjection();
+  }
+
+  setFocusWindow(window: FocusWindow | null): void {
+    this.focusWindow = this.normalizeFocusWindow(window);
+    this.applyFocusWindowProjection();
   }
 
   dispose(): void {
@@ -351,5 +378,54 @@ export class CameraController {
     if (t >= 1) {
       this.panTween = null;
     }
+  }
+
+  private normalizeFocusWindow(window: FocusWindow | null): FocusWindow {
+    if (!window) return { ...FULL_FOCUS_WINDOW };
+
+    const x0 = THREE.MathUtils.clamp(window.x0, 0, 1);
+    const y0 = THREE.MathUtils.clamp(window.y0, 0, 1);
+    const x1 = THREE.MathUtils.clamp(window.x1, 0, 1);
+    const y1 = THREE.MathUtils.clamp(window.y1, 0, 1);
+    const minWidth = 0.1;
+    const minHeight = 0.1;
+
+    const nx0 = Math.min(x0, x1 - minWidth);
+    const ny0 = Math.min(y0, y1 - minHeight);
+    const nx1 = Math.max(x1, nx0 + minWidth);
+    const ny1 = Math.max(y1, ny0 + minHeight);
+
+    return {
+      x0: THREE.MathUtils.clamp(nx0, 0, 0.9),
+      y0: THREE.MathUtils.clamp(ny0, 0, 0.9),
+      x1: THREE.MathUtils.clamp(nx1, 0.1, 1),
+      y1: THREE.MathUtils.clamp(ny1, 0.1, 1),
+    };
+  }
+
+  private applyFocusWindowProjection(): void {
+    const width = Math.max(1, this.viewWidth);
+    const height = Math.max(1, this.viewHeight);
+    const centerX = (this.focusWindow.x0 + this.focusWindow.x1) * 0.5;
+    const centerY = (this.focusWindow.y0 + this.focusWindow.y1) * 0.5;
+    const ndcX = centerX * 2 - 1;
+    const ndcY = 1 - centerY * 2;
+
+    this.camera.aspect = width / height;
+    if (Math.abs(ndcX) < 0.015 && Math.abs(ndcY) < 0.015) {
+      this.camera.clearViewOffset();
+      return;
+    }
+
+    const offsetX = -ndcX * width * 0.5;
+    const offsetY = ndcY * height * 0.5;
+    this.camera.setViewOffset(
+      width,
+      height,
+      offsetX,
+      offsetY,
+      width,
+      height,
+    );
   }
 }

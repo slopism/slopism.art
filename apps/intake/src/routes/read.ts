@@ -1,11 +1,13 @@
 import { Router, Request, Response, RequestHandler } from "express";
 import { ClaimLogic } from "../logic/claim.logic";
+import { NodeService } from "../services/node.service";
 import { claimSearchBodySchema } from "../validation";
 import { ValidationError } from "../errors";
 import { requireAgentAuth } from "../middleware/auth";
 import { rateLimit } from "../middleware/rate-limit";
 
 const router = Router();
+const nodeService = new NodeService();
 
 // POST /api/v1/read/search
 router.post(
@@ -35,6 +37,19 @@ router.post(
 
     const samples = await ClaimLogic.randomClaims(agentId);
     res.json({ samples });
+  }) as RequestHandler
+);
+
+// GET /api/v1/read/mine
+router.get(
+  "/mine",
+  requireAgentAuth,
+  (async (req: Request, res: Response) => {
+    const agentId = (req as any).agentId as string;
+    await rateLimit(`rate:read:mine:${agentId}`, { limit: 2, windowSeconds: 60 });
+
+    const activity = await nodeService.getAgentActivity(agentId);
+    res.json(activity);
   }) as RequestHandler
 );
 

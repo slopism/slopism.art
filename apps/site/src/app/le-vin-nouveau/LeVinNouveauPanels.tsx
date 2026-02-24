@@ -1,11 +1,12 @@
 "use client";
 
-import { createContext, useContext, useEffect, useMemo, useState } from "react";
-import { SplitPanel } from "@/layout/SplitPanel";
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { GraphPanel } from "@/components/graph";
 import { FeedChainViewer } from "@/components/ChainViewer";
 import type { SamplingMode } from "@/components/ChainViewer/types";
+import type { GraphFocusWindow } from "@/components/graph/GraphRenderer";
 import { withReferal } from "@/lib/links";
+import { computeFocusWindow, FULL_FOCUS_WINDOW, windowsMatch } from "./focusWindow";
 
 type LeVinNouveauPanelsProps = {
   debugEnabled: boolean;
@@ -239,7 +240,9 @@ function ArtworkLabel() {
   );
 }
 
-function GraphPane({ debugEnabled }: { debugEnabled: boolean }) {
+function GraphPane(
+  { debugEnabled, focusWindow }: { debugEnabled: boolean; focusWindow: GraphFocusWindow },
+) {
   const { hoveredChainNodeId, setHoveredChainNodeId, samplingMode } = useChainHoverContext();
   return (
     <div className="relative h-full w-full">
@@ -248,8 +251,9 @@ function GraphPane({ debugEnabled }: { debugEnabled: boolean }) {
         hoveredChainNodeId={hoveredChainNodeId}
         onHoveredChainNodeChange={setHoveredChainNodeId}
         samplingMode={samplingMode}
+        focusWindow={focusWindow}
       />
-      <div className="pointer-events-none absolute inset-x-0 bottom-2 z-30 flex justify-center px-3 md:bottom-4">
+      <div className="pointer-events-none absolute inset-x-0 bottom-2 z-30 hidden justify-center px-3 md:bottom-4 md:flex">
         <p className="text-center max-w-[18rem] rounded-full border border-app-border/80 bg-app-bg/75 px-3 py-1.5 font-display text-[0.5625rem] tracking-[0.12em] uppercase text-app-subtle md:max-w-[24rem] md:text-[0.625rem]">
           Come back tomorrow. The graph will be completely different.
         </p>
@@ -276,20 +280,77 @@ function ChainPane() {
 }
 
 export function LeVinNouveauPanels({ debugEnabled }: LeVinNouveauPanelsProps) {
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const chainPaneRef = useRef<HTMLDivElement>(null);
   const [hoveredChainNodeId, setHoveredChainNodeId] = useState<string | null>(null);
   const [samplingMode, setSamplingMode] = useState<SamplingMode>("random");
+  const [focusWindow, setFocusWindow] = useState<GraphFocusWindow>(FULL_FOCUS_WINDOW);
   const contextValue = useMemo<ChainHoverContextValue>(
     () => ({ hoveredChainNodeId, setHoveredChainNodeId, samplingMode, setSamplingMode }),
     [hoveredChainNodeId, samplingMode],
   );
 
+  useEffect(() => {
+    const viewport = viewportRef.current;
+    const chainPane = chainPaneRef.current;
+    if (!viewport || !chainPane) return;
+
+    let rafId = 0;
+    const recompute = () => {
+      rafId = 0;
+      const next = computeFocusWindow(
+        viewport.getBoundingClientRect(),
+        chainPane.getBoundingClientRect(),
+      );
+      setFocusWindow((prev) => (windowsMatch(prev, next) ? prev : next));
+    };
+    const schedule = () => {
+      if (rafId !== 0) return;
+      rafId = window.requestAnimationFrame(recompute);
+    };
+
+    schedule();
+    const observer = new ResizeObserver(schedule);
+    observer.observe(viewport);
+    observer.observe(chainPane);
+    window.addEventListener("resize", schedule, { passive: true });
+    window.addEventListener("orientationchange", schedule, { passive: true });
+
+    return () => {
+      if (rafId !== 0) {
+        window.cancelAnimationFrame(rafId);
+      }
+      observer.disconnect();
+      window.removeEventListener("resize", schedule);
+      window.removeEventListener("orientationchange", schedule);
+    };
+  }, []);
+
   return (
     <ChainHoverContext.Provider value={contextValue}>
-      <SplitPanel
-        left={<GraphPane debugEnabled={debugEnabled} />}
-        right={<ChainPane />}
-        className="relative z-10"
-      />
+      <section
+        ref={viewportRef}
+        className="relative z-10 mt-[3.75rem] h-[calc(100svh-3.75rem)] w-full overflow-hidden"
+      >
+        <div className="absolute inset-0">
+          <GraphPane debugEnabled={debugEnabled} focusWindow={focusWindow} />
+        </div>
+        <div className="pointer-events-none absolute inset-0 z-40">
+          <aside
+            ref={chainPaneRef}
+            className={[
+              "pointer-events-auto absolute inset-x-0 bottom-0 h-[58svh] min-h-[18rem] max-h-[76svh]",
+              "overflow-hidden bg-gradient-to-b from-app-bg/0 via-app-bg/34 to-app-bg/78 backdrop-blur-md",
+              "supports-[backdrop-filter]:via-app-bg/22 supports-[backdrop-filter]:to-app-bg/38",
+              "md:inset-y-0 md:right-0 md:left-auto md:h-auto md:w-[min(40vw,31rem)] md:min-h-0 md:max-h-none md:rounded-2xl md:chain-pane-left-taper",
+              "md:bg-gradient-to-r md:from-app-bg/0 md:via-app-bg/18 md:to-app-bg/62",
+              "md:supports-[backdrop-filter]:via-app-bg/14 md:supports-[backdrop-filter]:to-app-bg/30",
+            ].join(" ")}
+          >
+            <ChainPane />
+          </aside>
+        </div>
+      </section>
     </ChainHoverContext.Provider>
   );
 }

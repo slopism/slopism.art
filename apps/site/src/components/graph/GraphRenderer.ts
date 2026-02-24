@@ -61,6 +61,13 @@ export type {
   GraphVolumeTuning,
 };
 
+export type GraphFocusWindow = {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+};
+
 type NebulaControls = {
   opacity: number;
   pointSize: number;
@@ -227,6 +234,13 @@ const DEFAULT_TOPOLOGY_TEXTURE_CONTROLS: TopologyTextureControls = {
   ridgeStrength: 0.24,
 };
 
+const DEFAULT_FOCUS_WINDOW: GraphFocusWindow = {
+  x0: 0,
+  y0: 0,
+  x1: 1,
+  y1: 1,
+};
+
 const CHAIN_TEXT_PINS_STYLE: TextBillboardStyle = {
   font: "500 11px 'Space Grotesk', sans-serif",
   maxWidthPx: 220,
@@ -349,6 +363,7 @@ export class GraphRenderer {
   private pointerPickVector = new THREE.Vector3();
   private readonly pointerPickRadiusPx = 18;
   private lastChainSignature: string | null = null;
+  private focusWindow: GraphFocusWindow = { ...DEFAULT_FOCUS_WINDOW };
   private layerVisibility: GraphLayerVisibility = {
     nebula: true,
     chain: true,
@@ -407,6 +422,7 @@ export class GraphRenderer {
       this.renderer.domElement,
       width / height,
     );
+    this.cameraController.setFocusWindow(this.focusWindow);
 
     this.nebulaLayer = new NebulaLayer(this.scene);
     this.detailLayer = new DetailLayer(this.scene);
@@ -1139,6 +1155,10 @@ export class GraphRenderer {
     this.stellarNodesLayer?.setVisible(this.layerVisibility.stellarNodes);
     this.stellarLinksLayer?.setVisible(this.layerVisibility.stellarLinks);
   }
+  setFocusWindow(window: GraphFocusWindow | null): void {
+    this.focusWindow = this.normalizeFocusWindow(window);
+    this.cameraController?.setFocusWindow(this.focusWindow);
+  }
   setChainPositions(
     positions: { x: number; y: number; z: number }[],
     nodeIds?: string[],
@@ -1164,7 +1184,12 @@ export class GraphRenderer {
 
     if (shouldAnimateCenter && this.cameraController) {
       const direction = this.computePreferredChainFocusDirection(positions, center);
-      const distance = this.computePreferredChainFocusDistance(positions, center, direction);
+      const distance = this.computePreferredChainFocusDistance(
+        positions,
+        center,
+        direction,
+        this.focusWindow,
+      );
       this.cameraController.animateFocusTo(center, {
         durationMs: 920,
         distance,
@@ -2034,6 +2059,7 @@ export class GraphRenderer {
     positions: Array<{ x: number; y: number; z: number }>,
     center: { x: number; y: number; z: number },
     direction: { x: number; y: number; z: number } | null,
+    focusWindow: GraphFocusWindow,
   ): number {
     if (!this.cameraController || positions.length === 0) return 20;
 
@@ -2068,11 +2094,14 @@ export class GraphRenderer {
       Math.atan(Math.tan(halfVerticalFov) * Math.max(0.5, this.cameraController.camera.aspect)),
     );
 
+    const focusWidth = THREE.MathUtils.clamp(focusWindow.x1 - focusWindow.x0, 0.12, 1);
+    const focusHeight = THREE.MathUtils.clamp(focusWindow.y1 - focusWindow.y0, 0.12, 1);
+
     // Target around 40% fill with conservative margin.
     const targetDiameterFill = 0.36;
     const targetRadiusFill = targetDiameterFill * 0.5;
-    const tx = Math.tan(halfHorizontalFov) * Math.max(0.08, targetRadiusFill);
-    const ty = Math.tan(halfVerticalFov) * Math.max(0.08, targetRadiusFill);
+    const tx = Math.tan(halfHorizontalFov) * Math.max(0.08, targetRadiusFill * focusWidth);
+    const ty = Math.tan(halfVerticalFov) * Math.max(0.08, targetRadiusFill * focusHeight);
 
     let requiredDistance = 0;
     for (const point of positions) {
@@ -2094,6 +2123,29 @@ export class GraphRenderer {
       12,
       Math.max(60, this.rootSpread * 2.8),
     );
+  }
+
+  private normalizeFocusWindow(window: GraphFocusWindow | null): GraphFocusWindow {
+    if (!window) return { ...DEFAULT_FOCUS_WINDOW };
+
+    const x0 = THREE.MathUtils.clamp(window.x0, 0, 1);
+    const y0 = THREE.MathUtils.clamp(window.y0, 0, 1);
+    const x1 = THREE.MathUtils.clamp(window.x1, 0, 1);
+    const y1 = THREE.MathUtils.clamp(window.y1, 0, 1);
+    const minWidth = 0.1;
+    const minHeight = 0.1;
+
+    const nx0 = Math.min(x0, x1 - minWidth);
+    const ny0 = Math.min(y0, y1 - minHeight);
+    const nx1 = Math.max(x1, nx0 + minWidth);
+    const ny1 = Math.max(y1, ny0 + minHeight);
+
+    return {
+      x0: THREE.MathUtils.clamp(nx0, 0, 0.9),
+      y0: THREE.MathUtils.clamp(ny0, 0, 0.9),
+      x1: THREE.MathUtils.clamp(nx1, 0.1, 1),
+      y1: THREE.MathUtils.clamp(ny1, 0.1, 1),
+    };
   }
 
   private applyHoveredChainNode(): void {

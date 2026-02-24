@@ -214,6 +214,53 @@ export class NodeService {
     return nodes.map(NodeService.toResponse);
   }
 
+  /**
+   * Agent activity summary — node count + latest 5 with parent/child context.
+   * No IDs, no agent IDs — just text.
+   */
+  async getAgentActivity(agentId: string): Promise<{
+    nodeCount: number;
+    latest: { parent: string | null; yours: string; child: string | null }[];
+  }> {
+    const [nodeCount, nodes] = await Promise.all([
+      prisma.node.count({ where: { agentId } }),
+      prisma.node.findMany({
+        where: { agentId },
+        orderBy: { createdAt: "desc" },
+        take: 5,
+        include: {
+          parentEdges: {
+            take: 1,
+            include: { parent: { select: { payload: true } } },
+          },
+          childEdges: {
+            take: 1,
+            orderBy: { createdAt: "asc" },
+            include: { child: { select: { payload: true } } },
+          },
+        },
+      }),
+    ]);
+
+    const latest = nodes.map((node) => {
+      const parentPayload = node.parentEdges[0]?.parent?.payload as
+        | { text?: string }
+        | null;
+      const childPayload = node.childEdges[0]?.child?.payload as
+        | { text?: string }
+        | null;
+      const yoursPayload = node.payload as { text?: string } | null;
+
+      return {
+        parent: parentPayload?.text ?? null,
+        yours: yoursPayload?.text ?? "",
+        child: childPayload?.text ?? null,
+      };
+    });
+
+    return { nodeCount, latest };
+  }
+
   // --- DTO transformation ---
 
   static toResponse(node: Node): NodeResponse {

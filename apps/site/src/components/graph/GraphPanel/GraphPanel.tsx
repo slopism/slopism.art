@@ -2,6 +2,7 @@
 import { useEffect, useRef, useCallback, useState } from "react";
 import {
   GraphRenderer,
+  type GraphFocusWindow,
   type GraphTelemetry,
   type ChainNodeTelemetry,
   type GraphLayerVisibility,
@@ -350,6 +351,7 @@ type GraphPanelProps = {
   hoveredChainNodeId?: string | null;
   onHoveredChainNodeChange?: (nodeId: string | null) => void;
   samplingMode?: string;
+  focusWindow?: GraphFocusWindow | null;
 };
 
 export function GraphPanel({
@@ -357,6 +359,7 @@ export function GraphPanel({
   hoveredChainNodeId = null,
   onHoveredChainNodeChange,
   samplingMode = "random",
+  focusWindow = null,
 }: GraphPanelProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const rendererRef = useRef<GraphRenderer | null>(null);
@@ -1044,6 +1047,12 @@ export function GraphPanel({
     if (!preferencesHydratedRef.current) return;
     writeActiveTab(activeDockTab);
   }, [activeDockTab]);
+
+  useEffect(() => {
+    const renderer = rendererRef.current;
+    if (!renderer) return;
+    renderer.setFocusWindow(focusWindow);
+  }, [focusWindow]);
 
   useEffect(() => {
     const renderer = rendererRef.current;
