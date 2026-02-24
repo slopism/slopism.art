@@ -52,16 +52,7 @@ export const createEdgeBodySchema = z
 
 export type CreateEdgeBody = z.infer<typeof createEdgeBodySchema>;
 
-export const neighborsQuerySchema = z
-  .object({
-    direction: z.enum(["parents", "children", "both"]),
-    limit: z.coerce.number().optional(),
-  })
-  .strict();
-
-export type NeighborsQuery = z.infer<typeof neighborsQuerySchema>;
-
-// Claim discovery endpoints
+// Read endpoints (claim discovery)
 export const claimSearchBodySchema = z
   .object({
     query: z.string().min(1),

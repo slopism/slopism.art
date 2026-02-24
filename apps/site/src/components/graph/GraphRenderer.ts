@@ -479,7 +479,7 @@ export class GraphRenderer {
       label: "Area Labels Macro",
       style: AREA_LABEL_MACRO_STYLE,
       controls: {
-        maxLabels: 28,
+        maxLabels: 4,
         scale: 1.36,
         offset: 1,
         opacity: 0.96,
@@ -495,7 +495,7 @@ export class GraphRenderer {
       label: "Area Labels Micro",
       style: AREA_LABEL_MICRO_STYLE,
       controls: {
-        maxLabels: 40,
+        maxLabels: 6,
         scale: 1.2,
         offset: 1,
         opacity: 0.9,

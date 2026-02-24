@@ -6,14 +6,14 @@ import {
   decryptClaim,
   computeAid,
 } from "../lib/claim-crypto";
-import type { CreateNodeBody, NeighborsQuery } from "../validation";
+import type { CreateNodeBody } from "../validation";
 
 export class NodeLogic {
   private static nodeService = new NodeService();
   private static edgeService = new EdgeService();
 
   /**
-   * POST /api/v1/nodes
+   * POST /api/v1/write
    *
    * Validation steps (per agent-claims.md):
    *   1. Decrypt token(s) using CLAIM_SECRET + 8-byte nonce
@@ -119,14 +119,6 @@ export class NodeLogic {
     await Promise.all(edgePromises);
 
     return { ok: true as const };
-  }
-
-  static async getNeighbors(nodeId: string, query: NeighborsQuery) {
-    const node = await this.nodeService.getNodeById(nodeId);
-    if (!node) {
-      throw new NotFoundError("Node not found");
-    }
-    return this.nodeService.getNeighbors(nodeId, query.direction, query.limit);
   }
 
   /**

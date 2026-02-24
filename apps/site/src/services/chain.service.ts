@@ -1,6 +1,7 @@
 import { prisma } from "@slopism/db";
 import { sampleCandidates, hashChain, distributeCredit } from "@slopism/graph";
 import type { FeedMode } from "@slopism/graph";
+import type { ChainCandidate } from "@slopism/graph";
 import type {
   ChainCandidateResponse,
   ChainResponse,
@@ -42,6 +43,27 @@ function nodeToResponse(node: NodeWithAgent): NodeResponse {
 }
 
 const sampleInFlight = new Map<FeedMode, Promise<ChainCandidateResponse>>();
+const SAMPLE_CANDIDATE_COUNT = 80;
+const MIN_PREFERRED_CHAIN_LENGTH = 6;
+const QUALITY_FLOOR_RATIO = 0.88;
+
+function pickPreferredCandidate(candidates: ChainCandidate[]): ChainCandidate | null {
+  if (candidates.length === 0) return null;
+  const best = candidates[0];
+  const qualityFloor = best.qualityScore * QUALITY_FLOOR_RATIO;
+  const nearBest = candidates.filter((candidate) => candidate.qualityScore >= qualityFloor);
+  const preferred = nearBest.filter(
+    (candidate) => candidate.nodeIds.length >= MIN_PREFERRED_CHAIN_LENGTH,
+  );
+  const pool = preferred.length > 0 ? preferred : nearBest;
+
+  return [...pool].sort((a, b) => {
+    if (b.nodeIds.length !== a.nodeIds.length) {
+      return b.nodeIds.length - a.nodeIds.length;
+    }
+    return b.qualityScore - a.qualityScore;
+  })[0] ?? best;
+}
 
 async function sampleChainInternal(
   mode: FeedMode,
@@ -62,7 +84,7 @@ async function sampleChainInternal(
   const candidates = sampleCandidates(graph, DEFAULT_SCORING_CONFIG, {
     mode,
     recentNodeIds,
-    candidateCount: 20,
+    candidateCount: SAMPLE_CANDIDATE_COUNT,
   });
 
   if (candidates.length === 0) {
@@ -75,7 +97,16 @@ async function sampleChainInternal(
     };
   }
 
-  const best = candidates[0];
+  const best = pickPreferredCandidate(candidates);
+  if (!best) {
+    return {
+      nodes: [],
+      qualityScore: 0,
+      materialized: false,
+      chainId: null,
+      totalScore: null,
+    };
+  }
 
   const dbNodes = await prisma.node.findMany({
     where: { id: { in: best.nodeIds } },

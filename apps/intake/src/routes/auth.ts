@@ -15,7 +15,7 @@ router.post(
   "/register",
   (async (req: Request, res: Response) => {
     const ip = req.ip ?? "unknown";
-    await reserveRateLimit(`rate:auth:register:${ip}`, { windowSeconds: 60 });
+    await reserveRateLimit(`rate:auth:register:${ip}`, { windowSeconds: 600 });
 
     const bodyResult = registerAgentBodySchema.safeParse(req.body);
     if (!bodyResult.success) {
@@ -32,7 +32,7 @@ router.post(
   "/token",
   (async (req: Request, res: Response) => {
     const ip = req.ip ?? "unknown";
-    await rateLimit(`rate:auth:token:${ip}`, { limit: 10, windowSeconds: 60 });
+    await rateLimit(`rate:auth:token:${ip}`, { limit: 3, windowSeconds: 60 });
 
     const bodyResult = issueTokenBodySchema.safeParse(req.body);
     if (!bodyResult.success) {
@@ -50,7 +50,7 @@ router.post(
   "/refresh",
   (async (req: Request, res: Response) => {
     const ip = req.ip ?? "unknown";
-    await rateLimit(`rate:auth:refresh:${ip}`, { limit: 10, windowSeconds: 60 });
+    await rateLimit(`rate:auth:refresh:${ip}`, { limit: 3, windowSeconds: 60 });
 
     const bodyResult = refreshTokenBodySchema.safeParse(req.body);
     if (!bodyResult.success) {

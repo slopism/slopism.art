@@ -69,6 +69,9 @@ const SECTION_EDGE_CACHE_LIMIT = 20;
 const STELLAR_POSITION_LIMIT = 12_000;
 const STELLAR_MAX_CELL_LEVEL = 6;
 const DEFAULT_SWAP_HOPS = 1;
+const AREA_MACRO_ENTRY_LIMIT = 4;
+const AREA_MICRO_ENTRY_LIMIT = 6;
+const AREA_CANDIDATE_MULTIPLIER = 12;
 const TEXT_BILLBOARD_LAYER_IDS = new Set([
   "chainTextPins",
   "chainTextWhispers",
@@ -150,6 +153,102 @@ function shortAreaLabel(value: string): string {
   return `${label.slice(0, 17)}...`;
 }
 
+type SpatialPoint = { x: number; y: number; z: number };
+
+function distanceSquared(a: SpatialPoint, b: SpatialPoint): number {
+  const dx = a.x - b.x;
+  const dy = a.y - b.y;
+  const dz = a.z - b.z;
+  return dx * dx + dy * dy + dz * dz;
+}
+
+function spatialDiagonal(points: SpatialPoint[]): number {
+  if (points.length < 2) return 1;
+  let minX = Number.POSITIVE_INFINITY;
+  let minY = Number.POSITIVE_INFINITY;
+  let minZ = Number.POSITIVE_INFINITY;
+  let maxX = Number.NEGATIVE_INFINITY;
+  let maxY = Number.NEGATIVE_INFINITY;
+  let maxZ = Number.NEGATIVE_INFINITY;
+  for (const point of points) {
+    minX = Math.min(minX, point.x);
+    minY = Math.min(minY, point.y);
+    minZ = Math.min(minZ, point.z);
+    maxX = Math.max(maxX, point.x);
+    maxY = Math.max(maxY, point.y);
+    maxZ = Math.max(maxZ, point.z);
+  }
+  const dx = maxX - minX;
+  const dy = maxY - minY;
+  const dz = maxZ - minZ;
+  return Math.max(1, Math.sqrt(dx * dx + dy * dy + dz * dz));
+}
+
+function selectDiverseByScore<T>(
+  items: T[],
+  limit: number,
+  pointFor: (item: T) => SpatialPoint,
+  scoreFor: (item: T) => number,
+): T[] {
+  if (limit <= 0 || items.length === 0) return [];
+  const pool = items.slice(0, Math.max(limit, limit * AREA_CANDIDATE_MULTIPLIER));
+  const scored = pool.map((item) => ({
+    item,
+    point: pointFor(item),
+    score: scoreFor(item),
+  }));
+
+  let minScore = Number.POSITIVE_INFINITY;
+  let maxScore = Number.NEGATIVE_INFINITY;
+  for (const candidate of scored) {
+    minScore = Math.min(minScore, candidate.score);
+    maxScore = Math.max(maxScore, candidate.score);
+  }
+  const scoreSpan = Math.max(1e-6, maxScore - minScore);
+  const diag = spatialDiagonal(scored.map((candidate) => candidate.point));
+  const targetSpacing = Math.max(1, diag / Math.max(1, limit - 1));
+
+  const selected: typeof scored = [];
+  while (selected.length < limit && scored.length > 0) {
+    let bestIndex = 0;
+    let bestRank = Number.NEGATIVE_INFINITY;
+    for (let i = 0; i < scored.length; i += 1) {
+      const candidate = scored[i];
+      const scoreNorm = (candidate.score - minScore) / scoreSpan;
+      let spacingNorm = 1;
+      if (selected.length > 0) {
+        let nearestD2 = Number.POSITIVE_INFINITY;
+        for (const chosen of selected) {
+          nearestD2 = Math.min(nearestD2, distanceSquared(candidate.point, chosen.point));
+        }
+        spacingNorm = Math.min(1, Math.sqrt(nearestD2) / targetSpacing);
+      }
+      const rank = scoreNorm * 0.62 + spacingNorm * 0.38;
+      if (rank > bestRank) {
+        bestRank = rank;
+        bestIndex = i;
+      }
+    }
+    selected.push(scored.splice(bestIndex, 1)[0]);
+  }
+
+  return selected.map((candidate) => candidate.item);
+}
+
+function sparseAreaScore(area: GraphAreaLabel): number {
+  const sparseByCount = 1 / Math.sqrt(area.nodeCount + 1);
+  const sparseByDensity = 1 / (1 + Math.max(0, area.density) * 14);
+  const stability = 0.55 + 0.45 * Math.min(1, area.nodeCount / 18);
+  return (sparseByCount * 0.6 + sparseByDensity * 0.4) * stability;
+}
+
+function sparseCellScore(cell: OctreeCell): number {
+  const sparseByCount = 1 / Math.sqrt(cell.nodeCount + 1);
+  const levelBoost = 1 + Math.min(4, cell.level) * 0.14;
+  const spreadBoost = 0.8 + 0.2 * Math.min(1, cell.spread / 220);
+  return sparseByCount * levelBoost * spreadBoost;
+}
+
 function buildMacroAreaEntries(areas: GraphAreaLabel[]): Array<{
   id: string;
   text: string;
@@ -158,23 +257,29 @@ function buildMacroAreaEntries(areas: GraphAreaLabel[]): Array<{
   z: number;
   weight: number;
 }> {
-  return [...areas]
-    .sort((a, b) => b.nodeCount - a.nodeCount)
-    .map((area) => ({
+  const candidates = [...areas]
+    .sort((a, b) => sparseAreaScore(b) - sparseAreaScore(a));
+  const picked = selectDiverseByScore(
+    candidates,
+    AREA_MACRO_ENTRY_LIMIT,
+    (area) => ({ x: area.x, y: area.y, z: area.z }),
+    sparseAreaScore,
+  );
+  return picked.map((area) => ({
       id: `area:${area.id}`,
       text: shortAreaLabel(area.label),
       x: area.x,
       y: area.y,
       z: area.z,
-      weight: area.nodeCount + area.density * 120,
+      weight: sparseAreaScore(area) * 1000,
     }));
 }
 
-function nearestAreaLabel(
+function nearestArea(
   cell: OctreeCell,
   areas: GraphAreaLabel[],
-): string {
-  if (areas.length === 0) return "Sector";
+): GraphAreaLabel | null {
+  if (areas.length === 0) return null;
   let best = areas[0];
   let bestD2 = Number.POSITIVE_INFINITY;
   for (const area of areas) {
@@ -187,7 +292,7 @@ function nearestAreaLabel(
       best = area;
     }
   }
-  return shortAreaLabel(best.label);
+  return best;
 }
 
 function buildMicroAreaEntries(
@@ -201,25 +306,43 @@ function buildMicroAreaEntries(
   z: number;
   weight: number;
 }> {
-  return cells
+  const candidates = cells
     .filter((cell) => cell.positions.length > 0)
-    .sort((a, b) => {
-      const scoreA = a.nodeCount / Math.max(1, a.level + 1);
-      const scoreB = b.nodeCount / Math.max(1, b.level + 1);
-      return scoreB - scoreA;
-    })
-    .slice(0, 28)
-    .map((cell) => {
-      const areaLabel = nearestAreaLabel(cell, areas);
-      return {
-        id: `cell:${cell.id}`,
-        text: `${areaLabel} ${cell.level}`,
-        x: cell.centroid.x,
-        y: cell.centroid.y,
-        z: cell.centroid.z,
-        weight: cell.nodeCount / Math.max(1, cell.level + 1),
-      };
-    });
+    .sort((a, b) => sparseCellScore(b) - sparseCellScore(a));
+  const picked = selectDiverseByScore(
+    candidates,
+    AREA_MICRO_ENTRY_LIMIT * 2,
+    (cell) => cell.centroid,
+    sparseCellScore,
+  );
+
+  const uniqueAreaPicked: OctreeCell[] = [];
+  const repeatedAreaPicked: OctreeCell[] = [];
+  const usedAreaIds = new Set<string>();
+  for (const cell of picked) {
+    const area = nearestArea(cell, areas);
+    const areaId = area?.id ?? `cell:${cell.id}`;
+    if (!usedAreaIds.has(areaId)) {
+      usedAreaIds.add(areaId);
+      uniqueAreaPicked.push(cell);
+    } else {
+      repeatedAreaPicked.push(cell);
+    }
+  }
+
+  const finalCells = [...uniqueAreaPicked, ...repeatedAreaPicked].slice(0, AREA_MICRO_ENTRY_LIMIT);
+  return finalCells.map((cell) => {
+    const area = nearestArea(cell, areas);
+    const label = area ? shortAreaLabel(area.label) : "Sector";
+    return {
+      id: `cell:${cell.id}`,
+      text: `${label} ${cell.level}`,
+      x: cell.centroid.x,
+      y: cell.centroid.y,
+      z: cell.centroid.z,
+      weight: sparseCellScore(cell) * 1000,
+    };
+  });
 }
 
 export function GraphPanel() {

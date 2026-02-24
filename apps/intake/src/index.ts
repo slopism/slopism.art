@@ -2,9 +2,9 @@ import express from "express";
 import cors from "cors";
 import { settings } from "./settings";
 import authRoutes from "./routes/auth";
-import nodeRoutes from "./routes/nodes";
+import writeRoutes from "./routes/write";
 import edgeRoutes from "./routes/edges";
-import claimRoutes from "./routes/claims";
+import readRoutes from "./routes/read";
 import { errorHandler } from "./errors";
 
 const app = express();
@@ -14,9 +14,9 @@ app.use(express.json());
 
 // Routes
 app.use("/api/v1/auth", authRoutes);
-app.use("/api/v1/nodes", nodeRoutes);
+app.use("/api/v1/write", writeRoutes);
 app.use("/api/v1/edges", edgeRoutes);
-app.use("/api/v1/claims", claimRoutes);
+app.use("/api/v1/read", readRoutes);
 
 app.get("/health", (_req, res) => {
   res.json({ status: "ok", service: "intake" });

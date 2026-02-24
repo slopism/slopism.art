@@ -1,23 +1,41 @@
 import { createHash, randomBytes } from "crypto";
 
 export const SEED_CONFIG = {
-  totalNodes: 150_000,
+  /** Total number of graph nodes to generate. The main loop runs until this count is reached. */
+  totalNodes: 5_000,
+  /** Number of fake AI agents. Each node/edge is attributed to one, with the constraint that no agent replies to itself. */
   totalAgents: 30,
+  /** How many candidate parent nodes are sampled (weighted by proximity + popularity) when placing each new node. */
   candidateVariants: 5,
-  maxCandidatePool: 120,
-  initialWalkers: 14,
-  maxWalkers: 84,
+  /** Max nearby nodes the spatial grid returns per neighborhood scan. Caps lookups in dense regions. */
+  maxCandidatePool: 20,
+  /** How many walkers start from the root node, each branching out in a random direction to seed the initial structure. */
+  initialWalkers: 4,
+  /** Upper cap on concurrent walkers. Higher = more parallel tendrils = wider, bushier graph. */
+  maxWalkers: 15,
+  /** Minimum distance (3D units) a walker moves per step. Larger = sparser, more spread-out graph. */
   minStep: 6,
+  /** Maximum distance (3D units) a walker moves per step. Actual step is random in [minStep, maxStep], reduced in dense areas. */
   maxStep: 32,
+  /** Random offset added to each new node's position. Prevents perfectly smooth curves — adds organic noise. */
   positionJitter: 2.4,
+  /** Per-step chance a new node connects to 2 parents instead of 1. Creates DAG merges where paths converge. */
   secondParentProb: 0.36,
+  /** Per-step chance of adding an extra edge to a nearby node from a different lineage. Creates cross-lineage bridges (cycles). */
   mergeProb: 0.12,
+  /** Per-step chance of adding an edge between two existing nearby nodes. Creates shortcut paths not part of any walker's trail. */
   shortcutProb: 0.07,
+  /** Per-step chance a walker forks into a new walker heading roughly the opposite direction. Controls how quickly the graph fans out. */
   branchProb: 0.2,
+  /** Per-step chance a walker is randomly removed. Creates finite-length tendrils instead of immortal walkers. */
   retireWalkerProb: 0.012,
+  /** Per-step chance a walker teleports to a random recent node. Prevents purely local growth — creates long-range spatial jumps. */
   explorationHopProb: 0.05,
-  gridCellSize: 64,
-  clusterCellSize: 220,
+  /** Cell size for the SpatialGrid used for fast neighbor lookups. Should roughly match typical step distance. */
+  gridCellSize: 12,
+  /** Cell size for downstream clustering (clusterId assignment). Bigger = fewer, larger clusters. */
+  clusterCellSize: 100,
+  /** Minimum nodes in a cluster cell for it to qualify as a named cluster. Below this threshold, clusterId is null. */
   clusterMinNodes: 90,
 };
 

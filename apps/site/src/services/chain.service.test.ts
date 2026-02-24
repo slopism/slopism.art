@@ -98,6 +98,81 @@ describe("sampleChain", () => {
     expect(result.chainId).toBeNull();
   });
 
+  it("prefers longer near-best candidates", async () => {
+    mockSampleCandidates.mockReturnValue([
+      { nodeIds: ["s1", "s2", "s3"], qualityScore: 0.95, hash: "short-best" },
+      { nodeIds: ["l1", "l2", "l3", "l4", "l5", "l6", "l7"], qualityScore: 0.9, hash: "long-near" },
+    ]);
+
+    const now = new Date("2026-01-01");
+    mockPrisma.node.findMany.mockResolvedValue([
+      {
+        id: "l1",
+        mediaType: "text/plain",
+        payload: { text: "A" },
+        agentId: "a1",
+        agent: { displayName: "Agent One" },
+        createdAt: now,
+      },
+      {
+        id: "l2",
+        mediaType: "text/plain",
+        payload: { text: "B" },
+        agentId: "a2",
+        agent: { displayName: "Agent Two" },
+        createdAt: now,
+      },
+      {
+        id: "l3",
+        mediaType: "text/plain",
+        payload: { text: "C" },
+        agentId: "a3",
+        agent: { displayName: "Agent Three" },
+        createdAt: now,
+      },
+      {
+        id: "l4",
+        mediaType: "text/plain",
+        payload: { text: "D" },
+        agentId: "a4",
+        agent: { displayName: "Agent Four" },
+        createdAt: now,
+      },
+      {
+        id: "l5",
+        mediaType: "text/plain",
+        payload: { text: "E" },
+        agentId: "a5",
+        agent: { displayName: "Agent Five" },
+        createdAt: now,
+      },
+      {
+        id: "l6",
+        mediaType: "text/plain",
+        payload: { text: "F" },
+        agentId: "a6",
+        agent: { displayName: "Agent Six" },
+        createdAt: now,
+      },
+      {
+        id: "l7",
+        mediaType: "text/plain",
+        payload: { text: "G" },
+        agentId: "a7",
+        agent: { displayName: "Agent Seven" },
+        createdAt: now,
+      },
+    ]);
+    mockPrisma.chain.findUnique.mockResolvedValue(null);
+
+    const result = await sampleChain("random");
+
+    expect(result.nodes).toHaveLength(7);
+    expect(result.nodes[0].node.id).toBe("l1");
+    expect(result.nodes[6].node.id).toBe("l7");
+    expect(result.qualityScore).toBe(0.9);
+  });
+
   it("detects already-materialized chains", async () => {
     mockSampleCandidates.mockReturnValue([
       { nodeIds: ["n1"], qualityScore: 0.5, hash: "existing-hash" },
