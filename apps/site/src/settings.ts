@@ -14,12 +14,17 @@ const settingsSchema = z.object({
   TURNSTILE_SECRET_KEY: z.string().min(1).optional(),
 });
 
+/** Treat empty strings as undefined so optional() works correctly. */
+function emptyToUndefined(val: string | undefined): string | undefined {
+  return val || undefined;
+}
+
 const parsed = settingsSchema.safeParse({
   NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL,
   NEXT_PUBLIC_API_BASE_URL: process.env.NEXT_PUBLIC_API_BASE_URL,
-  DATABASE_URL: process.env.DATABASE_URL,
+  DATABASE_URL: emptyToUndefined(process.env.DATABASE_URL),
   REDIS_URL: process.env.REDIS_URL,
-  TURNSTILE_SECRET_KEY: process.env.TURNSTILE_SECRET_KEY,
+  TURNSTILE_SECRET_KEY: emptyToUndefined(process.env.TURNSTILE_SECRET_KEY),
 });
 
 if (!parsed.success) {

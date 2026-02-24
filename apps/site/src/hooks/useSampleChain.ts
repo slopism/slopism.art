@@ -18,7 +18,7 @@ export function useSampleChain(mode: string = "random") {
   });
 
   const skip = () => {
-    queryClient.invalidateQueries({ queryKey: ["sample-chain", mode] });
+    queryClient.resetQueries({ queryKey: ["sample-chain", mode] });
   };
 
   return { ...query, skip };
