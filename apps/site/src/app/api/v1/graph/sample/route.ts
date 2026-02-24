@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { sampleQuerySchema } from "@slopism/shared";
 import { sampleChain } from "@/services/chain.service";
+import { getOrCreateSessionId } from "@/lib/session";
 
 export async function GET(request: NextRequest) {
   const params = Object.fromEntries(request.nextUrl.searchParams);
@@ -14,6 +15,7 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  const candidate = await sampleChain(parsed.data.mode);
+  const sessionId = await getOrCreateSessionId();
+  const candidate = await sampleChain(parsed.data.mode, sessionId);
   return NextResponse.json(candidate);
 }

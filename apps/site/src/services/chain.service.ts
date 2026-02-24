@@ -62,7 +62,6 @@ function nodeToResponse(node: NodeWithAgent): NodeResponse {
   };
 }
 
-const sampleInFlight = new Map<FeedMode, Promise<ChainCandidateResponse>>();
 const SAMPLE_CANDIDATE_COUNT = 80;
 const MIN_PREFERRED_CHAIN_LENGTH = 6;
 const QUALITY_FLOOR_RATIO = 0.88;
@@ -87,8 +86,16 @@ function rankPreferredCandidates(candidates: ChainCandidate[]): ChainCandidate[]
 
 async function sampleChainInternal(
   mode: FeedMode,
+  sessionId: string,
 ): Promise<ChainCandidateResponse> {
   const graph = await loadGraph();
+
+  // Fetch hashes of chains this session already voted on
+  const votedRows = await prisma.vote.findMany({
+    where: { sessionId },
+    select: { chain: { select: { hash: true } } },
+  });
+  const votedHashes = new Set(votedRows.map((v) => v.chain.hash));
 
   // For "new" mode, fetch recent node IDs
   let recentNodeIds: string[] | undefined;
@@ -107,7 +114,12 @@ async function sampleChainInternal(
     candidateCount: SAMPLE_CANDIDATE_COUNT,
   });
 
-  if (candidates.length === 0) {
+  // Filter out chains this session already voted on
+  const unseen = votedHashes.size > 0
+    ? candidates.filter((c) => !votedHashes.has(c.hash))
+    : candidates;
+
+  if (unseen.length === 0) {
     return {
       nodes: [],
       qualityScore: 0,
@@ -117,7 +129,7 @@ async function sampleChainInternal(
     };
   }
 
-  const ranked = rankPreferredCandidates(candidates);
+  const ranked = rankPreferredCandidates(unseen);
   if (ranked.length === 0) {
     return {
       nodes: [],
@@ -181,15 +193,9 @@ async function sampleChainInternal(
 
 export async function sampleChain(
   mode: FeedMode,
+  sessionId: string,
 ): Promise<ChainCandidateResponse> {
-  const existing = sampleInFlight.get(mode);
-  if (existing) return existing;
-
-  const run = sampleChainInternal(mode).finally(() => {
-    sampleInFlight.delete(mode);
-  });
-  sampleInFlight.set(mode, run);
-  return run;
+  return sampleChainInternal(mode, sessionId);
 }
 
 export async function getChain(id: string): Promise<ChainResponse | null> {
@@ -226,11 +232,12 @@ export async function getChain(id: string): Promise<ChainResponse | null> {
 /** Sample a chain and return its node positions from the layout. */
 export async function getChainOverlay(
   mode: FeedMode,
+  sessionId: string,
 ): Promise<{
   positions: { x: number; y: number; z: number }[];
   nodeIds: string[];
 } | null> {
-  const candidate = await sampleChain(mode);
+  const candidate = await sampleChain(mode, sessionId);
   if (candidate.nodes.length === 0) return null;
 
   const nodeIds = candidate.nodes.map((n) => n.node.id);

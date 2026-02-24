@@ -5,6 +5,7 @@ import {
   getChainOverlay,
   getChainOverlayFromNodeIds,
 } from "@/services/chain.service";
+import { getOrCreateSessionId } from "@/lib/session";
 
 const querySchema = z
   .object({
@@ -48,7 +49,8 @@ export async function GET(request: NextRequest) {
 
     overlay = await getChainOverlayFromNodeIds(parsedIds.data);
   } else {
-    overlay = await getChainOverlay("random");
+    const sessionId = await getOrCreateSessionId();
+    overlay = await getChainOverlay("random", sessionId);
   }
 
   if (!overlay) {
