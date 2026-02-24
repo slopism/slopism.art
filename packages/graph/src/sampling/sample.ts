@@ -10,6 +10,7 @@ import {
   newStartNode,
   randomStartNode,
   frontierStartNode,
+  computeNodeCredits,
 } from "./modes";
 import { extractFeatures } from "../scoring/features";
 import { scoreChain } from "../scoring/quality";
@@ -18,16 +19,17 @@ import { hashChain } from "../chains/hash";
 function pickStartNode(
   graph: Graph,
   options: SampleOptions,
+  credits: Map<string, number>,
 ): string {
   switch (options.mode) {
     case "hot":
-      return hotStartNode(graph);
+      return hotStartNode(graph, credits);
     case "new":
       return newStartNode(graph, options.recentNodeIds ?? []);
     case "random":
       return randomStartNode(graph);
     case "frontier":
-      return frontierStartNode(graph);
+      return frontierStartNode(graph, credits);
   }
 }
 
@@ -76,8 +78,12 @@ export function sampleCandidates(
   const candidateCount = options.candidateCount ?? 20;
   const candidates: ChainCandidate[] = [];
 
+  // Precompute credits once for all candidates (hot/frontier use this)
+  const needsCredits = options.mode === "hot" || options.mode === "frontier";
+  const credits = needsCredits ? computeNodeCredits(graph) : new Map<string, number>();
+
   for (let i = 0; i < candidateCount; i++) {
-    const startNode = pickStartNode(graph, options);
+    const startNode = pickStartNode(graph, options, credits);
     const walk = weightedWalk(graph, startNode, config.maxWalkLength);
 
     if (walk.length < 2) continue;

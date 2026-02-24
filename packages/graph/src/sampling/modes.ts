@@ -1,7 +1,7 @@
 import type Graph from "graphology";
 
-/** Compute total credit per node. Shared by hot and frontier modes. */
-function computeNodeCredits(graph: Graph): Map<string, number> {
+/** Compute total credit per node. Called once, reused across samples. */
+export function computeNodeCredits(graph: Graph): Map<string, number> {
   const credits = new Map<string, number>();
   graph.forEachNode((nodeId) => {
     let totalCredit = 0;
@@ -13,8 +13,7 @@ function computeNodeCredits(graph: Graph): Map<string, number> {
   return credits;
 }
 
-export function hotStartNode(graph: Graph): string {
-  const credits = computeNodeCredits(graph);
+export function hotStartNode(graph: Graph, credits: Map<string, number>): string {
   if (credits.size === 0) throw new Error("Graph has no nodes");
 
   let totalWeight = 0;
@@ -54,8 +53,7 @@ export function randomStartNode(graph: Graph): string {
   return nodes[Math.floor(Math.random() * nodes.length)];
 }
 
-export function frontierStartNode(graph: Graph): string {
-  const credits = computeNodeCredits(graph);
+export function frontierStartNode(graph: Graph, credits: Map<string, number>): string {
   if (credits.size === 0) throw new Error("Graph has no nodes");
 
   let minCredit = Infinity;
