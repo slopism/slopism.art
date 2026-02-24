@@ -26,6 +26,16 @@ const DBSCAN_EPS = 50;
 const DBSCAN_MIN_PTS = 3;
 const OCTREE_MAX_PER_LEAF = 200;
 const OCTREE_SAMPLE_BUDGET = 1000;
+const COORD_MAX = 1e4;
+
+/** Filter nodes with diverged positions (matching octree builder threshold). */
+function filterSaneNodes<T extends { x: number; y: number; z: number }>(nodes: T[]): T[] {
+  return nodes.filter(
+    (n) =>
+      Number.isFinite(n.x) && Number.isFinite(n.y) && Number.isFinite(n.z) &&
+      Math.abs(n.x) < COORD_MAX && Math.abs(n.y) < COORD_MAX && Math.abs(n.z) < COORD_MAX,
+  );
+}
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -133,9 +143,10 @@ async function runOctreeMaintenance(): Promise<void> {
   // 5. Build/update octree from all positioned nodes
   const allNodes = await fetchAllPositionedNodes();
   const allEdges = await fetchAllPositionedEdges();
-  const tree = buildOctree(toOctreeInput(allNodes), { maxPerLeaf: OCTREE_MAX_PER_LEAF, sampleBudget: OCTREE_SAMPLE_BUDGET });
+  const saneNodes = filterSaneNodes(allNodes);
+  const tree = buildOctree(toOctreeInput(saneNodes), { maxPerLeaf: OCTREE_MAX_PER_LEAF, sampleBudget: OCTREE_SAMPLE_BUDGET });
   propagateSummaries(tree);
-  const rootLayers = buildRootTopology(tree.bounds, allNodes, allEdges);
+  const rootLayers = buildRootTopology(tree.bounds, saneNodes, allEdges);
 
   // 6. Write octree nodes to DB
   await writeOctreeNodesWithRootLayers(tree, rootLayers);
@@ -161,11 +172,12 @@ async function fastSettleAndBuildOctree(): Promise<boolean> {
   // Build octree directly from all positioned nodes (skip DBSCAN)
   const allNodes = await fetchAllPositionedNodes();
   const allEdges = await fetchAllPositionedEdges();
-  console.log(`Building octree from ${allNodes.length} positioned nodes`);
+  const saneNodes = filterSaneNodes(allNodes);
+  console.log(`Building octree from ${allNodes.length} positioned nodes (${allNodes.length - saneNodes.length} filtered)`);
 
-  const tree = buildOctree(toOctreeInput(allNodes), { maxPerLeaf: OCTREE_MAX_PER_LEAF, sampleBudget: OCTREE_SAMPLE_BUDGET });
+  const tree = buildOctree(toOctreeInput(saneNodes), { maxPerLeaf: OCTREE_MAX_PER_LEAF, sampleBudget: OCTREE_SAMPLE_BUDGET });
   propagateSummaries(tree);
-  const rootLayers = buildRootTopology(tree.bounds, allNodes, allEdges);
+  const rootLayers = buildRootTopology(tree.bounds, saneNodes, allEdges);
 
   await writeOctreeNodesWithRootLayers(tree, rootLayers);
 
