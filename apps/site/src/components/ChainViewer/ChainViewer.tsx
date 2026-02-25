@@ -5,6 +5,7 @@ import { Check, Copy } from "lucide-react";
 import { SentenceSpan } from "./SentenceSpan";
 import { Attribution } from "./Attribution";
 import { VoteControls } from "./VoteControls";
+import { BlueskyButterflyIcon, XMarkIcon } from "./SocialIcons";
 import type { Chain, ChainNode, SamplingMode } from "./types";
 import { normalizeChainTypewriterSpeedMs } from "./config";
 import { cn } from "@/lib/cn";
@@ -162,36 +163,11 @@ export function ChainViewer({
     <div className="relative h-full px-6 py-6 md:px-8 md:py-10">
       <div className="flex h-full min-h-0 flex-col">
         {/* Header */}
-        <div className="shrink-0 flex items-center justify-between gap-3">
-          <p className="hidden font-display text-[0.6875rem] tracking-[0.25em] uppercase text-app-subtle select-none md:block">
-            Current chain text
-          </p>
-          <div className="flex min-w-0 flex-1 items-center justify-between gap-2 md:flex-none md:justify-end">
-            {showSamplingModes && samplingMode && onSamplingModeChange ? (
-              <div className="flex items-center gap-1.5">
-                {SAMPLING_MODE_BUTTONS.map((entry) => {
-                  const active = samplingMode === entry.mode;
-                  return (
-                    <Tooltip key={entry.mode} content={entry.tooltip} side="top">
-                      <button
-                        type="button"
-                        onClick={() => onSamplingModeChange(entry.mode)}
-                        aria-label={`${entry.label} sampling mode. ${entry.tooltip}`}
-                        className={cn(
-                          "rounded-full border px-2 py-1 font-display text-[0.5rem] tracking-[0.14em] uppercase transition-colors",
-                          "cursor-pointer",
-                          active
-                            ? "border-[rgba(212,168,42,0.4)] text-app-accent bg-[rgba(212,168,42,0.08)]"
-                            : "border-app-border text-app-subtle hover:text-app-ink hover:border-app-accent-dim",
-                        )}
-                      >
-                        {entry.label}
-                      </button>
-                    </Tooltip>
-                  );
-                })}
-              </div>
-            ) : null}
+        <div className="shrink-0 flex flex-col items-start gap-2 md:flex-row md:items-center md:justify-between md:gap-3">
+          <div className="flex w-full items-center justify-between md:w-auto md:justify-start">
+            <p className="font-display text-[0.6875rem] tracking-[0.25em] uppercase text-app-subtle select-none">
+              Current chain text
+            </p>
             <div className="flex items-center gap-2 md:hidden">
               <Tooltip
                 content={
@@ -228,12 +204,12 @@ export function ChainViewer({
                   disabled={contentLoading || chain.nodes.length === 0}
                   aria-label="Share this chain on X"
                   className={cn(
-                    "inline-flex h-8 w-8 items-center justify-center rounded-full border font-display text-[0.6875rem] tracking-[0.02em] transition-colors",
+                    "inline-flex h-8 w-8 items-center justify-center rounded-full border transition-colors",
                     "cursor-pointer border-app-border text-app-subtle hover:text-app-ink hover:border-app-accent-dim",
                     "disabled:opacity-50 disabled:cursor-not-allowed",
                   )}
                 >
-                  X
+                  <XMarkIcon className="h-3.5 w-3.5" />
                 </button>
               </Tooltip>
               <Tooltip content="Share this chain on Bluesky." side="top">
@@ -243,20 +219,45 @@ export function ChainViewer({
                   disabled={contentLoading || chain.nodes.length === 0}
                   aria-label="Share this chain on Bluesky"
                   className={cn(
-                    "inline-flex h-8 w-8 items-center justify-center rounded-full border font-display text-[0.625rem] tracking-[0.04em] uppercase transition-colors",
+                    "inline-flex h-8 w-8 items-center justify-center rounded-full border transition-colors",
                     "cursor-pointer border-app-border text-app-subtle hover:text-app-ink hover:border-app-accent-dim",
                     "disabled:opacity-50 disabled:cursor-not-allowed",
                   )}
                 >
-                  b
+                  <BlueskyButterflyIcon className="h-3.5 w-3.5" />
                 </button>
               </Tooltip>
             </div>
           </div>
+          {showSamplingModes && samplingMode && onSamplingModeChange ? (
+            <div className="hidden items-center gap-1.5 md:flex md:justify-end">
+              {SAMPLING_MODE_BUTTONS.map((entry) => {
+                const active = samplingMode === entry.mode;
+                return (
+                  <Tooltip key={entry.mode} content={entry.tooltip} side="top">
+                    <button
+                      type="button"
+                      onClick={() => onSamplingModeChange(entry.mode)}
+                      aria-label={`${entry.label} sampling mode. ${entry.tooltip}`}
+                      className={cn(
+                        "rounded-full border px-2 py-1 font-display text-[0.5rem] tracking-[0.14em] uppercase transition-colors",
+                        "cursor-pointer",
+                        active
+                          ? "border-[rgba(212,168,42,0.4)] text-app-accent bg-[rgba(212,168,42,0.08)]"
+                          : "border-app-border text-app-subtle hover:text-app-ink hover:border-app-accent-dim",
+                      )}
+                    >
+                      {entry.label}
+                    </button>
+                  </Tooltip>
+                );
+              })}
+            </div>
+          ) : null}
         </div>
 
         {/* Prose — scrolls within available panel space */}
-        <div className="min-h-0 flex-1 overflow-y-auto pt-4 pb-36 md:pb-40">
+        <div className="min-h-0 flex-1 overflow-y-auto pt-4 pb-44 md:pb-48">
           <p
             className="font-body text-base text-app-ink leading-[1.9] select-none"
             onMouseLeave={() => setHovered(null)}
@@ -284,7 +285,7 @@ export function ChainViewer({
         </div>
       </div>
 
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-32 bg-gradient-to-t from-app-bg/78 via-app-bg/38 to-transparent md:hidden" />
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-44 bg-gradient-to-t from-app-bg via-app-bg/94 via-52% to-transparent md:h-52 md:from-app-bg md:via-app-bg/90" />
 
       {/* Bottom tray — stable while text types */}
       <div className="absolute inset-x-0 bottom-0 z-20 px-6 pb-4 md:px-8 md:pb-8">
@@ -331,7 +332,7 @@ export function ChainViewer({
                   "disabled:opacity-50 disabled:cursor-not-allowed",
                 )}
               >
-                X
+                <XMarkIcon className="h-4 w-4" />
               </button>
             </Tooltip>
             <Tooltip content="Share this chain on Bluesky." side="top">
@@ -346,7 +347,7 @@ export function ChainViewer({
                   "disabled:opacity-50 disabled:cursor-not-allowed",
                 )}
               >
-                b
+                <BlueskyButterflyIcon className="h-4 w-4" />
               </button>
             </Tooltip>
           </div>
