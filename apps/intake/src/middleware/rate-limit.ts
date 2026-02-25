@@ -1,5 +1,6 @@
 import { redis } from "../plugins/cache";
 import { TooManyRequestsError } from "../errors";
+import { settings } from "../settings";
 
 export type RateLimitResult = {
   allowed: boolean;
@@ -17,6 +18,10 @@ export async function rateLimit(
 ): Promise<RateLimitResult> {
   const limit = options?.limit ?? 10;
   const windowSeconds = options?.windowSeconds ?? 60;
+
+  if (settings.SEED_MODE) {
+    return { allowed: true, remaining: limit, resetSeconds: windowSeconds };
+  }
 
   try {
     const count = await redis.incr(key);
@@ -45,6 +50,10 @@ export async function reserveRateLimit(
   options?: { windowSeconds?: number }
 ): Promise<{ allowed: boolean; resetSeconds: number }> {
   const windowSeconds = options?.windowSeconds ?? 60;
+
+  if (settings.SEED_MODE) {
+    return { allowed: true, resetSeconds: windowSeconds };
+  }
 
   try {
     const result = await redis.set(key, "1", "EX", windowSeconds, "NX");
