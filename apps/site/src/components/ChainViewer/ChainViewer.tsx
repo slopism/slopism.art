@@ -163,7 +163,7 @@ export function ChainViewer({
     <div className="relative h-full px-6 py-6 md:px-8 md:py-10">
       <div className="flex h-full min-h-0 flex-col">
         {/* Header */}
-        <div className="shrink-0 flex flex-col items-start gap-2 md:flex-row md:items-center md:justify-between md:gap-3">
+        <div className="shrink-0 pb-2 flex flex-col items-start gap-2 md:flex-row md:items-center md:justify-between md:gap-3">
           <div className="flex w-full items-center justify-between md:w-auto md:justify-start">
             <p className="font-display text-[0.6875rem] tracking-[0.25em] uppercase text-app-subtle select-none">
               Current chain text

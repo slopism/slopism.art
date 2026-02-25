@@ -343,8 +343,8 @@ export function LeVinNouveauPanels({ debugEnabled }: LeVinNouveauPanelsProps) {
               "overflow-hidden bg-gradient-to-b from-app-bg/0 via-app-bg/34 to-app-bg/78 backdrop-blur-md",
               "supports-[backdrop-filter]:via-app-bg/22 supports-[backdrop-filter]:to-app-bg/38",
               "md:inset-y-0 md:right-0 md:left-auto md:h-auto md:w-[min(40vw,31rem)] md:min-h-0 md:max-h-none md:rounded-2xl md:chain-pane-left-taper",
-              "md:bg-gradient-to-r md:from-app-bg/0 md:via-app-bg/18 md:to-app-bg/62",
-              "md:supports-[backdrop-filter]:via-app-bg/14 md:supports-[backdrop-filter]:to-app-bg/30",
+              "md:bg-gradient-to-r md:from-app-bg/0 md:via-app-bg/34 md:via-42% md:to-app-bg",
+              "md:supports-[backdrop-filter]:via-app-bg/28 md:supports-[backdrop-filter]:to-app-bg/72",
             ].join(" ")}
           >
             <ChainPane />
