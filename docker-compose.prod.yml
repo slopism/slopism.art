@@ -42,6 +42,7 @@ services:
       JWT_SECRET: "${JWT_SECRET:-generate-a-real-secret}"
       CLAIM_SECRET: "${CLAIM_SECRET:-generate-a-real-secret}"
       INTAKE_PORT: "3001"
+      SEED_MODE: "${SEED_MODE:-false}"
       NODE_ENV: "production"
     depends_on:
       redis:
