@@ -10,7 +10,7 @@ const {
     node: { findMany: vi.fn(), updateMany: vi.fn() },
     edge: { findMany: vi.fn(), updateMany: vi.fn() },
     chain: { findUnique: vi.fn(), create: vi.fn(), update: vi.fn() },
-    vote: { create: vi.fn(), aggregate: vi.fn() },
+    vote: { findMany: vi.fn(), create: vi.fn(), aggregate: vi.fn() },
     $transaction: vi.fn(async (ops: unknown[]) => Promise.all(ops)),
   },
   mockSampleCandidates: vi.fn(),
@@ -47,12 +47,13 @@ import { sampleChain, getChain, voteOnChain } from "./chain.service";
 describe("sampleChain", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockPrisma.vote.findMany.mockResolvedValue([]);
   });
 
   it("returns empty candidate when no walks found", async () => {
     mockSampleCandidates.mockReturnValue([]);
 
-    const result = await sampleChain("random");
+    const result = await sampleChain("random", "test-session");
 
     expect(result.nodes).toEqual([]);
     expect(result.qualityScore).toBe(0);
@@ -86,7 +87,7 @@ describe("sampleChain", () => {
     ]);
     mockPrisma.chain.findUnique.mockResolvedValue(null);
 
-    const result = await sampleChain("random");
+    const result = await sampleChain("random", "test-session");
 
     expect(result.nodes).toHaveLength(2);
     expect(result.nodes[0].position).toBe(0);
@@ -165,7 +166,7 @@ describe("sampleChain", () => {
     ]);
     mockPrisma.chain.findUnique.mockResolvedValue(null);
 
-    const result = await sampleChain("random");
+    const result = await sampleChain("random", "test-session");
 
     expect(result.nodes).toHaveLength(7);
     expect(result.nodes[0].node.id).toBe("l1");
@@ -174,8 +175,9 @@ describe("sampleChain", () => {
   });
 
   it("detects already-materialized chains", async () => {
+    const now = new Date();
     mockSampleCandidates.mockReturnValue([
-      { nodeIds: ["n1"], qualityScore: 0.5, hash: "existing-hash" },
+      { nodeIds: ["n1", "n2"], qualityScore: 0.5, hash: "existing-hash" },
     ]);
     mockPrisma.node.findMany.mockResolvedValue([
       {
@@ -183,8 +185,16 @@ describe("sampleChain", () => {
         mediaType: "text/plain",
         payload: { text: "Hi" },
         agentId: "a1",
-        agent: { displayName: "Agent" },
-        createdAt: new Date(),
+        agent: { displayName: "Agent A" },
+        createdAt: now,
+      },
+      {
+        id: "n2",
+        mediaType: "text/plain",
+        payload: { text: "There" },
+        agentId: "a2",
+        agent: { displayName: "Agent B" },
+        createdAt: now,
       },
     ]);
     mockPrisma.chain.findUnique.mockResolvedValue({
@@ -192,7 +202,7 @@ describe("sampleChain", () => {
       totalScore: 5,
     });
 
-    const result = await sampleChain("hot");
+    const result = await sampleChain("hot", "test-session");
 
     expect(result.materialized).toBe(true);
     expect(result.chainId).toBe("chain-1");
@@ -206,7 +216,7 @@ describe("sampleChain", () => {
       { id: "recent-2" },
     ]);
 
-    await sampleChain("new");
+    await sampleChain("new", "test-session");
 
     expect(mockPrisma.node.findMany).toHaveBeenCalledWith({
       select: { id: true },
