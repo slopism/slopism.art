@@ -4,6 +4,7 @@ import {
   fetchNeighborhood,
   writePositions,
   bulkClearDirtyFlags,
+  markInvalidPositionsDirty,
 } from "./services/layout.service.js";
 import {
   fetchSettledNodes,
@@ -55,7 +56,7 @@ function toOctreeInput(
 }
 
 async function processDirtyNodes(): Promise<number> {
-  const dirtyNodes = await fetchDirtyNodes(50);
+  const dirtyNodes = await fetchDirtyNodes(1);
   if (dirtyNodes.length === 0) return 0;
 
   console.log(`Processing ${dirtyNodes.length} dirty nodes`);
@@ -81,7 +82,7 @@ async function processDirtyNodes(): Promise<number> {
     }));
 
     if (updates.length > 0) {
-      await writePositions(updates);
+      await writePositions(updates, { clearDirtyForIds: [dirty.id] });
     }
   }
 
@@ -197,6 +198,10 @@ async function main(): Promise<void> {
   // Fast-settle: if many pre-positioned dirty nodes exist (e.g. after seed),
   // clear their dirty flags and build octree without simulation.
   try {
+    const recovered = await markInvalidPositionsDirty();
+    if (recovered > 0) {
+      console.log(`Recovered ${recovered} invalid nodes (re-marked dirty)`);
+    }
     const didFastSettle = await fastSettleAndBuildOctree();
     if (didFastSettle) {
       console.log("Fast-settle complete. Entering normal loop.");

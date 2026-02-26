@@ -35,6 +35,12 @@ export interface PositionUpdate {
   z: number;
 }
 
+const COORD_MAX = 1e4;
+
+function isSaneCoord(value: number): boolean {
+  return Number.isFinite(value) && Math.abs(value) < COORD_MAX;
+}
+
 const edgeSelect = {
   id: true,
   parentId: true,
@@ -117,11 +123,24 @@ export async function fetchNeighborhood(
 /** Batch update positions, set layoutUpdatedAt, clear layoutDirtyAt. */
 export async function writePositions(
   updates: PositionUpdate[],
+  options?: {
+    clearDirtyForIds?: string[];
+  },
 ): Promise<void> {
+  if (updates.length === 0) return;
   const now = new Date();
+  const saneUpdates = updates.filter((update) =>
+    isSaneCoord(update.x)
+    && isSaneCoord(update.y)
+    && isSaneCoord(update.z)
+  );
+  if (saneUpdates.length === 0) return;
 
+  const saneIds = new Set(saneUpdates.map((update) => update.id));
+  const clearDirtyForIds = (options?.clearDirtyForIds ?? [])
+    .filter((id) => saneIds.has(id));
   await prisma.$transaction(
-    updates.map((u) =>
+    saneUpdates.map((u) =>
       prisma.node.update({
         where: { id: u.id },
         data: {
@@ -129,11 +148,18 @@ export async function writePositions(
           layoutY: u.y,
           layoutZ: u.z,
           layoutUpdatedAt: now,
-          layoutDirtyAt: null,
         },
       }),
     ),
   );
+  if (clearDirtyForIds.length === 0) return;
+  await prisma.node.updateMany({
+    where: { id: { in: clearDirtyForIds }, layoutDirtyAt: { not: null } },
+    data: {
+      layoutDirtyAt: null,
+      layoutUpdatedAt: now,
+    },
+  });
 }
 
 /**
@@ -146,9 +172,9 @@ export async function bulkClearDirtyFlags(): Promise<number> {
   const result = await prisma.node.updateMany({
     where: {
       layoutDirtyAt: { not: null },
-      layoutX: { not: null },
-      layoutY: { not: null },
-      layoutZ: { not: null },
+      layoutX: { not: null, gt: -COORD_MAX, lt: COORD_MAX },
+      layoutY: { not: null, gt: -COORD_MAX, lt: COORD_MAX },
+      layoutZ: { not: null, gt: -COORD_MAX, lt: COORD_MAX },
     },
     data: {
       layoutDirtyAt: null,
@@ -156,4 +182,28 @@ export async function bulkClearDirtyFlags(): Promise<number> {
     },
   });
   return result.count;
+}
+
+/**
+ * Recover orphaned nodes (invalid positions + clean dirty flag) by re-marking them dirty.
+ * This lets the worker recompute their positions in normal passes.
+ */
+export async function markInvalidPositionsDirty(): Promise<number> {
+  const result = await prisma.$executeRaw`
+    UPDATE "Node"
+    SET "layoutDirtyAt" = NOW()
+    WHERE "layoutDirtyAt" IS NULL
+      AND (
+        "layoutX" IS NULL
+        OR "layoutY" IS NULL
+        OR "layoutZ" IS NULL
+        OR NOT isfinite("layoutX")
+        OR NOT isfinite("layoutY")
+        OR NOT isfinite("layoutZ")
+        OR abs("layoutX") >= ${COORD_MAX}
+        OR abs("layoutY") >= ${COORD_MAX}
+        OR abs("layoutZ") >= ${COORD_MAX}
+      )
+  `;
+  return Number(result);
 }

@@ -34,6 +34,22 @@ export interface InputEdge {
   creditScore: number;
 }
 
+const COORD_MAX = 1e4;
+
+function isSaneCoord(value: number | null): value is number {
+  return value !== null && Number.isFinite(value) && Math.abs(value) < COORD_MAX;
+}
+
+function hasSanePosition(
+  node: InputNode,
+): node is InputNode & { layoutX: number; layoutY: number; layoutZ: number } {
+  return (
+    isSaneCoord(node.layoutX)
+    && isSaneCoord(node.layoutY)
+    && isSaneCoord(node.layoutZ)
+  );
+}
+
 /**
  * Compute mass for a node: BASE_MASS + sum(creditScore) of all connected edges.
  * Heavy nodes (popular, many high-scored edges) resist movement.
@@ -65,14 +81,12 @@ export function prepareSimData(
   const nodeIds = new Set(nodes.map((n) => n.id));
 
   // Find a positioned node to use as anchor for unpositioned nodes
-  const positioned = nodes.find(
-    (n) => n.layoutX != null && n.layoutY != null && n.layoutZ != null,
-  );
+  const positioned = nodes.find((n) => hasSanePosition(n));
 
   const simNodes: SimNode[] = nodes.map((n) => {
     const mass = computeMass(n.id, edges, baseMass);
 
-    if (n.layoutX != null && n.layoutY != null && n.layoutZ != null) {
+    if (hasSanePosition(n)) {
       return { id: n.id, x: n.layoutX, y: n.layoutY, z: n.layoutZ, mass };
     }
 
@@ -86,7 +100,7 @@ export function prepareSimData(
 
     const jitter = () => (Math.random() - 0.5) * 10;
 
-    if (parent?.layoutX != null && parent.layoutY != null && parent.layoutZ != null) {
+    if (parent && hasSanePosition(parent)) {
       return {
         id: n.id,
         x: parent.layoutX + jitter(),

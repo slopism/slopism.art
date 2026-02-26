@@ -140,8 +140,7 @@ async function sampleChainInternal(
     };
   }
 
-  const topCandidates = ranked.slice(0, 16);
-  const candidateNodeIds = [...new Set(topCandidates.flatMap((candidate) => candidate.nodeIds))];
+  const candidateNodeIds = [...new Set(ranked.flatMap((candidate) => candidate.nodeIds))];
   const COORD_MAX = 1e4;
   const positionedRows = await prisma.node.findMany({
     where: {
@@ -154,14 +153,23 @@ async function sampleChainInternal(
   });
   const positionedSet = new Set(positionedRows.map((row) => row.id));
 
-  const selected = topCandidates.find((candidate) => {
+  const selected = ranked.find((candidate) => {
     let positionedCount = 0;
     for (const id of candidate.nodeIds) {
       if (positionedSet.has(id)) positionedCount += 1;
       if (positionedCount >= 2) return true;
     }
     return false;
-  }) ?? ranked[0];
+  });
+  if (!selected) {
+    return {
+      nodes: [],
+      qualityScore: 0,
+      materialized: false,
+      chainId: null,
+      totalScore: null,
+    };
+  }
 
   const dbNodes = await prisma.node.findMany({
     where: { id: { in: selected.nodeIds } },

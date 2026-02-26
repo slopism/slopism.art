@@ -20,6 +20,39 @@ export interface Position {
   z: number;
 }
 
+const SIM_COORD_MAX = 5_000;
+const SIM_VELOCITY_MAX = 300;
+
+function isFiniteCoord(value: number): boolean {
+  return Number.isFinite(value);
+}
+
+function clampAbs(value: number, maxAbs: number): number {
+  if (value > maxAbs) return maxAbs;
+  if (value < -maxAbs) return -maxAbs;
+  return value;
+}
+
+function nodeHasFinitePosition(node: SimNode): boolean {
+  return (
+    isFiniteCoord(node.x)
+    && isFiniteCoord(node.y)
+    && isFiniteCoord(node.z)
+  );
+}
+
+function nodeHasFiniteVelocity(node: SimNode): boolean {
+  return (
+    isFiniteCoord(node.vx ?? 0)
+    && isFiniteCoord(node.vy ?? 0)
+    && isFiniteCoord(node.vz ?? 0)
+  );
+}
+
+function snapshotPositions(nodes: SimNode[]): Map<string, Position> {
+  return new Map(nodes.map((node) => [node.id, { x: node.x, y: node.y, z: node.z }]));
+}
+
 /**
  * Run a 3D force simulation on a subgraph.
  *
@@ -43,6 +76,7 @@ export function simulateSubgraph(
   );
 
   if (simNodes.length === 0) return new Map();
+  let lastGoodPositions = snapshotPositions(simNodes);
 
   // Compute centroid for gravity target
   let cx = 0,
@@ -92,13 +126,37 @@ export function simulateSubgraph(
   for (let i = 0; i < config.iterations; i++) {
     sim.tick();
 
+    // Bail out immediately if simulation diverged and preserve last valid positions.
+    let tickValid = true;
+    for (const n of simNodes) {
+      if (!nodeHasFinitePosition(n) || !nodeHasFiniteVelocity(n)) {
+        tickValid = false;
+        break;
+      }
+
+      n.x = clampAbs(n.x, SIM_COORD_MAX);
+      n.y = clampAbs(n.y, SIM_COORD_MAX);
+      n.z = clampAbs(n.z, SIM_COORD_MAX);
+      n.vx = clampAbs(n.vx ?? 0, SIM_VELOCITY_MAX);
+      n.vy = clampAbs(n.vy ?? 0, SIM_VELOCITY_MAX);
+      n.vz = clampAbs(n.vz ?? 0, SIM_VELOCITY_MAX);
+    }
+    if (!tickValid) {
+      return lastGoodPositions;
+    }
+
     // Apply mass-proportional damping after each tick
     for (const n of simNodes) {
       const factor = 1 - MASS_DAMPING * (n.mass / maxMass);
       n.vx = (n.vx ?? 0) * factor;
       n.vy = (n.vy ?? 0) * factor;
       n.vz = (n.vz ?? 0) * factor;
+      if (!nodeHasFiniteVelocity(n)) {
+        return lastGoodPositions;
+      }
     }
+
+    lastGoodPositions = snapshotPositions(simNodes);
 
     // Check stability: if max velocity is below threshold, stop early
     if (i > 10 && i % 10 === 0) {
@@ -116,9 +174,15 @@ export function simulateSubgraph(
   // Clamp outlier positions: compute robust radius fence from centroid,
   // pull anything beyond fence back to the boundary (preserving direction).
   // This prevents isolated/low-degree nodes from diverging to infinity.
+  if (simNodes.some((node) => !nodeHasFinitePosition(node))) {
+    return lastGoodPositions;
+  }
   const postCx = simNodes.reduce((s, n) => s + n.x, 0) / simNodes.length;
   const postCy = simNodes.reduce((s, n) => s + n.y, 0) / simNodes.length;
   const postCz = simNodes.reduce((s, n) => s + n.z, 0) / simNodes.length;
+  if (!isFiniteCoord(postCx) || !isFiniteCoord(postCy) || !isFiniteCoord(postCz)) {
+    return lastGoodPositions;
+  }
 
   const radii = simNodes
     .map((n) => Math.sqrt(
@@ -135,6 +199,9 @@ export function simulateSubgraph(
     const dy = n.y - postCy;
     const dz = n.z - postCz;
     const r = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    if (!isFiniteCoord(r)) {
+      return lastGoodPositions;
+    }
     if (r > fence) {
       const scale = fence / r;
       n.x = postCx + dx * scale;

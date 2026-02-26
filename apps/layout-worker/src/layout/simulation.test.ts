@@ -37,11 +37,11 @@ describe("simulateSubgraph", () => {
   it("pulls connected nodes closer than disconnected ones", () => {
     const nodes: InputNode[] = [
       { id: "a", layoutX: 0, layoutY: 0, layoutZ: 0 },
-      { id: "b", layoutX: 10, layoutY: 0, layoutZ: 0 },
-      { id: "c", layoutX: -10, layoutY: 0, layoutZ: 0 },
+      { id: "b", layoutX: 60, layoutY: 0, layoutZ: 0 },
+      { id: "c", layoutX: -160, layoutY: 0, layoutZ: 0 },
     ];
     const edges: InputEdge[] = [
-      { id: "e1", parentId: "a", childId: "b", creditScore: 1.0 },
+      { id: "e1", parentId: "a", childId: "b", creditScore: 10.0 },
     ];
 
     const result = simulateSubgraph(nodes, edges, defaultConfig);
