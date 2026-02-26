@@ -59,6 +59,7 @@ services:
     environment:
       DATABASE_URL: "${DATABASE_URL}"
       POLL_INTERVAL_MS: "30000"
+      DIRTY_BATCH_SIZE: "${LAYOUT_DIRTY_BATCH_SIZE:-25}"
       NODE_ENV: "production"
     restart: unless-stopped
 

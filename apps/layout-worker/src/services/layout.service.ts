@@ -185,6 +185,39 @@ export async function bulkClearDirtyFlags(): Promise<number> {
 }
 
 /**
+ * Fetch ALL nodes and edges for a full-graph cold-start simulation.
+ * Used when many nodes are unpositioned and need initial layout.
+ */
+export async function fetchAllNodesAndEdges(): Promise<{
+  nodes: { id: string; layoutX: number | null; layoutY: number | null; layoutZ: number | null }[];
+  edges: { id: string; parentId: string; childId: string; creditScore: number }[];
+}> {
+  const [nodes, edges] = await Promise.all([
+    prisma.node.findMany({
+      select: { id: true, layoutX: true, layoutY: true, layoutZ: true },
+    }),
+    prisma.edge.findMany({
+      select: { id: true, parentId: true, childId: true, creditScore: true },
+    }),
+  ]);
+  return { nodes, edges };
+}
+
+/** Count dirty nodes that have no position (need cold start). */
+export async function countUnpositionedDirtyNodes(): Promise<number> {
+  return prisma.node.count({
+    where: {
+      layoutDirtyAt: { not: null },
+      OR: [
+        { layoutX: null },
+        { layoutY: null },
+        { layoutZ: null },
+      ],
+    },
+  });
+}
+
+/**
  * Recover orphaned nodes (invalid positions + clean dirty flag) by re-marking them dirty.
  * This lets the worker recompute their positions in normal passes.
  */

@@ -54,6 +54,7 @@ services:
     environment:
       DATABASE_URL: "postgresql://slopism:slopism@postgres:5432/slopism"
       POLL_INTERVAL_MS: "5000"
+      DIRTY_BATCH_SIZE: "25"
       NODE_ENV: "development"
     depends_on:
       postgres:

@@ -22,8 +22,8 @@ RUN npm ci
 
 # ── Builder ───────────────────────────────────────────────────────
 FROM base AS builder
-ARG NEXT_PUBLIC_TURNSTILE_SITE_KEY
-ARG NEXT_PUBLIC_SITE_URL
+ARG NEXT_PUBLIC_TURNSTILE_SITE_KEY=""
+ARG NEXT_PUBLIC_SITE_URL="http://localhost:3000"
 ENV NEXT_PUBLIC_TURNSTILE_SITE_KEY=$NEXT_PUBLIC_TURNSTILE_SITE_KEY
 ENV NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL
 COPY --from=deps /app/node_modules ./node_modules
@@ -43,7 +43,7 @@ COPY --from=builder /app/apps/intake ./apps/intake
 COPY --from=builder /app/package.json ./
 COPY --from=builder /app/turbo.json ./
 EXPOSE 3001
-CMD ["npx", "tsx", "apps/intake/dist/index.js"]
+CMD ["npx", "tsx", "apps/intake/src/index.ts"]
 
 # ── Layout Worker ─────────────────────────────────────────────────
 FROM base AS layout-worker
@@ -52,7 +52,7 @@ COPY --from=builder /app/packages ./packages
 COPY --from=builder /app/apps/layout-worker ./apps/layout-worker
 COPY --from=builder /app/package.json ./
 COPY --from=builder /app/turbo.json ./
-CMD ["npx", "tsx", "apps/layout-worker/dist/index.js"]
+CMD ["npx", "tsx", "apps/layout-worker/src/index.ts"]
 
 # ── Site (Next.js standalone) ─────────────────────────────────────
 FROM base AS site

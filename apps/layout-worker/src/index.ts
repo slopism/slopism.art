@@ -5,6 +5,8 @@ import {
   writePositions,
   bulkClearDirtyFlags,
   markInvalidPositionsDirty,
+  fetchAllNodesAndEdges,
+  countUnpositionedDirtyNodes,
 } from "./services/layout.service.js";
 import {
   fetchSettledNodes,
@@ -56,7 +58,7 @@ function toOctreeInput(
 }
 
 async function processDirtyNodes(): Promise<number> {
-  const dirtyNodes = await fetchDirtyNodes(1);
+  const dirtyNodes = await fetchDirtyNodes(settings.DIRTY_BATCH_SIZE);
   if (dirtyNodes.length === 0) return 0;
 
   console.log(`Processing ${dirtyNodes.length} dirty nodes`);
@@ -64,6 +66,7 @@ async function processDirtyNodes(): Promise<number> {
   for (const dirty of dirtyNodes) {
     const neighborhood = await fetchNeighborhood(dirty.id, 2);
 
+    const freeNodeIds = new Set([dirty.id]);
     const positions = simulateSubgraph(
       neighborhood.nodes,
       neighborhood.edges,
@@ -72,14 +75,18 @@ async function processDirtyNodes(): Promise<number> {
         iterations: settings.SIMULATION_ITERATIONS,
         stabilityThreshold: settings.STABILITY_THRESHOLD,
       },
+      freeNodeIds,
     );
 
-    const updates = [...positions.entries()].map(([id, pos]) => ({
-      id,
-      x: pos.x,
-      y: pos.y,
-      z: pos.z,
-    }));
+    // Only write positions for free (dirty) nodes — don't overwrite stable neighbors
+    const updates = [...positions.entries()]
+      .filter(([id]) => freeNodeIds.has(id))
+      .map(([id, pos]) => ({
+        id,
+        x: pos.x,
+        y: pos.y,
+        z: pos.z,
+      }));
 
     if (updates.length > 0) {
       await writePositions(updates, { clearDirtyForIds: [dirty.id] });
@@ -189,25 +196,87 @@ async function fastSettleAndBuildOctree(): Promise<boolean> {
   return true;
 }
 
+/**
+ * Cold-start: when many dirty nodes have no positions, run a full-graph
+ * simulation so all nodes settle together. Processing one-at-a-time from
+ * scratch causes nodes to fly to clamp boundaries (no stable neighbors
+ * to anchor against).
+ *
+ * After cold start, the normal incremental loop handles future arrivals.
+ */
+async function coldStartSimulation(): Promise<boolean> {
+  const unpositioned = await countUnpositionedDirtyNodes();
+  if (unpositioned < 2) return false;
+
+  if (unpositioned > settings.COLD_START_FULL_MAX_NODES) {
+    console.log(
+      `Cold start skipped: ${unpositioned} unpositioned nodes exceeds limit ${settings.COLD_START_FULL_MAX_NODES}; using incremental passes`,
+    );
+    return false;
+  }
+
+  console.log(`Cold start: ${unpositioned} unpositioned dirty nodes — running full-graph simulation`);
+
+  const { nodes, edges } = await fetchAllNodesAndEdges();
+
+  // All nodes participate freely (no anchoring)
+  const positions = simulateSubgraph(
+    nodes,
+    edges,
+    {
+      baseMass: settings.BASE_MASS,
+      iterations: settings.SIMULATION_ITERATIONS,
+      stabilityThreshold: settings.STABILITY_THRESHOLD,
+    },
+  );
+
+  const updates = [...positions.entries()].map(([id, pos]) => ({
+    id,
+    x: pos.x,
+    y: pos.y,
+    z: pos.z,
+  }));
+
+  if (updates.length > 0) {
+    const dirtyIds = nodes
+      .filter((n) => n.layoutX === null || n.layoutY === null || n.layoutZ === null)
+      .map((n) => n.id);
+    await writePositions(updates, { clearDirtyForIds: dirtyIds });
+  }
+
+  console.log(`Cold start complete: positioned ${updates.length} nodes`);
+  return true;
+}
+
 async function main(): Promise<void> {
   console.log("layout-worker started");
   console.log(
-    `Config: poll=${settings.POLL_INTERVAL_MS}ms, iterations=${settings.SIMULATION_ITERATIONS}, baseMass=${settings.BASE_MASS}`,
+    `Config: poll=${settings.POLL_INTERVAL_MS}ms, batch=${settings.DIRTY_BATCH_SIZE}, iterations=${settings.SIMULATION_ITERATIONS}, baseMass=${settings.BASE_MASS}`,
   );
 
-  // Fast-settle: if many pre-positioned dirty nodes exist (e.g. after seed),
-  // clear their dirty flags and build octree without simulation.
+  // Startup recovery: fix invalid positions, then handle bulk dirty nodes.
   try {
     const recovered = await markInvalidPositionsDirty();
     if (recovered > 0) {
       console.log(`Recovered ${recovered} invalid nodes (re-marked dirty)`);
     }
+
+    // Cold start: if many dirty nodes have no positions, simulate them all
+    // together so they settle properly (one-at-a-time fails without anchors).
+    const didColdStart = await coldStartSimulation();
+    if (didColdStart) {
+      console.log("Cold start complete. Building octree...");
+      await runOctreeMaintenance();
+    }
+
+    // Fast-settle: if pre-positioned dirty nodes remain (e.g. from seed),
+    // clear their flags and build octree without simulation.
     const didFastSettle = await fastSettleAndBuildOctree();
     if (didFastSettle) {
       console.log("Fast-settle complete. Entering normal loop.");
     }
   } catch (err) {
-    console.error("Error in fast-settle:", err);
+    console.error("Error in startup:", err);
   }
 
   while (true) {
@@ -222,6 +291,9 @@ async function main(): Promise<void> {
         } catch (err) {
           console.error("Error in octree maintenance:", err);
         }
+
+        // Backlog exists: keep draining without waiting a full poll interval.
+        continue;
       }
     } catch (err) {
       console.error("Error in layout pass:", err);

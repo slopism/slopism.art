@@ -10,7 +10,8 @@
     "db:generate": "prisma generate",
     "db:push": "prisma db push",
     "db:seed": "tsx prisma/seed.ts",
-    "db:seed-large": "tsx prisma/seed-large.ts"
+    "db:seed-large": "tsx prisma/seed-large.ts",
+    "db:seed-progressive": "tsx prisma/seed-progressive.ts"
   },
   "dependencies": {
     "@prisma/client": "^6.4.0"

@@ -1,6 +1,7 @@
 social
 copilot/temporal/CLAUDE.md
 context/social
+agents/
 
 # Dependencies
 node_modules/

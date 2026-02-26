@@ -2,8 +2,7 @@ import {
   forceSimulation,
   forceLink,
   forceManyBody,
-  forceX,
-  forceY,
+  forceCenter,
   forceZ,
 } from "d3-force-3d";
 
@@ -70,11 +69,13 @@ export function simulateSubgraph(
   nodes: InputNode[],
   edges: InputEdge[],
   config: SimulationConfig,
+  freeNodeIds?: Set<string>,
 ): Map<string, Position> {
   const { simNodes, simLinks } = prepareSimData(
     nodes,
     edges,
     config.baseMass,
+    freeNodeIds,
   );
 
   if (simNodes.length === 0) return new Map();
@@ -103,31 +104,28 @@ export function simulateSubgraph(
   const linkForce = forceLink<SimNode>(simLinks as any)
     .id((d: SimNode) => d.id)
     .strength((l: any) => {
-      // Map credit [-maxAbs, +maxAbs] → strength [0.05, 0.95]
+      // Map credit [-maxAbs, +maxAbs] → strength [0.10, 0.90]
       const normalized = l.creditScore / maxAbsCredit;
-      return 0.05 + 0.45 * (1 + normalized);
+      return 0.1 + 0.4 * (1 + normalized);
     });
 
-  // Repulsion: moderate, scales inversely with sqrt(mass)
-  // so heavy (well-connected) nodes repel less aggressively.
-  // Scale by 1/sqrt(n) so small neighborhoods don't blast apart.
-  const chargeStrength = -30 / Math.sqrt(simNodes.length);
+  // Repulsion scales inversely with sqrt(mass) so heavier nodes repel less.
+  const chargeStrength = -3;
   const chargeForce = forceManyBody<SimNode>()
     .strength((d: any) => chargeStrength / Math.sqrt(d.mass || 1));
 
-  // Gravity: pull each node individually toward centroid.
-  // forceX/Y/Z apply per-node springs (unlike forceCenter which only shifts centroid).
-  const gravityStrength = 0.05;
-  const gravX = (forceX(cx) as any).strength(gravityStrength);
-  const gravY = (forceY(cy) as any).strength(gravityStrength);
-  const gravZ = (forceZ(cz) as any).strength(gravityStrength);
+  // Use center force (centroid translation) to avoid spherical collapse
+  // caused by per-axis gravity on large graphs.
+  const centerForce = forceCenter<SimNode>(cx, cy, cz).strength(0.16);
+  // Gentle flattening on Z produces a galaxy-like disk instead of a sphere,
+  // while still preserving local topology.
+  const zFlattenForce = (forceZ<SimNode>(cz) as any).strength(0.03);
 
   const sim = forceSimulation<SimNode>(simNodes, 3)
     .force("link", linkForce as any)
     .force("charge", chargeForce as any)
-    .force("gravX", gravX as any)
-    .force("gravY", gravY as any)
-    .force("gravZ", gravZ as any)
+    .force("center", centerForce as any)
+    .force("zFlatten", zFlattenForce)
     .velocityDecay(0.6)
     .alphaDecay(0.02)
     .stop();
