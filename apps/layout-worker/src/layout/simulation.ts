@@ -91,23 +91,28 @@ export function simulateSubgraph(
   cy /= simNodes.length;
   cz /= simNodes.length;
 
-  // Build link force with strength proportional to creditScore
-  const maxCredit = Math.max(
+  // Build link force with strength proportional to creditScore.
+  // Normalize by max absolute credit so negative scores give weak (not repulsive) springs.
+  const maxAbsCredit = Math.max(
     0.01,
-    ...simLinks.map((l) => l.creditScore),
+    ...simLinks.map((l) => Math.abs(l.creditScore)),
   );
 
   const linkForce = forceLink<SimNode>(simLinks as any)
     .id((d: SimNode) => d.id)
-    .strength((l: any) => 0.1 + 0.9 * (l.creditScore / maxCredit));
+    .strength((l: any) => {
+      // Map credit [-maxAbs, +maxAbs] → strength [0.05, 0.95]
+      const normalized = l.creditScore / maxAbsCredit;
+      return 0.05 + 0.45 * (1 + normalized);
+    });
 
   // Repulsion: moderate, scales inversely with sqrt(mass)
   // so heavy (well-connected) nodes repel less aggressively
   const chargeForce = forceManyBody<SimNode>()
-    .strength((d: any) => -3 / Math.sqrt(d.mass || 1));
+    .strength((d: any) => -30 / Math.sqrt(d.mass || 1));
 
-  // Gravity toward centroid — strong enough to prevent any node from escaping
-  const centerForce = forceCenter<SimNode>(cx, cy, cz).strength(0.5);
+  // Gravity toward centroid — gentle pull to keep graph cohesive
+  const centerForce = forceCenter<SimNode>(cx, cy, cz).strength(0.1);
 
   const sim = forceSimulation<SimNode>(simNodes, 3)
     .force("link", linkForce as any)
