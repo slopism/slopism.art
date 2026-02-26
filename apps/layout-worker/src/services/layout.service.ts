@@ -197,9 +197,15 @@ export async function markInvalidPositionsDirty(): Promise<number> {
         "layoutX" IS NULL
         OR "layoutY" IS NULL
         OR "layoutZ" IS NULL
-        OR NOT isfinite("layoutX")
-        OR NOT isfinite("layoutY")
-        OR NOT isfinite("layoutZ")
+        OR "layoutX" != "layoutX"
+        OR "layoutY" != "layoutY"
+        OR "layoutZ" != "layoutZ"
+        OR "layoutX" = 'Infinity'::float8
+        OR "layoutX" = '-Infinity'::float8
+        OR "layoutY" = 'Infinity'::float8
+        OR "layoutY" = '-Infinity'::float8
+        OR "layoutZ" = 'Infinity'::float8
+        OR "layoutZ" = '-Infinity'::float8
         OR abs("layoutX") >= ${COORD_MAX}
         OR abs("layoutY") >= ${COORD_MAX}
         OR abs("layoutZ") >= ${COORD_MAX}
