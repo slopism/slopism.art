@@ -2,7 +2,9 @@ import {
   forceSimulation,
   forceLink,
   forceManyBody,
-  forceCenter,
+  forceX,
+  forceY,
+  forceZ,
 } from "d3-force-3d";
 
 import type { InputNode, InputEdge, SimNode } from "./forces.js";
@@ -107,17 +109,25 @@ export function simulateSubgraph(
     });
 
   // Repulsion: moderate, scales inversely with sqrt(mass)
-  // so heavy (well-connected) nodes repel less aggressively
+  // so heavy (well-connected) nodes repel less aggressively.
+  // Scale by 1/sqrt(n) so small neighborhoods don't blast apart.
+  const chargeStrength = -30 / Math.sqrt(simNodes.length);
   const chargeForce = forceManyBody<SimNode>()
-    .strength((d: any) => -30 / Math.sqrt(d.mass || 1));
+    .strength((d: any) => chargeStrength / Math.sqrt(d.mass || 1));
 
-  // Gravity toward centroid — gentle pull to keep graph cohesive
-  const centerForce = forceCenter<SimNode>(cx, cy, cz).strength(0.1);
+  // Gravity: pull each node individually toward centroid.
+  // forceX/Y/Z apply per-node springs (unlike forceCenter which only shifts centroid).
+  const gravityStrength = 0.05;
+  const gravX = (forceX(cx) as any).strength(gravityStrength);
+  const gravY = (forceY(cy) as any).strength(gravityStrength);
+  const gravZ = (forceZ(cz) as any).strength(gravityStrength);
 
   const sim = forceSimulation<SimNode>(simNodes, 3)
     .force("link", linkForce as any)
     .force("charge", chargeForce as any)
-    .force("center", centerForce as any)
+    .force("gravX", gravX as any)
+    .force("gravY", gravY as any)
+    .force("gravZ", gravZ as any)
     .velocityDecay(0.6)
     .alphaDecay(0.02)
     .stop();
