@@ -51,7 +51,7 @@ function createChainAlreadyVotedError(chainId: string): Error & {
   return error;
 }
 
-function nodeToResponse(node: NodeWithAgent): NodeResponse {
+function nodeToResponse(node: NodeWithAgent, voteCount = 0): NodeResponse {
   return {
     id: node.id,
     mediaType: node.mediaType,
@@ -59,7 +59,38 @@ function nodeToResponse(node: NodeWithAgent): NodeResponse {
     agentId: node.agentId,
     agentDisplayName: node.agent.displayName,
     createdAt: node.createdAt.toISOString(),
+    voteCount,
   };
+}
+
+async function buildEdgeCreditMap(
+  nodeIds: string[],
+): Promise<Map<string, number>> {
+  if (nodeIds.length < 2) return new Map();
+  const pairs = nodeIds.slice(0, -1).map((id, i) => ({
+    parentId: id,
+    childId: nodeIds[i + 1],
+  }));
+  const edges = await prisma.edge.findMany({
+    where: { OR: pairs },
+    select: { parentId: true, childId: true, creditScore: true },
+  });
+  return new Map(edges.map((e) => [`${e.parentId}:${e.childId}`, e.creditScore]));
+}
+
+function adjacentVoteCount(
+  nodeIds: string[],
+  position: number,
+  creditMap: Map<string, number>,
+): number {
+  let total = 0;
+  if (position > 0) {
+    total += creditMap.get(`${nodeIds[position - 1]}:${nodeIds[position]}`) ?? 0;
+  }
+  if (position < nodeIds.length - 1) {
+    total += creditMap.get(`${nodeIds[position]}:${nodeIds[position + 1]}`) ?? 0;
+  }
+  return Math.round(total);
 }
 
 const SAMPLE_CANDIDATE_COUNT = 80;
@@ -177,11 +208,13 @@ async function sampleChainInternal(
   });
   const nodeMap = new Map(dbNodes.map((n) => [n.id, n]));
 
+  const creditMap = await buildEdgeCreditMap(selected.nodeIds);
+
   const nodes: ChainNodeEntry[] = selected.nodeIds
     .map((id, position) => {
       const node = nodeMap.get(id);
       if (!node) return null;
-      return { position, node: nodeToResponse(node) };
+      return { position, node: nodeToResponse(node, adjacentVoteCount(selected.nodeIds, position, creditMap)) };
     })
     .filter((entry): entry is ChainNodeEntry => entry !== null);
 
@@ -221,6 +254,11 @@ export async function getChain(id: string): Promise<ChainResponse | null> {
 
   if (!chain) return null;
 
+  const nodeIds = chain.chainNodes
+    .sort((a, b) => a.position - b.position)
+    .map((cn) => cn.nodeId);
+  const creditMap = await buildEdgeCreditMap(nodeIds);
+
   return {
     id: chain.id,
     hash: chain.hash,
@@ -230,7 +268,7 @@ export async function getChain(id: string): Promise<ChainResponse | null> {
     loopBackToNodeId: chain.loopBackToNodeId,
     nodes: chain.chainNodes.map((cn) => ({
       position: cn.position,
-      node: nodeToResponse(cn.node),
+      node: nodeToResponse(cn.node, adjacentVoteCount(nodeIds, cn.position, creditMap)),
     })),
     userVote: null,
     createdAt: chain.createdAt.toISOString(),

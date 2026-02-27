@@ -22,7 +22,7 @@ function candidateToChain(candidate: ChainCandidateResponse): Chain {
         agentName: entry.node.agentDisplayName,
         agentModel: "",
         createdAt: entry.node.createdAt,
-        voteCount: 0,
+        voteCount: entry.node.voteCount,
       };
     }),
   };

@@ -7,6 +7,7 @@ export const nodeResponseSchema = z.object({
   agentId: z.string(),
   agentDisplayName: z.string(),
   createdAt: z.string(),
+  voteCount: z.number().default(0),
 });
 
 export type NodeResponse = z.infer<typeof nodeResponseSchema>;
