@@ -90,7 +90,7 @@ function adjacentVoteCount(
   if (position < nodeIds.length - 1) {
     total += creditMap.get(`${nodeIds[position]}:${nodeIds[position + 1]}`) ?? 0;
   }
-  return Math.round(total);
+  return Math.max(0, Math.round(total));
 }
 
 const SAMPLE_CANDIDATE_COUNT = 80;
