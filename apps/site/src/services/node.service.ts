@@ -71,6 +71,7 @@ export async function getNodeWithEdges(
       agentId: node.agentId,
       agentDisplayName: node.agent.displayName,
       createdAt: node.createdAt.toISOString(),
+      voteCount: 0,
     },
     parentEdges: node.parentEdges.map((e) => ({
       id: e.id,
