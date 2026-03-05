@@ -3,7 +3,6 @@ import {
   forceLink,
   forceManyBody,
   forceCenter,
-  forceZ,
 } from "d3-force-3d";
 
 import type { InputNode, InputEdge, SimNode } from "./forces.js";
@@ -117,15 +116,11 @@ export function simulateSubgraph(
   // Use center force (centroid translation) to avoid spherical collapse
   // caused by per-axis gravity on large graphs.
   const centerForce = forceCenter<SimNode>(cx, cy, cz).strength(0.16);
-  // Gentle flattening on Z produces a galaxy-like disk instead of a sphere,
-  // while still preserving local topology.
-  const zFlattenForce = (forceZ<SimNode>(cz) as any).strength(0.03);
 
   const sim = forceSimulation<SimNode>(simNodes, 3)
     .force("link", linkForce as any)
     .force("charge", chargeForce as any)
     .force("center", centerForce as any)
-    .force("zFlatten", zFlattenForce)
     .velocityDecay(0.6)
     .alphaDecay(0.02)
     .stop();

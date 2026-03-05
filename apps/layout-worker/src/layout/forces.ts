@@ -99,16 +99,16 @@ function buildColdStartSeedPositions(
   const anchorCount = Math.max(3, Math.min(12, Math.floor(Math.sqrt(nodes.length) / 6)));
   const anchors = rankedIds.slice(0, anchorCount);
 
-  // Spread anchor hubs on an ellipse to avoid an origin blob.
+  // Spread anchor hubs on a sphere to seed 3D structure.
   for (let i = 0; i < anchors.length; i++) {
     const id = anchors[i];
     const theta = (i / anchors.length) * Math.PI * 2;
-    const rx = 240 + (i % 3) * 70;
-    const ry = 170 + (i % 2) * 55;
+    const phi = Math.acos(1 - (2 * (i + 0.5)) / anchors.length);
+    const r = 260 + (i % 3) * 60;
     positions.set(id, {
-      x: rx * Math.cos(theta),
-      y: ry * Math.sin(theta),
-      z: (i % 2 === 0 ? -1 : 1) * 32 + seededJitter(id, "z", 16),
+      x: r * Math.sin(phi) * Math.cos(theta),
+      y: r * Math.sin(phi) * Math.sin(theta),
+      z: r * Math.cos(phi) + seededJitter(id, "z", 30),
     });
   }
 
@@ -143,10 +143,11 @@ function buildColdStartSeedPositions(
       const dirY = uy + ty * tangentMix;
       const dirLen = Math.hypot(dirX, dirY) || 1;
 
+      const zDir = (seededJitter(nb, "z", 1) > 0 ? 1 : -1);
       positions.set(nb, {
         x: parent.x + (dirX / dirLen) * step + seededJitter(nb, "x", 12),
         y: parent.y + (dirY / dirLen) * step + seededJitter(nb, "y", 12),
-        z: parent.z * 0.92 + seededJitter(nb, "z", 10),
+        z: parent.z + zDir * step * 0.4 + seededJitter(nb, "z", 12),
       });
     }
   }
@@ -157,7 +158,7 @@ function buildColdStartSeedPositions(
     positions.set(n.id, {
       x: seededJitter(n.id, "x", 220),
       y: seededJitter(n.id, "y", 220),
-      z: seededJitter(n.id, "z", 60),
+      z: seededJitter(n.id, "z", 180),
     });
   }
 
