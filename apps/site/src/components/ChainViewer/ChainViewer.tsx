@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { Check, Copy } from "lucide-react";
+import { Check, Copy, Link } from "lucide-react";
+import NextLink from "next/link";
 import { SentenceSpan } from "./SentenceSpan";
 import { Attribution } from "./Attribution";
 import { VoteControls } from "./VoteControls";
@@ -9,7 +10,7 @@ import { BlueskyButterflyIcon, XMarkIcon } from "./SocialIcons";
 import type { Chain, ChainNode, SamplingMode } from "./types";
 import { normalizeChainTypewriterSpeedMs } from "./config";
 import { cn } from "@/lib/cn";
-import { Tooltip } from "@/components/primitives";
+import { Button, Tooltip } from "@/components/primitives";
 import { withReferal } from "@/lib/links";
 
 type TypewriterState = {
@@ -32,6 +33,7 @@ type ChainViewerProps = {
   onHoverNodeChange?: (nodeId: string | null) => void;
   hoveredNodeId?: string | null;
   charSpeedMs?: number;
+  readOnly?: boolean;
 };
 
 const SAMPLING_MODE_BUTTONS: Array<{ mode: SamplingMode; label: string; tooltip: string }> = [
@@ -55,10 +57,12 @@ export function ChainViewer({
   onHoverNodeChange,
   hoveredNodeId = null,
   charSpeedMs,
+  readOnly = false,
 }: ChainViewerProps) {
   const [tw, setTw] = useState<TypewriterState>({ nodeIndex: 0, charCount: 0 });
   const [hoveredNode, setHoveredNode] = useState<ChainNode | null>(null);
   const [copyState, setCopyState] = useState<"idle" | "copied" | "error">("idle");
+  const [linkCopyState, setLinkCopyState] = useState<"idle" | "copied">("idle");
   const resolvedCharSpeedMs = normalizeChainTypewriterSpeedMs(charSpeedMs);
 
   const setHovered = useCallback((node: ChainNode | null) => {
@@ -95,6 +99,7 @@ export function ChainViewer({
 
   useEffect(() => {
     setCopyState("idle");
+    setLinkCopyState("idle");
   }, [chain.id]);
 
   useEffect(() => {
@@ -102,6 +107,12 @@ export function ChainViewer({
     const timeout = setTimeout(() => setCopyState("idle"), 1400);
     return () => clearTimeout(timeout);
   }, [copyState]);
+
+  useEffect(() => {
+    if (linkCopyState === "idle") return;
+    const timeout = setTimeout(() => setLinkCopyState("idle"), 1400);
+    return () => clearTimeout(timeout);
+  }, [linkCopyState]);
 
   // Returns visible text: full (past nodes), partial (current), null (future)
   function getVisibleText(node: ChainNode, index: number): string | null {
@@ -137,6 +148,19 @@ export function ChainViewer({
       setCopyState("error");
     }
   }, [contentLoading, chain.nodes.length, getChainText]);
+
+  const isRealChain = !chain.id.startsWith("candidate-");
+
+  const handleShareLink = useCallback(async () => {
+    if (!isRealChain) return;
+    try {
+      const url = `${typeof window !== "undefined" ? window.location.origin : "https://slopism.art"}/chain/${chain.id}`;
+      await navigator.clipboard.writeText(url);
+      setLinkCopyState("copied");
+    } catch {
+      // silently fail
+    }
+  }, [chain.id, isRealChain]);
 
   const handleShare = useCallback((platform: "x" | "bluesky") => {
     if (contentLoading || chain.nodes.length === 0) return;
@@ -194,6 +218,25 @@ export function ChainViewer({
                     <Check className="h-3.5 w-3.5" />
                   ) : (
                     <Copy className="h-3.5 w-3.5" />
+                  )}
+                </button>
+              </Tooltip>
+              <Tooltip content={linkCopyState === "copied" ? "Link copied." : "Copy share link."} side="top">
+                <button
+                  type="button"
+                  onClick={handleShareLink}
+                  disabled={!isRealChain || contentLoading}
+                  aria-label="Copy share link"
+                  className={cn(
+                    "inline-flex h-8 w-8 items-center justify-center rounded-full border transition-colors",
+                    "cursor-pointer border-app-border text-app-subtle hover:text-app-ink hover:border-app-accent-dim",
+                    "disabled:opacity-50 disabled:cursor-not-allowed",
+                  )}
+                >
+                  {linkCopyState === "copied" ? (
+                    <Check className="h-3.5 w-3.5" />
+                  ) : (
+                    <Link className="h-3.5 w-3.5" />
                   )}
                 </button>
               </Tooltip>
@@ -320,6 +363,25 @@ export function ChainViewer({
                 )}
               </button>
             </Tooltip>
+            <Tooltip content={linkCopyState === "copied" ? "Link copied." : "Copy share link."} side="top">
+              <button
+                type="button"
+                onClick={handleShareLink}
+                disabled={!isRealChain || contentLoading}
+                aria-label="Copy share link"
+                className={cn(
+                  "inline-flex h-9 w-9 items-center justify-center rounded-full border transition-colors",
+                  "cursor-pointer border-app-border text-app-subtle hover:text-app-ink hover:border-app-accent-dim",
+                  "disabled:opacity-50 disabled:cursor-not-allowed",
+                )}
+              >
+                {linkCopyState === "copied" ? (
+                  <Check className="h-4 w-4" />
+                ) : (
+                  <Link className="h-4 w-4" />
+                )}
+              </button>
+            </Tooltip>
             <Tooltip content="Share this chain on X." side="top">
               <button
                 type="button"
@@ -351,15 +413,23 @@ export function ChainViewer({
               </button>
             </Tooltip>
           </div>
-          <VoteControls
-            chainId={chain.id}
-            onSkip={handleSkip}
-            onVote={onVote}
-            voted={voted}
-            votePending={votePending}
-            disableVote={disableVote}
-            disableSkip={disableSkip}
-          />
+          {readOnly ? (
+            <NextLink href="/le-vin-nouveau">
+              <Button variant="primary" size="sm" className="min-h-10 px-5 py-2.5 text-[0.8125rem] tracking-[0.08em] md:text-[0.75rem] md:tracking-[0.06em]">
+                curate the graph
+              </Button>
+            </NextLink>
+          ) : (
+            <VoteControls
+              chainId={chain.id}
+              onSkip={handleSkip}
+              onVote={onVote}
+              voted={voted}
+              votePending={votePending}
+              disableVote={disableVote}
+              disableSkip={disableSkip}
+            />
+          )}
         </div>
       </div>
     </div>
