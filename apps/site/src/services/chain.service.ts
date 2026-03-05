@@ -134,7 +134,7 @@ async function sampleChainInternal(
     const recent = await prisma.node.findMany({
       select: { id: true },
       orderBy: { createdAt: "desc" },
-      take: 50,
+      take: 500,
     });
     recentNodeIds = recent.map((n) => n.id);
   }

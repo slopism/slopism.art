@@ -120,7 +120,7 @@ export async function writeClusterAssignments(
 export async function fetchSettledNodes(
   since: Date,
   limit: number,
-): Promise<{ id: string; x: number; y: number; z: number }[]> {
+): Promise<{ id: string; x: number; y: number; z: number; updatedAt: Date }[]> {
   const rows = await prisma.node.findMany({
     where: {
       layoutUpdatedAt: { gte: since },
@@ -129,11 +129,16 @@ export async function fetchSettledNodes(
       layoutZ: { not: null },
     },
     take: limit,
+    orderBy: [
+      { layoutUpdatedAt: "asc" },
+      { id: "asc" },
+    ],
     select: {
       id: true,
       layoutX: true,
       layoutY: true,
       layoutZ: true,
+      layoutUpdatedAt: true,
     },
   });
 
@@ -142,7 +147,20 @@ export async function fetchSettledNodes(
     x: r.layoutX!,
     y: r.layoutY!,
     z: r.layoutZ!,
+    updatedAt: r.layoutUpdatedAt!,
   }));
+}
+
+/** Count settled nodes since a given watermark. */
+export async function countSettledNodes(since: Date): Promise<number> {
+  return prisma.node.count({
+    where: {
+      layoutUpdatedAt: { gte: since },
+      layoutX: { not: null },
+      layoutY: { not: null },
+      layoutZ: { not: null },
+    },
+  });
 }
 
 /**

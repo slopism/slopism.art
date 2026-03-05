@@ -64,7 +64,7 @@ describe("sampleCandidates", () => {
     }
   });
 
-  it("respects mode selection for new", () => {
+  it("new mode returns only chains that include recent nodes", () => {
     const graph = buildGraph(embeddedChain.nodes, embeddedChain.edges);
     const candidates = sampleCandidates(graph, defaultConfig, {
       mode: "new",
@@ -72,9 +72,36 @@ describe("sampleCandidates", () => {
       candidateCount: 10,
     });
 
-    // All candidates should start from "a" since it's the only recent node
+    expect(candidates.length).toBeGreaterThan(0);
+
     for (const c of candidates) {
-      expect(c.nodeIds[0]).toBe("a");
+      expect(c.nodeIds).toContain("a");
+    }
+  });
+
+  it("new mode returns empty when no valid recent node exists in graph", () => {
+    const graph = buildGraph(embeddedChain.nodes, embeddedChain.edges);
+    const candidates = sampleCandidates(graph, defaultConfig, {
+      mode: "new",
+      recentNodeIds: ["missing-node-id"],
+      candidateCount: 10,
+    });
+
+    expect(candidates).toEqual([]);
+  });
+
+  it("new mode remains quality-ranked among fresh chains", () => {
+    const graph = buildGraph(embeddedChain.nodes, embeddedChain.edges);
+    const candidates = sampleCandidates(graph, defaultConfig, {
+      mode: "new",
+      recentNodeIds: ["a"],
+      candidateCount: 25,
+    });
+
+    for (let i = 1; i < candidates.length; i++) {
+      expect(candidates[i - 1].qualityScore).toBeGreaterThanOrEqual(
+        candidates[i].qualityScore,
+      );
     }
   });
 });

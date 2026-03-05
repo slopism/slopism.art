@@ -10,6 +10,7 @@ import {
 } from "./services/layout.service.js";
 import {
   fetchSettledNodes,
+  countSettledNodes,
   fetchAllPositionedNodes,
   fetchAllPositionedEdges,
   writeClusterAssignments,
@@ -100,11 +101,25 @@ async function processDirtyNodes(): Promise<number> {
 let lastOctreePass = new Date(0);
 
 async function runOctreeMaintenance(): Promise<void> {
+  // Trigger by amount OR time to balance cost and freshness.
+  const settledCount = await countSettledNodes(lastOctreePass);
+  if (settledCount === 0) return;
+
+  const elapsedMs = Date.now() - lastOctreePass.getTime();
+  const hitCountThreshold = settledCount >= settings.MIN_SETTLED_FOR_OCTREE;
+  const hitTimeThreshold = elapsedMs >= settings.MAX_OCTREE_DELAY_MS;
+  if (!hitCountThreshold && !hitTimeThreshold) return;
+
   // 1. Fetch nodes that were settled since last octree pass
-  const settledNodes = await fetchSettledNodes(lastOctreePass, 5000);
+  const settledNodes = await fetchSettledNodes(
+    lastOctreePass,
+    settings.SETTLED_FETCH_LIMIT,
+  );
   if (settledNodes.length === 0) return;
 
-  console.log(`Octree maintenance: ${settledNodes.length} settled nodes`);
+  console.log(
+    `Octree maintenance: settled=${settledCount}, batch=${settledNodes.length}, elapsed=${Math.round(elapsedMs / 1000)}s`,
+  );
 
   // 2. Run DBSCAN on their positions
   const points = settledNodes.map((n) => ({
@@ -159,7 +174,16 @@ async function runOctreeMaintenance(): Promise<void> {
   // 6. Write octree nodes to DB
   await writeOctreeNodesWithRootLayers(tree, rootLayers);
 
-  lastOctreePass = new Date();
+  // Advance watermark to max processed timestamp.
+  const maxUpdatedAt = settledNodes.reduce<Date>(
+    (acc, n) => (n.updatedAt > acc ? n.updatedAt : acc),
+    lastOctreePass,
+  );
+  if (maxUpdatedAt.getTime() <= lastOctreePass.getTime()) {
+    lastOctreePass = new Date(lastOctreePass.getTime() + 1);
+  } else {
+    lastOctreePass = maxUpdatedAt;
+  }
   console.log(
     `Octree maintenance complete: ${clusters.length} clusters, ${allNodes.length} nodes in tree`,
   );
