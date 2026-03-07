@@ -40,6 +40,7 @@ export class CameraController {
   private readonly onControlStart = () => {
     this.userInteracting = true;
     this.panTween = null;
+    this.nextTween = null;
     this.markUserInput();
   };
   private readonly onControlEnd = () => {
@@ -56,6 +57,11 @@ export class CameraController {
     startTarget: THREE.Vector3;
     endTarget: THREE.Vector3;
     startedAt: number;
+    durationMs: number;
+  } | null = null;
+  private nextTween: {
+    endTarget: THREE.Vector3;
+    distance: number;
     durationMs: number;
   } | null = null;
 
@@ -263,6 +269,7 @@ export class CameraController {
     const delta = new THREE.Vector3().subVectors(nextTarget, currentTarget);
     if (delta.lengthSq() < 1e-6) return;
 
+    this.nextTween = null;
     const startCamera = this.camera.position.clone();
     const endCamera = startCamera.clone().add(delta);
     this.panTween = {
@@ -284,6 +291,7 @@ export class CameraController {
       durationMs?: number;
     },
   ): void {
+    this.nextTween = null;
     const nextTarget = new THREE.Vector3(target.x, target.y, target.z);
     const currentTarget = this.controls.target.clone();
     const startCamera = this.camera.position.clone();
@@ -308,13 +316,34 @@ export class CameraController {
     );
     const endCamera = nextTarget.clone().addScaledVector(direction, desiredDistance);
 
+    // Scale duration by how much the camera actually has to move.
+    // travel fraction: how far camera moves relative to the current frame distance.
+    const travel = startCamera.distanceTo(endCamera);
+    const travelFraction = Math.min(travel / Math.max(1, this.frameDistance * 2), 1);
+    // angular fraction: how much the view direction rotates (0–1 over 120°).
+    const fromDir = startCamera.clone().sub(currentTarget);
+    const toDir = endCamera.clone().sub(nextTarget);
+    const fromLen = fromDir.length();
+    const toLen = toDir.length();
+    let angularFraction = 0;
+    if (fromLen > 0.001 && toLen > 0.001) {
+      const dot = THREE.MathUtils.clamp(
+        fromDir.divideScalar(fromLen).dot(toDir.divideScalar(toLen)),
+        -1, 1,
+      );
+      angularFraction = Math.min(THREE.MathUtils.radToDeg(Math.acos(dot)) / 120, 1);
+    }
+    const effort = Math.max(travelFraction, angularFraction * 0.85);
+    const autoDuration = THREE.MathUtils.lerp(280, 1100, Math.sqrt(effort));
+    const durationMs = options?.durationMs ?? autoDuration;
+
     this.panTween = {
       startCamera,
       endCamera,
       startTarget: currentTarget,
       endTarget: nextTarget,
       startedAt: performance.now(),
-      durationMs: THREE.MathUtils.clamp(options?.durationMs ?? 850, 120, 2200),
+      durationMs: THREE.MathUtils.clamp(durationMs, 200, 1600),
     };
     this.markUserInput();
   }
@@ -352,6 +381,37 @@ export class CameraController {
     this.applyFocusWindowProjection();
   }
 
+  /** Queue a focus tween to fire after the current animateFocusTo completes. */
+  queueFocusTo(
+    target: { x: number; y: number; z: number },
+    options?: { distance?: number; durationMs?: number },
+  ): void {
+    this.nextTween = {
+      endTarget: new THREE.Vector3(target.x, target.y, target.z),
+      distance: THREE.MathUtils.clamp(
+        options?.distance ?? 20,
+        this.controls.minDistance + 0.1,
+        this.controls.maxDistance,
+      ),
+      durationMs: THREE.MathUtils.clamp(options?.durationMs ?? 1200, 200, 3000),
+    };
+  }
+
+  /** Update frame reference used by auto-rotate without moving the camera. */
+  setChainFrame(
+    center: { x: number; y: number; z: number },
+    radius: number,
+    viewDistance: number,
+  ): void {
+    this.frameCenter.set(center.x, center.y, center.z);
+    this.frameRadius = Math.max(radius, 1);
+    this.frameDistance = Math.max(viewDistance, 1);
+  }
+
+  getFrameDistance(): number {
+    return this.frameDistance;
+  }
+
   setFocusWindow(window: FocusWindow | null): void {
     this.focusWindow = this.normalizeFocusWindow(window);
     this.applyFocusWindowProjection();
@@ -377,6 +437,25 @@ export class CameraController {
 
     if (t >= 1) {
       this.panTween = null;
+      if (this.nextTween) {
+        const next = this.nextTween;
+        this.nextTween = null;
+        const startCamera = this.camera.position.clone();
+        const startTarget = this.controls.target.clone();
+        const dir = startCamera.clone().sub(startTarget);
+        if (dir.lengthSq() < 1e-8) dir.set(0, 0.2, 1);
+        dir.normalize();
+        const endCamera = next.endTarget.clone().addScaledVector(dir, next.distance);
+        this.panTween = {
+          startCamera,
+          endCamera,
+          startTarget,
+          endTarget: next.endTarget,
+          startedAt: performance.now(),
+          durationMs: next.durationMs,
+        };
+        this.markUserInput();
+      }
     }
   }
 

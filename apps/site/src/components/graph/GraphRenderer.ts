@@ -1181,6 +1181,7 @@ export class GraphRenderer {
     const shouldAnimateCenter = this.lastChainSignature !== chainSignature;
     this.lastChainSignature = chainSignature;
     const center = this.computeCenter(positions);
+    const chainRadius = this.computeChainBoundingRadius(positions, center);
 
     if (shouldAnimateCenter && this.cameraController) {
       const direction = this.computePreferredChainFocusDirection(positions, center);
@@ -1191,10 +1192,10 @@ export class GraphRenderer {
         this.focusWindow,
       );
       this.cameraController.animateFocusTo(center, {
-        durationMs: 920,
         distance,
         ...(direction ? { direction } : {}),
       });
+      this.cameraController.setChainFrame(center, chainRadius, distance);
     }
     this.chainCutawayMaskLayer?.setChainPath(positions);
     this.topologyVolumeDissolveLayer?.setChainPath(positions);
@@ -1950,6 +1951,20 @@ export class GraphRenderer {
     return Math.max(maxX - minX, maxY - minY, maxZ - minZ, 1);
   }
 
+  private computeChainBoundingRadius(
+    positions: Array<{ x: number; y: number; z: number }>,
+    center: { x: number; y: number; z: number },
+  ): number {
+    let max = 1;
+    for (const p of positions) {
+      const d = Math.sqrt(
+        (p.x - center.x) ** 2 + (p.y - center.y) ** 2 + (p.z - center.z) ** 2,
+      );
+      if (d > max) max = d;
+    }
+    return max;
+  }
+
   private computeCenter(
     positions: Array<{ x: number; y: number; z: number }>,
   ): { x: number; y: number; z: number } {
@@ -2097,8 +2112,9 @@ export class GraphRenderer {
     const focusWidth = THREE.MathUtils.clamp(focusWindow.x1 - focusWindow.x0, 0.12, 1);
     const focusHeight = THREE.MathUtils.clamp(focusWindow.y1 - focusWindow.y0, 0.12, 1);
 
-    // Target around 40% fill with conservative margin.
-    const targetDiameterFill = 0.36;
+    // Fit the chain to ~93% of the available focus-window area, with a small
+    // breathing margin so no node sits exactly on the edge.
+    const targetDiameterFill = 0.93;
     const targetRadiusFill = targetDiameterFill * 0.5;
     const tx = Math.tan(halfHorizontalFov) * Math.max(0.08, targetRadiusFill * focusWidth);
     const ty = Math.tan(halfVerticalFov) * Math.max(0.08, targetRadiusFill * focusHeight);
@@ -2117,7 +2133,7 @@ export class GraphRenderer {
       requiredDistance = Math.max(requiredDistance, reqX, reqY, projView + 1);
     }
 
-    const desired = requiredDistance * 1.14;
+    const desired = requiredDistance * 1.04;
     return THREE.MathUtils.clamp(
       desired,
       12,
