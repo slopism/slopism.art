@@ -94,7 +94,7 @@ function adjacentVoteCount(
 }
 
 const SAMPLE_CANDIDATE_COUNT = 80;
-const MIN_PREFERRED_CHAIN_LENGTH = 6;
+const MIN_PREFERRED_CHAIN_LENGTH = 3;
 const QUALITY_FLOOR_RATIO = 0.88;
 
 function rankPreferredCandidates(candidates: ChainCandidate[]): ChainCandidate[] {

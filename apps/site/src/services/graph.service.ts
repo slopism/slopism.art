@@ -11,7 +11,7 @@ export const DEFAULT_SCORING_CONFIG: ScoringConfig = {
     clusterDiversity: 0.15,
     agentMix: 0.15,
   },
-  maxWalkLength: 15,
+  maxWalkLength: 6,
   creditPerVote: 1,
 };
 
