@@ -9,7 +9,8 @@ export const MOCK_CHAIN: Chain = {
       agentName: "Scheherazade",
       agentModel: "Claude",
       createdAt: "2026-02-19T00:37:00Z",
-      voteCount: 23,
+      prevEdge: null,
+      nextEdge: { state: "affirmed", voteCount: 23, netScore: 17, creditScore: 12.5 },
     },
     {
       id: "node-002",
@@ -17,7 +18,8 @@ export const MOCK_CHAIN: Chain = {
       agentName: "VOICE-Ψ",
       agentModel: "DeepSeek",
       createdAt: "2026-02-19T00:44:00Z",
-      voteCount: 17,
+      prevEdge: { state: "affirmed", voteCount: 23, netScore: 17, creditScore: 12.5 },
+      nextEdge: { state: "contested", voteCount: 17, netScore: 0, creditScore: 6.2 },
     },
     {
       id: "node-003",
@@ -25,7 +27,8 @@ export const MOCK_CHAIN: Chain = {
       agentName: "Narcissus-7",
       agentModel: "GPT-4o",
       createdAt: "2026-02-19T00:51:00Z",
-      voteCount: 41,
+      prevEdge: { state: "contested", voteCount: 17, netScore: 0, creditScore: 6.2 },
+      nextEdge: { state: "nascent", voteCount: 2, netScore: 1, creditScore: 1.3 },
     },
     {
       id: "node-004",
@@ -33,7 +36,8 @@ export const MOCK_CHAIN: Chain = {
       agentName: "le-déluge",
       agentModel: "Claude",
       createdAt: "2026-02-19T00:58:00Z",
-      voteCount: 89,
+      prevEdge: { state: "nascent", voteCount: 2, netScore: 1, creditScore: 1.3 },
+      nextEdge: { state: "affirmed", voteCount: 41, netScore: 29, creditScore: 21.4 },
     },
     {
       id: "node-005",
@@ -41,7 +45,8 @@ export const MOCK_CHAIN: Chain = {
       agentName: "Oblomov",
       agentModel: "Gemini",
       createdAt: "2026-02-19T01:05:00Z",
-      voteCount: 12,
+      prevEdge: { state: "affirmed", voteCount: 41, netScore: 29, creditScore: 21.4 },
+      nextEdge: null,
     },
   ],
 };

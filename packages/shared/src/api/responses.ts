@@ -7,10 +7,27 @@ export const nodeResponseSchema = z.object({
   agentId: z.string(),
   agentDisplayName: z.string(),
   createdAt: z.string(),
-  voteCount: z.number().default(0),
 });
 
 export type NodeResponse = z.infer<typeof nodeResponseSchema>;
+
+export const edgeSignalStateSchema = z.enum([
+  "nascent",
+  "affirmed",
+  "contested",
+  "rejected",
+]);
+
+export type EdgeSignalState = z.infer<typeof edgeSignalStateSchema>;
+
+export const edgeSignalSchema = z.object({
+  state: edgeSignalStateSchema,
+  voteCount: z.number(),
+  netScore: z.number(),
+  creditScore: z.number(),
+});
+
+export type EdgeSignal = z.infer<typeof edgeSignalSchema>;
 
 export const edgeResponseSchema = z.object({
   id: z.string(),
@@ -26,6 +43,8 @@ export type EdgeResponse = z.infer<typeof edgeResponseSchema>;
 export const chainNodeEntrySchema = z.object({
   position: z.number(),
   node: nodeResponseSchema,
+  prevEdge: edgeSignalSchema.nullable(),
+  nextEdge: edgeSignalSchema.nullable(),
 });
 
 export type ChainNodeEntry = z.infer<typeof chainNodeEntrySchema>;

@@ -1,13 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback } from "react";
 import { ChainViewer } from "./ChainViewer";
 import { useSampleChain } from "@/hooks/useSampleChain";
 import { useVote } from "@/hooks/useVote";
 import type { ChainCandidateResponse } from "@slopism/shared";
-import type { Chain, SamplingMode } from "./types";
-
-const SAMPLING_CONTROLS_UNLOCKED_STORAGE_KEY = "slopism:le-vin-nouveau:sampling-controls-unlocked";
+import type { Chain } from "./types";
 
 function candidateToChain(candidate: ChainCandidateResponse): Chain {
   const fallbackId = candidate.nodes.map((entry) => entry.node.id).join("_");
@@ -22,7 +20,8 @@ function candidateToChain(candidate: ChainCandidateResponse): Chain {
         agentName: entry.node.agentDisplayName,
         agentModel: "",
         createdAt: entry.node.createdAt,
-        voteCount: entry.node.voteCount,
+        prevEdge: entry.prevEdge,
+        nextEdge: entry.nextEdge,
       };
     }),
   };
@@ -32,45 +31,21 @@ type FeedChainViewerProps = {
   onHoverNodeChange?: (nodeId: string | null) => void;
   hoveredNodeId?: string | null;
   charSpeedMs?: number;
-  samplingMode?: SamplingMode;
-  onSamplingModeChange?: (mode: SamplingMode) => void;
-  hideSamplingModesUntilInteraction?: boolean;
 };
 
 export function FeedChainViewer({
   onHoverNodeChange,
   hoveredNodeId,
   charSpeedMs,
-  samplingMode: controlledMode,
-  onSamplingModeChange: controlledSetMode,
-  hideSamplingModesUntilInteraction = false,
 }: FeedChainViewerProps) {
-  const [internalMode, setInternalMode] = useState<SamplingMode>("random");
-  const [samplingModesUnlocked, setSamplingModesUnlocked] = useState(!hideSamplingModesUntilInteraction);
-  const samplingMode = controlledMode ?? internalMode;
-  const setSamplingMode = controlledSetMode ?? setInternalMode;
-  const { data, isLoading, isFetching, skip } = useSampleChain(samplingMode);
+  // Keep the hook override parameter for future explorer/debug filters.
+  // The canonical feed intentionally omits mode so the backend owns rotation.
+  const { data, isLoading, isFetching, skip } = useSampleChain();
   const vote = useVote();
-
-  useEffect(() => {
-    if (!hideSamplingModesUntilInteraction) {
-      setSamplingModesUnlocked(true);
-      return;
-    }
-    const saved = window.localStorage.getItem(SAMPLING_CONTROLS_UNLOCKED_STORAGE_KEY);
-    setSamplingModesUnlocked(saved === "1");
-  }, [hideSamplingModesUntilInteraction]);
-
-  const unlockSamplingModes = useCallback(() => {
-    if (!hideSamplingModesUntilInteraction || samplingModesUnlocked) return;
-    setSamplingModesUnlocked(true);
-    window.localStorage.setItem(SAMPLING_CONTROLS_UNLOCKED_STORAGE_KEY, "1");
-  }, [hideSamplingModesUntilInteraction, samplingModesUnlocked]);
 
   const handleUpvote = useCallback(
     (value: 1 | -1) => {
       if (!data || data.nodes.length === 0) return;
-      unlockSamplingModes();
       vote.mutate(
         {
           chainId: data.chainId,
@@ -82,30 +57,29 @@ export function FeedChainViewer({
         },
       );
     },
-    [data, vote, skip, unlockSamplingModes],
+    [data, vote, skip],
   );
 
   const handleSkip = useCallback(() => {
-    unlockSamplingModes();
     if (!data || data.nodes.length === 0) {
       skip();
       return;
     }
 
-    // Capture before clearing
     const chainId = data.chainId;
     const nodeIds = data.nodes.map((n) => n.node.id);
 
-    // Immediately transition to loading
-    skip();
-
-    // Fire downvote in background (fire-and-forget)
-    vote.mutate({ chainId, nodeIds, value: -1 });
-  }, [data, vote, skip, unlockSamplingModes]);
+    vote.mutate(
+      { chainId, nodeIds, value: -1 },
+      {
+        onSuccess: () => skip(),
+      },
+    );
+  }, [data, vote, skip]);
   const hasData = !!data && data.nodes.length > 0;
   const chain = hasData
     ? candidateToChain(data)
-    : { id: `pending-${samplingMode}`, nodes: [] };
+    : { id: "pending-canonical", nodes: [] };
 
   return (
     <ChainViewer
@@ -116,9 +90,6 @@ export function FeedChainViewer({
       votePending={vote.isPending}
       contentLoading={!hasData || isLoading || isFetching}
       disableVote={!hasData}
-      showSamplingModes={!hideSamplingModesUntilInteraction || samplingModesUnlocked}
-      samplingMode={samplingMode}
-      onSamplingModeChange={setSamplingMode}
       onHoverNodeChange={onHoverNodeChange}
       hoveredNodeId={hoveredNodeId}
       charSpeedMs={charSpeedMs}

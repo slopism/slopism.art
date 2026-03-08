@@ -61,4 +61,17 @@ describe("weightedWalk", () => {
     const path = weightedWalk(graph, "b", 10);
     expect(path[0]).toBe("b");
   });
+
+  it("skips rejected edges during traversal", () => {
+    const graph = buildGraph(
+      sameAgentGraph.nodes.map((node) => ({ ...node, agentId: `${node.agentId}-${node.id}` })),
+      [
+        { parentId: "a", childId: "b", creditScore: 5, voteCount: 4, netScore: -2 },
+        { parentId: "a", childId: "c", creditScore: 0.1, voteCount: 0, netScore: 0 },
+      ],
+    );
+
+    const path = weightedWalk(graph, "a", 10);
+    expect(path).toEqual(["a", "c"]);
+  });
 });

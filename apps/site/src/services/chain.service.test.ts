@@ -5,14 +5,19 @@ const {
   mockSampleCandidates,
   mockHashChain,
   mockDistributeCredit,
-} = vi.hoisted(() => ({
-  mockPrisma: {
-    node: { findMany: vi.fn(), updateMany: vi.fn() },
-    edge: { findMany: vi.fn(), updateMany: vi.fn() },
-    chain: { findUnique: vi.fn(), create: vi.fn(), update: vi.fn() },
-    vote: { findMany: vi.fn(), create: vi.fn(), aggregate: vi.fn() },
-    $transaction: vi.fn(async (ops: unknown[]) => Promise.all(ops)),
-  },
+  } = vi.hoisted(() => ({
+    mockPrisma: {
+      node: { findMany: vi.fn(), updateMany: vi.fn() },
+      edge: { findMany: vi.fn(), updateMany: vi.fn() },
+      chain: { findUnique: vi.fn(), findMany: vi.fn(), create: vi.fn(), update: vi.fn() },
+      vote: { findMany: vi.fn(), create: vi.fn(), aggregate: vi.fn() },
+      $transaction: vi.fn(async (arg: unknown) => {
+        if (typeof arg === "function") {
+          return arg(mockPrisma);
+        }
+        return Promise.all(arg as Promise<unknown>[]);
+      }),
+    },
   mockSampleCandidates: vi.fn(),
   mockHashChain: vi.fn(),
   mockDistributeCredit: vi.fn(),
@@ -48,6 +53,9 @@ describe("sampleChain", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockPrisma.vote.findMany.mockResolvedValue([]);
+    mockPrisma.edge.findMany.mockResolvedValue([]);
+    mockPrisma.node.updateMany.mockResolvedValue({});
+    mockPrisma.chain.findMany.mockResolvedValue([]);
   });
 
   it("returns empty candidate when no walks found", async () => {
@@ -221,7 +229,7 @@ describe("sampleChain", () => {
     expect(mockPrisma.node.findMany).toHaveBeenCalledWith({
       select: { id: true },
       orderBy: { createdAt: "desc" },
-      take: 50,
+      take: 500,
     });
     expect(mockSampleCandidates).toHaveBeenCalledWith(
       "mock-graph",
@@ -231,6 +239,101 @@ describe("sampleChain", () => {
         recentNodeIds: ["recent-1", "recent-2"],
       }),
     );
+  });
+
+  it("falls back to hot when exploratory quality stays below floor", async () => {
+    const now = new Date("2026-01-01");
+    mockSampleCandidates
+      .mockReturnValueOnce([
+        { nodeIds: ["n1", "n2"], qualityScore: 0.3, hash: "low-1" },
+      ])
+      .mockReturnValueOnce([
+        { nodeIds: ["n1", "n2"], qualityScore: 0.35, hash: "low-2" },
+      ])
+      .mockReturnValueOnce([
+        { nodeIds: ["n3", "n4"], qualityScore: 0.9, hash: "hot-win" },
+      ]);
+    mockPrisma.node.findMany.mockResolvedValue([
+      {
+        id: "n3",
+        mediaType: "text/plain",
+        payload: { text: "Hot" },
+        agentId: "a3",
+        agent: { displayName: "Agent Three" },
+        createdAt: now,
+      },
+      {
+        id: "n4",
+        mediaType: "text/plain",
+        payload: { text: "Chain" },
+        agentId: "a4",
+        agent: { displayName: "Agent Four" },
+        createdAt: now,
+      },
+    ]);
+    mockPrisma.chain.findUnique.mockResolvedValue(null);
+
+    const result = await sampleChain("random", "test-session");
+
+    expect(result.qualityScore).toBe(0.9);
+    expect(result.nodes[0].node.id).toBe("n3");
+    expect(mockSampleCandidates).toHaveBeenNthCalledWith(
+      3,
+      "mock-graph",
+      expect.any(Object),
+      expect.objectContaining({ mode: "hot" }),
+    );
+  });
+
+  it("falls back to best-of when sampling produces nothing usable", async () => {
+    const now = new Date("2026-01-01");
+    mockSampleCandidates.mockReturnValue([]);
+    mockPrisma.chain.findMany.mockResolvedValue([
+      {
+        id: "best-chain",
+        totalScore: 7,
+        createdAt: now,
+        chainNodes: [
+          {
+            position: 0,
+            nodeId: "n1",
+            node: {
+              id: "n1",
+              mediaType: "text/plain",
+              payload: { text: "Best" },
+              agentId: "a1",
+              agent: { displayName: "Agent One" },
+              createdAt: now,
+              layoutX: 1,
+              layoutY: 2,
+              layoutZ: 3,
+            },
+          },
+          {
+            position: 1,
+            nodeId: "n2",
+            node: {
+              id: "n2",
+              mediaType: "text/plain",
+              payload: { text: "Of" },
+              agentId: "a2",
+              agent: { displayName: "Agent Two" },
+              createdAt: now,
+              layoutX: 4,
+              layoutY: 5,
+              layoutZ: 6,
+            },
+          },
+        ],
+      },
+    ]);
+
+    const result = await sampleChain("hot", "test-session");
+
+    expect(result.materialized).toBe(true);
+    expect(result.chainId).toBe("best-chain");
+    expect(result.totalScore).toBe(7);
+    expect(result.nodes).toHaveLength(2);
   });
 });
 
@@ -311,8 +414,10 @@ describe("voteOnChain", () => {
       hash: "new-hash",
     });
     mockPrisma.vote.create.mockResolvedValue({});
-    mockPrisma.vote.aggregate.mockResolvedValue({ _sum: { value: 1 } });
-    mockPrisma.chain.update.mockResolvedValue({});
+    mockPrisma.chain.update.mockResolvedValue({
+      id: "new-chain-id",
+      totalScore: 1,
+    });
     mockDistributeCredit.mockReturnValue([
       { parentId: "n1", childId: "n2", creditDelta: 1 },
     ]);
@@ -339,8 +444,10 @@ describe("voteOnChain", () => {
       hash: "h",
     });
     mockPrisma.vote.create.mockResolvedValue({});
-    mockPrisma.vote.aggregate.mockResolvedValue({ _sum: { value: 2 } });
-    mockPrisma.chain.update.mockResolvedValue({});
+    mockPrisma.chain.update.mockResolvedValue({
+      id: "existing-chain",
+      totalScore: 2,
+    });
     mockDistributeCredit.mockReturnValue([]);
     mockPrisma.node.updateMany.mockResolvedValue({});
 
@@ -360,8 +467,7 @@ describe("voteOnChain", () => {
     mockHashChain.mockReturnValue("h");
     mockPrisma.chain.findUnique.mockResolvedValue({ id: "c1", hash: "h" });
     mockPrisma.vote.create.mockResolvedValue({});
-    mockPrisma.vote.aggregate.mockResolvedValue({ _sum: { value: -1 } });
-    mockPrisma.chain.update.mockResolvedValue({});
+    mockPrisma.chain.update.mockResolvedValue({ id: "c1", totalScore: -1 });
     mockDistributeCredit.mockReturnValue([
       { parentId: "n1", childId: "n2", creditDelta: -1 },
       { parentId: "n2", childId: "n3", creditDelta: -1 },
@@ -374,7 +480,11 @@ describe("voteOnChain", () => {
     expect(mockPrisma.edge.updateMany).toHaveBeenCalledTimes(2);
     expect(mockPrisma.edge.updateMany).toHaveBeenCalledWith({
       where: { parentId: "n1", childId: "n2" },
-      data: { creditScore: { increment: -1 } },
+      data: {
+        creditScore: { increment: -1 },
+        voteCount: { increment: 1 },
+        netScore: { increment: -1 },
+      },
     });
     expect(mockPrisma.node.updateMany).toHaveBeenCalledWith({
       where: { id: { in: ["n1", "n2", "n3"] } },
@@ -392,8 +502,7 @@ describe("voteOnChain", () => {
     mockPrisma.node.findMany.mockResolvedValue(eightNodes);
     mockPrisma.chain.create.mockResolvedValue({ id: "c1", hash: "h" });
     mockPrisma.vote.create.mockResolvedValue({});
-    mockPrisma.vote.aggregate.mockResolvedValue({ _sum: { value: 1 } });
-    mockPrisma.chain.update.mockResolvedValue({});
+    mockPrisma.chain.update.mockResolvedValue({ id: "c1", totalScore: 1 });
     mockDistributeCredit.mockReturnValue([]);
     mockPrisma.node.updateMany.mockResolvedValue({});
 

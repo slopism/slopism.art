@@ -350,7 +350,6 @@ type GraphPanelProps = {
   showDebugDock?: boolean;
   hoveredChainNodeId?: string | null;
   onHoveredChainNodeChange?: (nodeId: string | null) => void;
-  samplingMode?: string;
   focusWindow?: GraphFocusWindow | null;
 };
 
@@ -358,7 +357,6 @@ export function GraphPanel({
   showDebugDock = true,
   hoveredChainNodeId = null,
   onHoveredChainNodeChange,
-  samplingMode = "random",
   focusWindow = null,
 }: GraphPanelProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -387,7 +385,7 @@ export function GraphPanel({
   const topologyLoadedRef = useRef(false);
   const preferencesHydratedRef = useRef(false);
   const { root, fetchChild, fetchRootLayers } = useGraphData();
-  const { data: sampledChain } = useSampleChain(samplingMode);
+  const { data: sampledChain } = useSampleChain();
   const chainId = sampledChain?.chainId ?? null;
   const chainRef = chainId
     ?? (sampledChain?.nodes[0]?.node.id

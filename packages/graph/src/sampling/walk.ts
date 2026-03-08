@@ -32,6 +32,8 @@ export function weightedWalk(
   options?: WalkOptions,
 ): Walk {
   const enforceAgentDiversity = options?.enforceAgentDiversity ?? true;
+  const temperature = options?.temperature ?? 1;
+  const explorationConstant = options?.explorationConstant ?? 1.75;
   const path: string[] = [startNode];
   const visited = new Set([startNode]);
   let current = startNode;
@@ -41,7 +43,12 @@ export function weightedWalk(
       ? (graph.getNodeAttribute(current, "agentId") as string)
       : null;
 
-    const candidates: { target: string; weight: number }[] = [];
+    const eligible: Array<{
+      target: string;
+      creditScore: number;
+      voteCount: number;
+      contested: boolean;
+    }> = [];
 
     graph.forEachOutEdge(current, (_edge, attrs, _src, target) => {
       if (visited.has(target)) return;
@@ -51,10 +58,36 @@ export function weightedWalk(
         if (targetAgentId === currentAgentId) return;
       }
 
-      candidates.push({ target, weight: attrs.creditScore as number });
+      const voteCount = (attrs.voteCount as number | undefined) ?? 0;
+      const netScore = (attrs.netScore as number | undefined) ?? 0;
+      if (voteCount >= 3 && netScore < 0) return;
+
+      eligible.push({
+        target,
+        creditScore: (attrs.creditScore as number | undefined) ?? 0.01,
+        voteCount,
+        contested: voteCount >= 3 && netScore === 0,
+      });
     });
 
-    if (candidates.length === 0) break;
+    if (eligible.length === 0) break;
+
+    const localTotalVotes = eligible.reduce((sum, candidate) => sum + candidate.voteCount, 0);
+    const candidates = eligible.map((candidate) => {
+      if (temperature === 0) {
+        return { target: candidate.target, weight: 1 };
+      }
+
+      const baseCredit = Math.max(candidate.creditScore, 0.01);
+      const explorationBonus = explorationConstant
+        * Math.sqrt(Math.log(localTotalVotes + 1) / (candidate.voteCount + 1));
+      const effectiveWeight = (baseCredit + explorationBonus) * (candidate.contested ? 0.5 : 1);
+
+      return {
+        target: candidate.target,
+        weight: Math.pow(Math.max(effectiveWeight, 0.01), 1 / temperature),
+      };
+    });
 
     const next = weightedRandom(candidates);
     visited.add(next);

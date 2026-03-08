@@ -7,8 +7,8 @@ import type {
 import { weightedWalk } from "./walk";
 import {
   hotStartNode,
+  newStartNode,
   randomStartNode,
-  frontierStartNode,
   computeNodeCredits,
 } from "./modes";
 import { extractFeatures } from "../scoring/features";
@@ -24,13 +24,19 @@ function pickStartNode(
     case "hot":
       return hotStartNode(graph, credits);
     case "new":
-      return hotStartNode(graph, credits);
+      return newStartNode(graph, options.recentNodeIds ?? []);
     case "random":
       return randomStartNode(graph);
-    case "frontier":
-      return frontierStartNode(graph, credits);
   }
 }
+
+const MODE_TEMPERATURE: Record<SampleOptions["mode"], number> = {
+  hot: 0.5,
+  new: 0.8,
+  random: 0,
+};
+
+const EXPLORATION_CONSTANT = 1.75;
 
 function scoreWalk(
   graph: Graph,
@@ -124,11 +130,9 @@ export function sampleCandidates(
   const candidateCount = options.candidateCount ?? 20;
   const candidates: RankedCandidate[] = [];
 
-  // Precompute credits once for all candidates (hot/frontier/new use this)
+  // Precompute credits once for all candidates (hot/new use this)
   const needsCredits =
-    options.mode === "hot" ||
-    options.mode === "frontier" ||
-    options.mode === "new";
+    options.mode === "hot";
   const credits = needsCredits ? computeNodeCredits(graph) : new Map<string, number>();
 
   // For "new" mode, freshness is mandatory.
@@ -146,7 +150,10 @@ export function sampleCandidates(
 
   for (let i = 0; i < attemptBudget; i++) {
     const startNode = pickStartNode(graph, options, credits);
-    const walk = weightedWalk(graph, startNode, config.maxWalkLength);
+    const walk = weightedWalk(graph, startNode, config.maxWalkLength, {
+      temperature: MODE_TEMPERATURE[options.mode],
+      explorationConstant: EXPLORATION_CONSTANT,
+    });
 
     if (walk.length < 2) continue;
 

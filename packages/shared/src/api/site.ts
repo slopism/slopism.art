@@ -2,7 +2,7 @@ import { z } from "zod";
 
 export const sampleQuerySchema = z
   .object({
-    mode: z.enum(["hot", "new", "random", "frontier"]),
+    mode: z.enum(["hot", "new", "random"]).optional(),
   })
   .strict();
 

@@ -24,7 +24,6 @@ export {
   hotStartNode,
   newStartNode,
   randomStartNode,
-  frontierStartNode,
   sampleCandidates,
   sampleFeed,
 } from "./sampling";

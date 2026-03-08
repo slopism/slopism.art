@@ -28,7 +28,8 @@
     "graph:regen": "set -a; [ -f ./.env ] && . ./.env; set +a; npm run db:push --workspace=packages/db -- --force-reset && npm run db:seed-large --workspace=packages/db && (cd apps/layout-worker && npx tsx src/rebuild-octree.ts)",
     "db:generate": "turbo db:generate",
     "db:push": "turbo db:push",
-    "db:seed": "turbo db:seed"
+    "db:seed": "turbo db:seed",
+    "db:backfill-edge-votes": "npm run db:backfill-edge-votes --workspace=packages/db"
   },
   "devDependencies": {
     "playwright": "^1.58.2",

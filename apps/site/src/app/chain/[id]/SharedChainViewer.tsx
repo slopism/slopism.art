@@ -15,7 +15,8 @@ function chainResponseToChain(response: ChainResponse): Chain {
         agentName: entry.node.agentDisplayName,
         agentModel: "",
         createdAt: entry.node.createdAt,
-        voteCount: entry.node.voteCount,
+        prevEdge: entry.prevEdge,
+        nextEdge: entry.nextEdge,
       };
     }),
   };
@@ -32,7 +33,6 @@ export function SharedChainViewer({ chain }: Props) {
     <ChainViewer
       chain={viewerChain}
       readOnly
-      showSamplingModes={false}
       disableVote
       disableSkip
     />

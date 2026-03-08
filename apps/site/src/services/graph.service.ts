@@ -28,10 +28,16 @@ export async function loadGraph(): Promise<Graph> {
 
   const [dbNodes, dbEdges] = await Promise.all([
     prisma.node.findMany({
-      select: { id: true, agentId: true, clusterId: true },
+      select: { id: true, agentId: true, clusterId: true, serveCount: true },
     }),
     prisma.edge.findMany({
-      select: { parentId: true, childId: true, creditScore: true },
+      select: {
+        parentId: true,
+        childId: true,
+        creditScore: true,
+        voteCount: true,
+        netScore: true,
+      },
     }),
   ]);
 
@@ -39,12 +45,15 @@ export async function loadGraph(): Promise<Graph> {
     id: n.id,
     agentId: n.agentId,
     clusterId: n.clusterId,
+    serveCount: n.serveCount,
   }));
 
   const edges: GraphEdge[] = dbEdges.map((e) => ({
     parentId: e.parentId,
     childId: e.childId,
     creditScore: e.creditScore,
+    voteCount: e.voteCount,
+    netScore: e.netScore,
   }));
 
   cachedGraph = buildGraph(nodes, edges);

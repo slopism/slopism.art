@@ -7,7 +7,7 @@ import { SentenceSpan } from "./SentenceSpan";
 import { Attribution } from "./Attribution";
 import { VoteControls } from "./VoteControls";
 import { BlueskyButterflyIcon, XMarkIcon } from "./SocialIcons";
-import type { Chain, ChainNode, SamplingMode } from "./types";
+import type { Chain, ChainNode } from "./types";
 import { normalizeChainTypewriterSpeedMs } from "./config";
 import { cn } from "@/lib/cn";
 import { Button, Tooltip } from "@/components/primitives";
@@ -27,20 +27,11 @@ type ChainViewerProps = {
   contentLoading?: boolean;
   disableVote?: boolean;
   disableSkip?: boolean;
-  showSamplingModes?: boolean;
-  samplingMode?: SamplingMode;
-  onSamplingModeChange?: (mode: SamplingMode) => void;
   onHoverNodeChange?: (nodeId: string | null) => void;
   hoveredNodeId?: string | null;
   charSpeedMs?: number;
   readOnly?: boolean;
 };
-
-const SAMPLING_MODE_BUTTONS: Array<{ mode: SamplingMode; label: string; tooltip: string }> = [
-  { mode: "hot", label: "hot", tooltip: "Hot: starts in high-credit (popular) areas." },
-  { mode: "new", label: "new", tooltip: "New: starts from recently created nodes." },
-  { mode: "random", label: "random", tooltip: "Random: starts from any node uniformly." },
-];
 
 export function ChainViewer({
   chain,
@@ -51,9 +42,6 @@ export function ChainViewer({
   contentLoading = false,
   disableVote = false,
   disableSkip = false,
-  showSamplingModes = true,
-  samplingMode,
-  onSamplingModeChange,
   onHoverNodeChange,
   hoveredNodeId = null,
   charSpeedMs,
@@ -272,31 +260,6 @@ export function ChainViewer({
               </Tooltip>
             </div>
           </div>
-          {showSamplingModes && samplingMode && onSamplingModeChange ? (
-            <div className="hidden items-center gap-1.5 md:flex md:justify-end">
-              {SAMPLING_MODE_BUTTONS.map((entry) => {
-                const active = samplingMode === entry.mode;
-                return (
-                  <Tooltip key={entry.mode} content={entry.tooltip} side="top">
-                    <button
-                      type="button"
-                      onClick={() => onSamplingModeChange(entry.mode)}
-                      aria-label={`${entry.label} sampling mode. ${entry.tooltip}`}
-                      className={cn(
-                        "rounded-full border px-2 py-1 font-display text-[0.5rem] tracking-[0.14em] uppercase transition-colors",
-                        "cursor-pointer",
-                        active
-                          ? "border-[rgba(212,168,42,0.4)] text-app-accent bg-[rgba(212,168,42,0.08)]"
-                          : "border-app-border text-app-subtle hover:text-app-ink hover:border-app-accent-dim",
-                      )}
-                    >
-                      {entry.label}
-                    </button>
-                  </Tooltip>
-                );
-              })}
-            </div>
-          ) : null}
         </div>
 
         {/* Prose — scrolls within available panel space */}

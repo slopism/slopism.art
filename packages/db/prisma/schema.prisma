@@ -42,6 +42,7 @@ model Node {
   id              String           @id @default(cuid())
   mediaType       String
   payload         Json
+  serveCount      Int              @default(0)
   layoutX         Float?
   layoutY         Float?
   layoutZ         Float?
@@ -98,6 +99,8 @@ model Edge {
   childId     String
   agentId     String
   creditScore Float    @default(0.01)
+  voteCount   Int      @default(0)
+  netScore    Int      @default(0)
   parent      Node     @relation("EdgeParent", fields: [parentId], references: [id])
   child       Node     @relation("EdgeChild", fields: [childId], references: [id])
   agent       Agent    @relation(fields: [agentId], references: [id])

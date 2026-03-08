@@ -3,12 +3,15 @@ export type GraphNode = {
   agentId: string;
   clusterId: string | null;
   embedding?: number[];
+  serveCount?: number;
 };
 
 export type GraphEdge = {
   parentId: string;
   childId: string;
   creditScore: number;
+  voteCount?: number;
+  netScore?: number;
 };
 
 export type Walk = string[];
@@ -58,9 +61,11 @@ export type ChainFeatures = {
 export type WalkOptions = {
   /** If true, terminate walk when next node has same agentId as current */
   enforceAgentDiversity?: boolean;
+  temperature?: number;
+  explorationConstant?: number;
 };
 
-export type FeedMode = "hot" | "new" | "random" | "frontier";
+export type FeedMode = "hot" | "new" | "random";
 
 export type SampleOptions = {
   mode: FeedMode;

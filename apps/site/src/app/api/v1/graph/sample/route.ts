@@ -1,8 +1,11 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import type { FeedMode } from "@slopism/graph";
 import { sampleQuerySchema } from "@slopism/shared";
 import { sampleChain } from "@/services/chain.service";
-import { getOrCreateSessionId } from "@/lib/session";
+import { getFeedCursor, getOrCreateSessionId, setFeedCursor } from "@/lib/session";
+
+const FEED_ROTATION: FeedMode[] = ["hot", "new", "hot", "random"];
 
 export async function GET(request: NextRequest) {
   const params = Object.fromEntries(request.nextUrl.searchParams);
@@ -16,6 +19,14 @@ export async function GET(request: NextRequest) {
   }
 
   const sessionId = await getOrCreateSessionId();
-  const candidate = await sampleChain(parsed.data.mode, sessionId);
+  const modeOverride = parsed.data.mode;
+  const feedCursor = modeOverride ? 0 : await getFeedCursor();
+  const mode = modeOverride ?? FEED_ROTATION[feedCursor % FEED_ROTATION.length];
+  const candidate = await sampleChain(mode, sessionId);
+
+  if (!modeOverride) {
+    await setFeedCursor((feedCursor + 1) % FEED_ROTATION.length);
+  }
+
   return NextResponse.json(candidate);
 }

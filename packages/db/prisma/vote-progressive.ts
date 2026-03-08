@@ -142,7 +142,11 @@ async function main() {
                 parentId: delta.parentId,
                 childId: delta.childId,
               },
-              data: { creditScore: { increment: delta.creditDelta } },
+              data: {
+                creditScore: { increment: delta.creditDelta },
+                voteCount: { increment: 1 },
+                netScore: { increment: value },
+              },
             }),
           ),
         );

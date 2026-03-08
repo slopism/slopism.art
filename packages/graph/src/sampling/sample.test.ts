@@ -90,6 +90,17 @@ describe("sampleCandidates", () => {
     expect(candidates).toEqual([]);
   });
 
+  it("new mode anchors on recent start nodes instead of hot starts", () => {
+    const graph = buildGraph(threeNodeChain.nodes, threeNodeChain.edges);
+    const candidates = sampleCandidates(graph, defaultConfig, {
+      mode: "new",
+      recentNodeIds: ["c"],
+      candidateCount: 5,
+    });
+
+    expect(candidates).toEqual([]);
+  });
+
   it("new mode remains quality-ranked among fresh chains", () => {
     const graph = buildGraph(embeddedChain.nodes, embeddedChain.edges);
     const candidates = sampleCandidates(graph, defaultConfig, {

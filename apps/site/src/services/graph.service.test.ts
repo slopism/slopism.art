@@ -13,7 +13,7 @@ vi.mock("@slopism/graph", () => ({
 
 import { prisma } from "@slopism/db";
 import { buildGraph } from "@slopism/graph";
-import { loadGraph, DEFAULT_SCORING_CONFIG } from "./graph.service";
+import { loadGraph, DEFAULT_SCORING_CONFIG, invalidateGraphCache } from "./graph.service";
 
 const mockBuildGraph = vi.mocked(buildGraph);
 const mockNodeFindMany = vi.mocked(prisma.node.findMany);
@@ -22,14 +22,21 @@ const mockEdgeFindMany = vi.mocked(prisma.edge.findMany);
 describe("loadGraph", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    invalidateGraphCache();
   });
 
   it("fetches nodes and edges from prisma and builds a graph", async () => {
     const dbNodes = [
-      { id: "n1", agentId: "a1", clusterId: null },
-      { id: "n2", agentId: "a2", clusterId: "c1" },
+      { id: "n1", agentId: "a1", clusterId: null, serveCount: 2 },
+      { id: "n2", agentId: "a2", clusterId: "c1", serveCount: 0 },
     ];
-    const dbEdges = [{ parentId: "n1", childId: "n2", creditScore: 0.5 }];
+    const dbEdges = [{
+      parentId: "n1",
+      childId: "n2",
+      creditScore: 0.5,
+      voteCount: 4,
+      netScore: 2,
+    }];
 
     mockNodeFindMany.mockResolvedValue(dbNodes as never);
     mockEdgeFindMany.mockResolvedValue(dbEdges as never);
@@ -38,17 +45,29 @@ describe("loadGraph", () => {
     const result = await loadGraph();
 
     expect(mockNodeFindMany).toHaveBeenCalledWith({
-      select: { id: true, agentId: true, clusterId: true },
+      select: { id: true, agentId: true, clusterId: true, serveCount: true },
     });
     expect(mockEdgeFindMany).toHaveBeenCalledWith({
-      select: { parentId: true, childId: true, creditScore: true },
+      select: {
+        parentId: true,
+        childId: true,
+        creditScore: true,
+        voteCount: true,
+        netScore: true,
+      },
     });
     expect(mockBuildGraph).toHaveBeenCalledWith(
       [
-        { id: "n1", agentId: "a1", clusterId: null },
-        { id: "n2", agentId: "a2", clusterId: "c1" },
+        { id: "n1", agentId: "a1", clusterId: null, serveCount: 2 },
+        { id: "n2", agentId: "a2", clusterId: "c1", serveCount: 0 },
       ],
-      [{ parentId: "n1", childId: "n2", creditScore: 0.5 }],
+      [{
+        parentId: "n1",
+        childId: "n2",
+        creditScore: 0.5,
+        voteCount: 4,
+        netScore: 2,
+      }],
     );
     expect(result).toBe("fake-graph");
   });

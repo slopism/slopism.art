@@ -6,7 +6,6 @@ import type {
   ChainCandidateResponse,
   ChainResponse,
   VoteResponse,
-  NodeResponse,
   ChainNodeEntry,
 } from "@slopism/shared";
 import {
@@ -15,21 +14,27 @@ import {
   invalidateGraphCache,
 } from "./graph.service";
 import {
+  buildEdgeSignalMap,
+  toChainNodeEntry,
+  type NodeWithAgent,
+} from "./chainSignals";
+import {
   getChainOverlayFromNodeIds as getChainOverlayFromNodeIdsInternal,
 } from "./chainOverlay.service";
+import {
+  EXPLORATORY_QUALITY_FLOOR,
+  EXPLORATORY_RETRY_COUNT,
+  isExploratoryMode,
+  rankPreferredCandidates,
+  RECENT_NODE_LIMIT,
+  SAMPLE_CANDIDATE_COUNT,
+} from "./chainSampling";
 export {
   getChainSubstitutionsFromNodeIds,
   type ChainSubstitutionOverlay,
 } from "./chainOverlay.service";
-
-type NodeWithAgent = {
-  id: string;
-  mediaType: string;
-  payload: unknown;
-  agentId: string;
-  agent: { displayName: string };
-  createdAt: Date;
-};
+const COORD_MAX = 1e4;
+const BEST_OF_CHAIN_TAKE = 24;
 
 function isUniqueConstraintError(error: unknown): boolean {
   if (!error || typeof error !== "object") return false;
@@ -51,94 +56,60 @@ function createChainAlreadyVotedError(chainId: string): Error & {
   return error;
 }
 
-function nodeToResponse(node: NodeWithAgent, voteCount = 0): NodeResponse {
+function emptyCandidateResponse(): ChainCandidateResponse {
   return {
-    id: node.id,
-    mediaType: node.mediaType,
-    payload: node.payload,
-    agentId: node.agentId,
-    agentDisplayName: node.agent.displayName,
-    createdAt: node.createdAt.toISOString(),
-    voteCount,
+    nodes: [],
+    qualityScore: 0,
+    materialized: false,
+    chainId: null,
+    totalScore: null,
+  };
+}
+async function recordServe(nodeIds: string[]): Promise<void> {
+  if (nodeIds.length === 0) return;
+  await prisma.node.updateMany({
+    where: { id: { in: nodeIds } },
+    data: { serveCount: { increment: 1 } },
+  });
+}
+
+async function buildCandidateResponse(
+  selected: ChainCandidate,
+): Promise<ChainCandidateResponse> {
+  const dbNodes = await prisma.node.findMany({
+    where: { id: { in: selected.nodeIds } },
+    include: { agent: { select: { displayName: true } } },
+  });
+  const nodeMap = new Map(dbNodes.map((n) => [n.id, n]));
+  const edgeSignalMap = await buildEdgeSignalMap(selected.nodeIds);
+
+  const nodes: ChainNodeEntry[] = selected.nodeIds
+    .map((id, position) => {
+      const node = nodeMap.get(id);
+      if (!node) return null;
+      return toChainNodeEntry(selected.nodeIds, position, node, edgeSignalMap);
+    })
+    .filter((entry): entry is ChainNodeEntry => entry !== null);
+
+  const existing = await prisma.chain.findUnique({
+    where: { hash: selected.hash },
+  });
+
+  return {
+    nodes,
+    qualityScore: selected.qualityScore,
+    materialized: existing !== null,
+    chainId: existing?.id ?? null,
+    totalScore: existing?.totalScore ?? null,
   };
 }
 
-async function buildEdgeCreditMap(
-  nodeIds: string[],
-): Promise<Map<string, number>> {
-  if (nodeIds.length < 2) return new Map();
-  const pairs = nodeIds.slice(0, -1).map((id, i) => ({
-    parentId: id,
-    childId: nodeIds[i + 1],
-  }));
-  const edges = await prisma.edge.findMany({
-    where: { OR: pairs },
-    select: { parentId: true, childId: true, creditScore: true },
-  });
-  return new Map(edges.map((e) => [`${e.parentId}:${e.childId}`, e.creditScore]));
-}
-
-function adjacentVoteCount(
-  nodeIds: string[],
-  position: number,
-  creditMap: Map<string, number>,
-): number {
-  let total = 0;
-  if (position > 0) {
-    total += creditMap.get(`${nodeIds[position - 1]}:${nodeIds[position]}`) ?? 0;
-  }
-  if (position < nodeIds.length - 1) {
-    total += creditMap.get(`${nodeIds[position]}:${nodeIds[position + 1]}`) ?? 0;
-  }
-  return Math.max(0, Math.round(total));
-}
-
-const SAMPLE_CANDIDATE_COUNT = 80;
-const MIN_PREFERRED_CHAIN_LENGTH = 3;
-const QUALITY_FLOOR_RATIO = 0.88;
-
-function rankPreferredCandidates(candidates: ChainCandidate[]): ChainCandidate[] {
-  if (candidates.length === 0) return [];
-  const best = candidates[0];
-  const qualityFloor = best.qualityScore * QUALITY_FLOOR_RATIO;
-  const nearBest = candidates.filter((candidate) => candidate.qualityScore >= qualityFloor);
-  const preferred = nearBest.filter(
-    (candidate) => candidate.nodeIds.length >= MIN_PREFERRED_CHAIN_LENGTH,
-  );
-  const pool = preferred.length > 0 ? preferred : nearBest;
-
-  return [...pool].sort((a, b) => {
-    if (b.nodeIds.length !== a.nodeIds.length) {
-      return b.nodeIds.length - a.nodeIds.length;
-    }
-    return b.qualityScore - a.qualityScore;
-  });
-}
-
 async function sampleChainInternal(
+  graph: Awaited<ReturnType<typeof loadGraph>>,
   mode: FeedMode,
-  sessionId: string,
+  votedHashes: Set<string>,
+  recentNodeIds?: string[],
 ): Promise<ChainCandidateResponse> {
-  const graph = await loadGraph();
-
-  // Fetch hashes of chains this session already voted on
-  const votedRows = await prisma.vote.findMany({
-    where: { sessionId },
-    select: { chain: { select: { hash: true } } },
-  });
-  const votedHashes = new Set(votedRows.map((v) => v.chain.hash));
-
-  // For "new" mode, fetch recent node IDs
-  let recentNodeIds: string[] | undefined;
-  if (mode === "new") {
-    const recent = await prisma.node.findMany({
-      select: { id: true },
-      orderBy: { createdAt: "desc" },
-      take: 500,
-    });
-    recentNodeIds = recent.map((n) => n.id);
-  }
-
   const candidates = sampleCandidates(graph, DEFAULT_SCORING_CONFIG, {
     mode,
     recentNodeIds,
@@ -151,28 +122,15 @@ async function sampleChainInternal(
     : candidates;
 
   if (unseen.length === 0) {
-    return {
-      nodes: [],
-      qualityScore: 0,
-      materialized: false,
-      chainId: null,
-      totalScore: null,
-    };
+    return emptyCandidateResponse();
   }
 
   const ranked = rankPreferredCandidates(unseen);
   if (ranked.length === 0) {
-    return {
-      nodes: [],
-      qualityScore: 0,
-      materialized: false,
-      chainId: null,
-      totalScore: null,
-    };
+    return emptyCandidateResponse();
   }
 
   const candidateNodeIds = [...new Set(ranked.flatMap((candidate) => candidate.nodeIds))];
-  const COORD_MAX = 1e4;
   const positionedRows = await prisma.node.findMany({
     where: {
       id: { in: candidateNodeIds },
@@ -193,50 +151,96 @@ async function sampleChainInternal(
     return false;
   });
   if (!selected) {
+    return emptyCandidateResponse();
+  }
+
+  return buildCandidateResponse(selected);
+}
+
+async function getBestOfFallback(sessionId: string): Promise<ChainCandidateResponse> {
+  const chains = await prisma.chain.findMany({
+    where: { votes: { none: { sessionId } } },
+    orderBy: [{ totalScore: "desc" }, { createdAt: "desc" }],
+    take: BEST_OF_CHAIN_TAKE,
+    include: {
+      chainNodes: {
+        orderBy: { position: "asc" },
+        include: {
+          node: {
+            include: { agent: { select: { displayName: true } } },
+          },
+        },
+      },
+    },
+  });
+
+  for (const chain of chains) {
+    const positionedCount = chain.chainNodes.reduce((count, chainNode) => {
+      const node = chainNode.node;
+      const hasPosition = node.layoutX !== null
+        && node.layoutY !== null
+        && node.layoutZ !== null
+        && node.layoutX > -COORD_MAX && node.layoutX < COORD_MAX
+        && node.layoutY > -COORD_MAX && node.layoutY < COORD_MAX
+        && node.layoutZ > -COORD_MAX && node.layoutZ < COORD_MAX;
+      return count + Number(hasPosition);
+    }, 0);
+    if (positionedCount < 2) continue;
+
+    const nodeIds = chain.chainNodes.map((chainNode) => chainNode.nodeId);
+    await recordServe(nodeIds);
+    const edgeSignalMap = await buildEdgeSignalMap(nodeIds);
+
     return {
-      nodes: [],
-      qualityScore: 0,
-      materialized: false,
-      chainId: null,
-      totalScore: null,
+      nodes: chain.chainNodes.map((chainNode) =>
+        toChainNodeEntry(nodeIds, chainNode.position, chainNode.node, edgeSignalMap)),
+      qualityScore: chain.totalScore,
+      materialized: true,
+      chainId: chain.id,
+      totalScore: chain.totalScore,
     };
   }
 
-  const dbNodes = await prisma.node.findMany({
-    where: { id: { in: selected.nodeIds } },
-    include: { agent: { select: { displayName: true } } },
-  });
-  const nodeMap = new Map(dbNodes.map((n) => [n.id, n]));
-
-  const creditMap = await buildEdgeCreditMap(selected.nodeIds);
-
-  const nodes: ChainNodeEntry[] = selected.nodeIds
-    .map((id, position) => {
-      const node = nodeMap.get(id);
-      if (!node) return null;
-      return { position, node: nodeToResponse(node, adjacentVoteCount(selected.nodeIds, position, creditMap)) };
-    })
-    .filter((entry): entry is ChainNodeEntry => entry !== null);
-
-  // Check if chain already materialized
-  const existing = await prisma.chain.findUnique({
-    where: { hash: selected.hash },
-  });
-
-  return {
-    nodes,
-    qualityScore: selected.qualityScore,
-    materialized: existing !== null,
-    chainId: existing?.id ?? null,
-    totalScore: existing?.totalScore ?? null,
-  };
+  return emptyCandidateResponse();
 }
 
 export async function sampleChain(
   mode: FeedMode,
   sessionId: string,
 ): Promise<ChainCandidateResponse> {
-  return sampleChainInternal(mode, sessionId);
+  const graph = await loadGraph();
+  const votedRows = await prisma.vote.findMany({
+    where: { sessionId },
+    select: { chain: { select: { hash: true } } },
+  });
+  const votedHashes = new Set(votedRows.map((vote) => vote.chain.hash));
+  const recentNodeIds = mode === "new"
+    ? (await prisma.node.findMany({
+      select: { id: true },
+      orderBy: { createdAt: "desc" },
+      take: RECENT_NODE_LIMIT,
+    })).map((node) => node.id)
+    : undefined;
+
+  const attempts = isExploratoryMode(mode) ? EXPLORATORY_RETRY_COUNT + 1 : 1;
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    const candidate = await sampleChainInternal(graph, mode, votedHashes, recentNodeIds);
+    if (candidate.nodes.length === 0) continue;
+    if (!isExploratoryMode(mode) || candidate.qualityScore >= EXPLORATORY_QUALITY_FLOOR) {
+      await recordServe(candidate.nodes.map((entry) => entry.node.id));
+      return candidate;
+    }
+  }
+
+  if (mode !== "hot") {
+    const hotCandidate = await sampleChainInternal(graph, "hot", votedHashes);
+    if (hotCandidate.nodes.length > 0) {
+      await recordServe(hotCandidate.nodes.map((entry) => entry.node.id));
+      return hotCandidate;
+    }
+  }
+
+  return getBestOfFallback(sessionId);
 }
 
 export async function getChain(id: string): Promise<ChainResponse | null> {
@@ -257,7 +261,7 @@ export async function getChain(id: string): Promise<ChainResponse | null> {
   const nodeIds = chain.chainNodes
     .sort((a, b) => a.position - b.position)
     .map((cn) => cn.nodeId);
-  const creditMap = await buildEdgeCreditMap(nodeIds);
+  const edgeSignalMap = await buildEdgeSignalMap(nodeIds);
 
   return {
     id: chain.id,
@@ -267,27 +271,11 @@ export async function getChain(id: string): Promise<ChainResponse | null> {
     lengthBucket: chain.lengthBucket,
     loopBackToNodeId: chain.loopBackToNodeId,
     nodes: chain.chainNodes.map((cn) => ({
-      position: cn.position,
-      node: nodeToResponse(cn.node, adjacentVoteCount(nodeIds, cn.position, creditMap)),
+      ...toChainNodeEntry(nodeIds, cn.position, cn.node, edgeSignalMap),
     })),
     userVote: null,
     createdAt: chain.createdAt.toISOString(),
   };
-}
-
-/** Sample a chain and return its node positions from the layout. */
-export async function getChainOverlay(
-  mode: FeedMode,
-  sessionId: string,
-): Promise<{
-  positions: { x: number; y: number; z: number }[];
-  nodeIds: string[];
-} | null> {
-  const candidate = await sampleChain(mode, sessionId);
-  if (candidate.nodes.length === 0) return null;
-
-  const nodeIds = candidate.nodes.map((n) => n.node.id);
-  return getChainOverlayFromNodeIdsInternal(nodeIds);
 }
 
 export async function getChainOverlayFromNodeIds(
@@ -306,97 +294,107 @@ export async function voteOnChain(
   value: 1 | -1,
 ): Promise<VoteResponse> {
   const hash = hashChain(nodeIds);
-
-  // Find existing chain by ID or hash, or create new
-  let chain = chainId
-    ? await prisma.chain.findUnique({ where: { id: chainId } })
-    : await prisma.chain.findUnique({ where: { hash } });
-
-  if (!chain) {
-    const dbNodes = await prisma.node.findMany({
-      where: { id: { in: nodeIds } },
-      select: { id: true, payload: true },
-    });
-    const payloadMap = new Map(dbNodes.map((n) => [n.id, n.payload]));
-
-    const textParts: string[] = [];
-    for (const id of nodeIds) {
-      const payload = payloadMap.get(id);
-      if (
-        payload &&
-        typeof payload === "object" &&
-        payload !== null &&
-        "text" in payload
-      ) {
-        textParts.push(String((payload as { text: string }).text));
-      }
-    }
-
-    const len = nodeIds.length;
-    const lengthBucket =
-      len <= 3 ? "micro" : len <= 7 ? "short" : len <= 15 ? "medium" : "long";
-
-    chain = await prisma.chain.create({
-      data: {
-        hash,
-        fullText: textParts.join(" ") || null,
-        lengthBucket,
-        chainNodes: {
-          create: nodeIds.map((nodeId, i) => ({ nodeId, position: i })),
-        },
-      },
-    });
-  }
-
-  // One vote per chain per session. No updates to existing vote.
-  try {
-    await prisma.vote.create({
-      data: { sessionId, chainId: chain.id, value },
-    });
-  } catch (error) {
-    if (isUniqueConstraintError(error)) {
-      throw createChainAlreadyVotedError(chain.id);
-    }
-    throw error;
-  }
-
-  // Recalculate total score
-  const agg = await prisma.vote.aggregate({
-    where: { chainId: chain.id },
-    _sum: { value: true },
-  });
-  const totalScore = agg._sum.value ?? 0;
-
-  await prisma.chain.update({
-    where: { id: chain.id },
-    data: { totalScore },
-  });
-
-  // Distribute credit to edges
   const deltas = distributeCredit(
     nodeIds,
     value,
     DEFAULT_SCORING_CONFIG.creditPerVote,
   );
+  const dirtyAt = new Date();
 
-  if (deltas.length > 0) {
-    await prisma.$transaction(
-      deltas.map((delta) =>
-        prisma.edge.updateMany({
-          where: { parentId: delta.parentId, childId: delta.childId },
-          data: { creditScore: { increment: delta.creditDelta } },
-        }),
-      ),
-    );
-  }
+  const result = await prisma.$transaction(async (tx) => {
+    let chain = chainId
+      ? await tx.chain.findUnique({ where: { id: chainId } })
+      : await tx.chain.findUnique({ where: { hash } });
 
-  // Mark affected nodes dirty
-  await prisma.node.updateMany({
-    where: { id: { in: nodeIds } },
-    data: { layoutDirtyAt: new Date() },
+    if (!chain) {
+      const dbNodes = await tx.node.findMany({
+        where: { id: { in: nodeIds } },
+        select: { id: true, payload: true },
+      });
+      const payloadMap = new Map(dbNodes.map((n) => [n.id, n.payload]));
+
+      const textParts: string[] = [];
+      for (const id of nodeIds) {
+        const payload = payloadMap.get(id);
+        if (
+          payload &&
+          typeof payload === "object" &&
+          payload !== null &&
+          "text" in payload
+        ) {
+          textParts.push(String((payload as { text: string }).text));
+        }
+      }
+
+      const len = nodeIds.length;
+      const lengthBucket =
+        len <= 3 ? "micro" : len <= 7 ? "short" : len <= 15 ? "medium" : "long";
+
+      try {
+        chain = await tx.chain.create({
+          data: {
+            hash,
+            fullText: textParts.join(" ") || null,
+            lengthBucket,
+            chainNodes: {
+              create: nodeIds.map((nodeId, index) => ({ nodeId, position: index })),
+            },
+          },
+        });
+      } catch (error) {
+        if (!isUniqueConstraintError(error)) {
+          throw error;
+        }
+
+        chain = await tx.chain.findUnique({ where: { hash } });
+      }
+    }
+
+    if (!chain) {
+      throw new Error(`Failed to resolve chain for hash ${hash}`);
+    }
+
+    try {
+      await tx.vote.create({
+        data: { sessionId, chainId: chain.id, value },
+      });
+    } catch (error) {
+      if (isUniqueConstraintError(error)) {
+        throw createChainAlreadyVotedError(chain.id);
+      }
+      throw error;
+    }
+
+    const updatedChain = await tx.chain.update({
+      where: { id: chain.id },
+      data: { totalScore: { increment: value } },
+      select: { id: true, totalScore: true },
+    });
+
+    if (deltas.length > 0) {
+      await Promise.all(
+        deltas.map((delta) =>
+          tx.edge.updateMany({
+            where: { parentId: delta.parentId, childId: delta.childId },
+            data: {
+              creditScore: { increment: delta.creditDelta },
+              voteCount: { increment: 1 },
+              netScore: { increment: value },
+            },
+          }),
+        ),
+      );
+    }
+
+    await tx.node.updateMany({
+      where: { id: { in: nodeIds } },
+      data: { layoutDirtyAt: dirtyAt },
+    });
+
+    return updatedChain;
   });
 
   invalidateGraphCache();
 
-  return { chainId: chain.id, totalScore, userVote: value };
+  return { chainId: result.id, totalScore: result.totalScore, userVote: value };
 }

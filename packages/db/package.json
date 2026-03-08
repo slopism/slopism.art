@@ -12,7 +12,8 @@
     "db:seed": "tsx prisma/seed.ts",
     "db:seed-large": "tsx prisma/seed-large.ts",
     "db:seed-progressive": "tsx prisma/seed-progressive.ts",
-    "db:vote-progressive": "tsx prisma/vote-progressive.ts"
+    "db:vote-progressive": "tsx prisma/vote-progressive.ts",
+    "db:backfill-edge-votes": "tsx prisma/backfill-edge-votes.ts"
   },
   "dependencies": {
     "@prisma/client": "^6.4.0",

@@ -3,7 +3,6 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { GraphPanel } from "@/components/graph";
 import { FeedChainViewer } from "@/components/ChainViewer";
-import type { SamplingMode } from "@/components/ChainViewer/types";
 import type { GraphFocusWindow } from "@/components/graph/GraphRenderer";
 import { withReferal } from "@/lib/links";
 import { computeFocusWindow, FULL_FOCUS_WINDOW, windowsMatch } from "./focusWindow";
@@ -15,8 +14,6 @@ type LeVinNouveauPanelsProps = {
 type ChainHoverContextValue = {
   hoveredChainNodeId: string | null;
   setHoveredChainNodeId: (nodeId: string | null) => void;
-  samplingMode: SamplingMode;
-  setSamplingMode: (mode: SamplingMode) => void;
 };
 
 const ChainHoverContext = createContext<ChainHoverContextValue | null>(null);
@@ -243,14 +240,13 @@ function ArtworkLabel() {
 function GraphPane(
   { debugEnabled, focusWindow }: { debugEnabled: boolean; focusWindow: GraphFocusWindow },
 ) {
-  const { hoveredChainNodeId, setHoveredChainNodeId, samplingMode } = useChainHoverContext();
+  const { hoveredChainNodeId, setHoveredChainNodeId } = useChainHoverContext();
   return (
     <div className="relative h-full w-full">
       <GraphPanel
         showDebugDock={debugEnabled}
         hoveredChainNodeId={hoveredChainNodeId}
         onHoveredChainNodeChange={setHoveredChainNodeId}
-        samplingMode={samplingMode}
         focusWindow={focusWindow}
       />
       <div className="pointer-events-none absolute inset-x-0 bottom-2 z-30 hidden justify-center px-3 md:bottom-4 md:flex">
@@ -266,15 +262,12 @@ function GraphPane(
 }
 
 function ChainPane() {
-  const { hoveredChainNodeId, setHoveredChainNodeId, samplingMode, setSamplingMode } = useChainHoverContext();
+  const { hoveredChainNodeId, setHoveredChainNodeId } = useChainHoverContext();
   return (
     <FeedChainViewer
       onHoverNodeChange={setHoveredChainNodeId}
       hoveredNodeId={hoveredChainNodeId}
       charSpeedMs={1}
-      hideSamplingModesUntilInteraction
-      samplingMode={samplingMode}
-      onSamplingModeChange={setSamplingMode}
     />
   );
 }
@@ -283,11 +276,10 @@ export function LeVinNouveauPanels({ debugEnabled }: LeVinNouveauPanelsProps) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const chainPaneRef = useRef<HTMLDivElement>(null);
   const [hoveredChainNodeId, setHoveredChainNodeId] = useState<string | null>(null);
-  const [samplingMode, setSamplingMode] = useState<SamplingMode>("random");
   const [focusWindow, setFocusWindow] = useState<GraphFocusWindow>(FULL_FOCUS_WINDOW);
   const contextValue = useMemo<ChainHoverContextValue>(
-    () => ({ hoveredChainNodeId, setHoveredChainNodeId, samplingMode, setSamplingMode }),
-    [hoveredChainNodeId, samplingMode],
+    () => ({ hoveredChainNodeId, setHoveredChainNodeId }),
+    [hoveredChainNodeId],
   );
 
   useEffect(() => {

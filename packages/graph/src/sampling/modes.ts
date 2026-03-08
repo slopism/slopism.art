@@ -17,8 +17,10 @@ export function hotStartNode(graph: Graph, credits: Map<string, number>): string
   if (credits.size === 0) throw new Error("Graph has no nodes");
 
   let totalWeight = 0;
-  for (const credit of credits.values()) {
-    if (credit > 0) totalWeight += credit;
+  for (const [id, credit] of credits) {
+    if (credit <= 0) continue;
+    const serveCount = (graph.getNodeAttribute(id, "serveCount") as number | undefined) ?? 0;
+    totalWeight += credit / Math.sqrt(serveCount + 1);
   }
 
   if (totalWeight === 0) {
@@ -28,10 +30,10 @@ export function hotStartNode(graph: Graph, credits: Map<string, number>): string
 
   let r = Math.random() * totalWeight;
   for (const [id, credit] of credits) {
-    if (credit > 0) {
-      r -= credit;
-      if (r <= 0) return id;
-    }
+    if (credit <= 0) continue;
+    const serveCount = (graph.getNodeAttribute(id, "serveCount") as number | undefined) ?? 0;
+    r -= credit / Math.sqrt(serveCount + 1);
+    if (r <= 0) return id;
   }
 
   return graph.nodes()[graph.order - 1];
@@ -51,22 +53,4 @@ export function randomStartNode(graph: Graph): string {
   const nodes = graph.nodes();
   if (nodes.length === 0) throw new Error("Graph has no nodes");
   return nodes[Math.floor(Math.random() * nodes.length)];
-}
-
-export function frontierStartNode(graph: Graph, credits: Map<string, number>): string {
-  if (credits.size === 0) throw new Error("Graph has no nodes");
-
-  let minCredit = Infinity;
-  let candidates: string[] = [];
-
-  for (const [nodeId, credit] of credits) {
-    if (credit < minCredit) {
-      minCredit = credit;
-      candidates = [nodeId];
-    } else if (credit === minCredit) {
-      candidates.push(nodeId);
-    }
-  }
-
-  return candidates[Math.floor(Math.random() * candidates.length)];
 }

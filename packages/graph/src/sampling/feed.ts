@@ -6,12 +6,12 @@ import type {
 } from "../types";
 import { sampleCandidates } from "./sample";
 
-const FEED_ROTATION: FeedMode[] = ["hot", "new", "random", "frontier"];
+const FEED_ROTATION: FeedMode[] = ["hot", "new", "random"];
 
 /**
  * Generate a feed of chain candidates by interleaving sampling modes.
  *
- * Pattern per design.md: hot → new → random/frontier → repeat.
+ * Pattern per design.md: hot → new → random → repeat.
  * Returns up to `count` unique candidates (deduplicated by hash).
  */
 export function sampleFeed(
