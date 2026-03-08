@@ -11,8 +11,8 @@
     "db:push": "prisma db push",
     "db:seed": "tsx prisma/seed.ts",
     "db:seed-large": "tsx prisma/seed-large.ts",
-    "db:seed-progressive": "tsx prisma/seed-progressive.ts",
-    "db:vote-progressive": "tsx prisma/vote-progressive.ts",
+    "db:sim-grow": "tsx prisma/sim-grow.ts",
+    "db:sim-vote": "tsx prisma/sim-vote.ts",
     "db:backfill-edge-votes": "tsx prisma/backfill-edge-votes.ts"
   },
   "dependencies": {

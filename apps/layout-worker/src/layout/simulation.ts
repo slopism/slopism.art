@@ -22,6 +22,11 @@ export interface Position {
 
 const SIM_COORD_MAX = 5_000;
 const SIM_VELOCITY_MAX = 300;
+const MIN_EFFECTIVE_CREDIT = 0.01;
+const BASE_LINK_DISTANCE = 72;
+const MIN_LINK_DISTANCE = 24;
+const BASE_LINK_STRENGTH = 0.08;
+const MAX_LINK_STRENGTH = 1.8;
 
 function isFiniteCoord(value: number): boolean {
   return Number.isFinite(value);
@@ -51,6 +56,30 @@ function nodeHasFiniteVelocity(node: SimNode): boolean {
 
 function snapshotPositions(nodes: SimNode[]): Map<string, Position> {
   return new Map(nodes.map((node) => [node.id, { x: node.x, y: node.y, z: node.z }]));
+}
+
+export function linkStrengthForCredit(creditScore: number, maxAbsCredit: number): number {
+  const effectiveCredit = Math.max(creditScore, MIN_EFFECTIVE_CREDIT);
+  const normalized = Math.min(
+    1,
+    effectiveCredit / Math.max(maxAbsCredit, MIN_EFFECTIVE_CREDIT),
+  );
+  return BASE_LINK_STRENGTH + (MAX_LINK_STRENGTH - BASE_LINK_STRENGTH) * Math.pow(normalized, 0.6);
+}
+
+export function linkDistanceForCredit(creditScore: number, maxPositiveCredit: number): number {
+  const effectiveCredit = Math.max(creditScore, MIN_EFFECTIVE_CREDIT);
+  const normalized = Math.min(
+    1,
+    effectiveCredit / Math.max(maxPositiveCredit, MIN_EFFECTIVE_CREDIT),
+  );
+  const tightenedDistance = BASE_LINK_DISTANCE
+    - (BASE_LINK_DISTANCE - MIN_LINK_DISTANCE) * Math.pow(normalized, 0.4);
+
+  return Math.max(
+    MIN_LINK_DISTANCE,
+    Math.min(BASE_LINK_DISTANCE, tightenedDistance),
+  );
 }
 
 /**
@@ -94,28 +123,31 @@ export function simulateSubgraph(
   cz /= simNodes.length;
 
   // Build link force with strength proportional to creditScore.
-  // Normalize by max absolute credit so negative scores give weak (not repulsive) springs.
+  // Negative scores stay weak, not repulsive. Positive scores also shorten
+  // target distance, but never below a hard floor so strong links tighten
+  // into threads instead of collapsing into overlap.
   const maxAbsCredit = Math.max(
-    0.01,
+    MIN_EFFECTIVE_CREDIT,
     ...simLinks.map((l) => Math.abs(l.creditScore)),
+  );
+  const maxPositiveCredit = Math.max(
+    MIN_EFFECTIVE_CREDIT,
+    ...simLinks.map((l) => Math.max(l.creditScore, MIN_EFFECTIVE_CREDIT)),
   );
 
   const linkForce = forceLink<SimNode>(simLinks as any)
     .id((d: SimNode) => d.id)
-    .strength((l: any) => {
-      // Map credit [-maxAbs, +maxAbs] → strength [0.10, 0.90]
-      const normalized = l.creditScore / maxAbsCredit;
-      return 0.1 + 0.4 * (1 + normalized);
-    });
+    .strength((l: any) => linkStrengthForCredit(l.creditScore, maxAbsCredit))
+    .distance((l: any) => linkDistanceForCredit(l.creditScore, maxPositiveCredit));
 
   // Repulsion scales inversely with sqrt(mass) so heavier nodes repel less.
-  const chargeStrength = -3;
+  const chargeStrength = -10;
   const chargeForce = forceManyBody<SimNode>()
     .strength((d: any) => chargeStrength / Math.sqrt(d.mass || 1));
 
   // Use center force (centroid translation) to avoid spherical collapse
   // caused by per-axis gravity on large graphs.
-  const centerForce = forceCenter<SimNode>(cx, cy, cz).strength(0.16);
+  const centerForce = forceCenter<SimNode>(cx, cy, cz).strength(0.04);
 
   const sim = forceSimulation<SimNode>(simNodes, 3)
     .force("link", linkForce as any)

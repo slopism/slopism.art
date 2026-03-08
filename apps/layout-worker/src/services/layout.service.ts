@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import { prisma } from "../plugins/db.js";
 
 export interface DirtyNode {
@@ -14,6 +15,7 @@ export interface NeighborhoodNode {
   layoutX: number | null;
   layoutY: number | null;
   layoutZ: number | null;
+  layoutDirtyAt: Date | null;
 }
 
 export interface NeighborhoodEdge {
@@ -27,6 +29,11 @@ export interface Neighborhood {
   nodes: NeighborhoodNode[];
   edges: NeighborhoodEdge[];
 }
+
+type NeighborhoodOptions = {
+  spatialNeighborLimit?: number;
+  spatialNeighborRadius?: number;
+};
 
 export interface PositionUpdate {
   id: string;
@@ -70,9 +77,12 @@ export async function fetchDirtyNodes(limit: number): Promise<DirtyNode[]> {
 export async function fetchNeighborhood(
   nodeId: string,
   hops: number,
+  options: NeighborhoodOptions = {},
 ): Promise<Neighborhood> {
   const visited = new Set<string>();
   let frontier = [nodeId];
+  const spatialNeighborLimit = Math.max(0, options.spatialNeighborLimit ?? 0);
+  const spatialNeighborRadius = Math.max(0, options.spatialNeighborRadius ?? 0);
 
   const allEdges = new Map<string, NeighborhoodEdge>();
 
@@ -111,13 +121,61 @@ export async function fetchNeighborhood(
   // Fetch final positions for all visited nodes
   const allNodes = await prisma.node.findMany({
     where: { id: { in: [...visited] } },
-    select: { id: true, layoutX: true, layoutY: true, layoutZ: true },
+    select: {
+      id: true,
+      layoutX: true,
+      layoutY: true,
+      layoutZ: true,
+      layoutDirtyAt: true,
+    },
   });
 
+  if (spatialNeighborLimit > 0 && spatialNeighborRadius > 0) {
+    const root = allNodes.find((node) => node.id === nodeId);
+    if (
+      root
+      && root.layoutX !== null
+      && root.layoutY !== null
+      && root.layoutZ !== null
+    ) {
+      const shell = await prisma.$queryRaw<NeighborhoodNode[]>`
+        SELECT "id", "layoutX", "layoutY", "layoutZ", "layoutDirtyAt"
+        FROM "Node"
+        WHERE "id" NOT IN (${Prisma.join([...visited])})
+          AND "layoutX" IS NOT NULL
+          AND "layoutY" IS NOT NULL
+          AND "layoutZ" IS NOT NULL
+          AND (
+            POWER("layoutX" - ${root.layoutX}, 2)
+            + POWER("layoutY" - ${root.layoutY}, 2)
+            + POWER("layoutZ" - ${root.layoutZ}, 2)
+          ) <= ${spatialNeighborRadius ** 2}
+        ORDER BY (
+          POWER("layoutX" - ${root.layoutX}, 2)
+          + POWER("layoutY" - ${root.layoutY}, 2)
+          + POWER("layoutZ" - ${root.layoutZ}, 2)
+        ) ASC
+        LIMIT ${spatialNeighborLimit}
+      `;
+
+      for (const node of shell) {
+        allNodes.push(node);
+      }
+    }
+  }
+
   return {
-    nodes: allNodes,
+    nodes: dedupeNodes(allNodes),
     edges: [...allEdges.values()],
   };
+}
+
+function dedupeNodes(nodes: NeighborhoodNode[]): NeighborhoodNode[] {
+  const byId = new Map<string, NeighborhoodNode>();
+  for (const node of nodes) {
+    byId.set(node.id, node);
+  }
+  return [...byId.values()];
 }
 
 /** Batch update positions, set layoutUpdatedAt, clear layoutDirtyAt. */

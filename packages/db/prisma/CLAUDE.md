@@ -118,6 +118,28 @@ This is a post-process convenience for APIs/UI; it does not drive graph growth.
 
 Run from repo root.
 
+### Simple local simulation
+
+Use these when you want a small genesis-rooted graph for tuning feed and layout behavior, not the large synthetic seed:
+
+```bash
+npm run sim:reset                # reset DB + 5-node genesis
+npm run sim:grow                 # append nodes onto the existing graph
+npm run sim:vote                 # simulate upvotes / skips on sampled chains
+npm run sim:layout               # one-shot full-graph layout + octree rebuild
+npm run sim:watch                # keep appending, voting, and relayouting in ticks
+npm run sim:demo                 # reset -> grow -> vote -> layout -> probe
+```
+
+Useful overrides:
+
+```bash
+npm run sim:grow -- --nodes=120
+npm run sim:vote -- --votes=300 --credit-per-vote=5
+npm run sim:watch -- --reset --grow-per-tick=4 --votes-per-tick=12
+npm run sim:demo -- --nodes=200 --votes=500
+```
+
 1. Load env:
 
 ```bash
@@ -180,4 +202,3 @@ Useful guidance:
   - verify Postgres host/port in `.env`.
 - Seed says "Skipping":
   - reset first with `db push --force-reset`.
-

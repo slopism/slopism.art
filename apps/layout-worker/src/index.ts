@@ -19,6 +19,7 @@ import {
   writeOctreeNodesWithRootLayers,
 } from "./services/octree.service.js";
 import { simulateSubgraph } from "./layout/simulation.js";
+import { selectFreeNodeIds } from "./layout/free-node-selection.js";
 import { dbscan } from "./clustering/dbscan.js";
 import { computeShapeDescriptor } from "./clustering/descriptors.js";
 import { buildOctree } from "./octree/build.js";
@@ -63,11 +64,28 @@ async function processDirtyNodes(): Promise<number> {
   if (dirtyNodes.length === 0) return 0;
 
   console.log(`Processing ${dirtyNodes.length} dirty nodes`);
+  const settledDirtyIds = new Set<string>();
 
   for (const dirty of dirtyNodes) {
-    const neighborhood = await fetchNeighborhood(dirty.id, 2);
+    if (settledDirtyIds.has(dirty.id)) {
+      continue;
+    }
 
-    const freeNodeIds = new Set([dirty.id]);
+    const neighborhood = await fetchNeighborhood(dirty.id, 2, {
+      spatialNeighborLimit: settings.SPATIAL_NEIGHBOR_LIMIT,
+      spatialNeighborRadius: settings.SPATIAL_NEIGHBOR_RADIUS,
+    });
+    const freeNodeIds = selectFreeNodeIds(
+      neighborhood.nodes,
+      neighborhood.edges,
+      {
+        strongNeighborRatio: settings.STRONG_NEIGHBOR_FREE_RATIO,
+        strongNeighborMinCredit: settings.STRONG_NEIGHBOR_MIN_CREDIT,
+      },
+    );
+    if (freeNodeIds.size === 0) {
+      freeNodeIds.add(dirty.id);
+    }
     const positions = simulateSubgraph(
       neighborhood.nodes,
       neighborhood.edges,
@@ -90,11 +108,15 @@ async function processDirtyNodes(): Promise<number> {
       }));
 
     if (updates.length > 0) {
-      await writePositions(updates, { clearDirtyForIds: [dirty.id] });
+      const clearedIds = updates.map((update) => update.id);
+      await writePositions(updates, { clearDirtyForIds: clearedIds });
+      for (const id of clearedIds) {
+        settledDirtyIds.add(id);
+      }
     }
   }
 
-  return dirtyNodes.length;
+  return settledDirtyIds.size;
 }
 
 /** Track the last time we ran octree maintenance */

@@ -38,12 +38,12 @@ export class EdgeLogic {
     ]);
 
     if (hasCoordinates(parentHint) && !hasCoordinates(childHint)) {
-      const seeded = estimateFromAnchor(parentHint);
+      const seeded = estimateFromAnchor(parentHint, "append");
       if (seeded) {
         await this.nodeService.setProvisionalPositionIfMissing(data.childId, seeded);
       }
     } else if (!hasCoordinates(parentHint) && hasCoordinates(childHint)) {
-      const seeded = estimateFromAnchor(childHint);
+      const seeded = estimateFromAnchor(childHint, "prepend");
       if (seeded) {
         await this.nodeService.setProvisionalPositionIfMissing(data.parentId, seeded);
       }

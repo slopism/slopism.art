@@ -6,6 +6,8 @@
     "build": "tsc",
     "dev": "tsx watch src/index.ts",
     "start": "node dist/index.js",
+    "layout:simulate": "tsx src/simulate-full-graph.ts",
+    "probe:connectivity": "tsx src/probe-graph-connectivity.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest --watch"

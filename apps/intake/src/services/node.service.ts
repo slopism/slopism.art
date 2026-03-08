@@ -23,6 +23,20 @@ export type NodePlacementHint = {
   layoutY: number | null;
   layoutZ: number | null;
   connectedness: number;
+  parentCentroid: Position3D | null;
+  childCentroid: Position3D | null;
+};
+
+type NeighborPosition = {
+  layoutX: number | null;
+  layoutY: number | null;
+  layoutZ: number | null;
+};
+
+type PositionedNeighbor = {
+  layoutX: number;
+  layoutY: number;
+  layoutZ: number;
 };
 
 // --- Service class ---
@@ -62,6 +76,20 @@ export class NodeService {
         layoutX: true,
         layoutY: true,
         layoutZ: true,
+        parentEdges: {
+          select: {
+            parent: {
+              select: { layoutX: true, layoutY: true, layoutZ: true },
+            },
+          },
+        },
+        childEdges: {
+          select: {
+            child: {
+              select: { layoutX: true, layoutY: true, layoutZ: true },
+            },
+          },
+        },
         _count: {
           select: {
             parentEdges: true,
@@ -77,6 +105,12 @@ export class NodeService {
       layoutY: node.layoutY,
       layoutZ: node.layoutZ,
       connectedness: node._count.parentEdges + node._count.childEdges,
+      parentCentroid: centroidOf(
+        node.parentEdges.map((edge) => edge.parent),
+      ),
+      childCentroid: centroidOf(
+        node.childEdges.map((edge) => edge.child),
+      ),
     };
   }
 
@@ -108,6 +142,8 @@ export class NodeService {
       layoutY: node.layoutY,
       layoutZ: node.layoutZ,
       connectedness: node._count.parentEdges + node._count.childEdges,
+      parentCentroid: null,
+      childCentroid: null,
     };
   }
 
@@ -272,4 +308,29 @@ export class NodeService {
       createdAt: node.createdAt.toISOString(),
     };
   }
+}
+
+function centroidOf(nodes: NeighborPosition[]): Position3D | null {
+  const positioned = nodes.filter(
+    (node): node is PositionedNeighbor =>
+      node.layoutX !== null
+      && node.layoutY !== null
+      && node.layoutZ !== null,
+  );
+  if (positioned.length === 0) return null;
+
+  const total = positioned.reduce(
+    (acc, node) => ({
+      x: acc.x + node.layoutX,
+      y: acc.y + node.layoutY,
+      z: acc.z + node.layoutZ,
+    }),
+    { x: 0, y: 0, z: 0 },
+  );
+
+  return {
+    x: total.x / positioned.length,
+    y: total.y / positioned.length,
+    z: total.z / positioned.length,
+  };
 }

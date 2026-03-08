@@ -38,6 +38,7 @@ export interface InputEdge {
 }
 
 const COORD_MAX = 1e4;
+const MAX_MASS_BONUS = 6;
 
 function isSaneCoord(value: number | null): value is number {
   return value !== null && Number.isFinite(value) && Math.abs(value) < COORD_MAX;
@@ -166,10 +167,9 @@ function buildColdStartSeedPositions(
 }
 
 /**
- * Compute mass for a node: BASE_MASS + sum(abs(creditScore)) of connected edges.
- * More edges / higher absolute credit → heavier node → resists movement.
- * Uses absolute credit so downvoted edges still add mass (connectivity matters,
- * not sentiment). Never returns below 1.
+ * Compute mass for a node: BASE_MASS + compressed positive-edge signal.
+ * Strong trunks should feel a bit heavier, but not become immovable anchors.
+ * Never returns below 1.
  */
 export function computeMass(
   nodeId: string,
@@ -179,10 +179,11 @@ export function computeMass(
   let score = 0;
   for (const edge of edges) {
     if (edge.parentId === nodeId || edge.childId === nodeId) {
-      score += Math.abs(edge.creditScore);
+      score += Math.max(edge.creditScore, 0);
     }
   }
-  return Math.max(1, baseMass + score);
+  const massBonus = Math.min(MAX_MASS_BONUS, Math.log1p(score));
+  return Math.max(1, baseMass + massBonus);
 }
 
 /**

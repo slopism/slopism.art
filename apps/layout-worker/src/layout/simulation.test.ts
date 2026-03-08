@@ -1,5 +1,9 @@
 import { describe, it, expect } from "vitest";
-import { simulateSubgraph } from "./simulation.js";
+import {
+  linkDistanceForCredit,
+  linkStrengthForCredit,
+  simulateSubgraph,
+} from "./simulation.js";
 import type { InputNode, InputEdge } from "./forces.js";
 
 const defaultConfig = {
@@ -93,5 +97,15 @@ describe("simulateSubgraph", () => {
 
     // b (high credit) should be closer to a than c (low credit)
     expect(dist3d(a, b)).toBeLessThan(dist3d(a, c));
+  });
+
+  it("shortens strong links without collapsing below a minimum distance floor", () => {
+    expect(linkDistanceForCredit(0.01, 10)).toBeGreaterThan(linkDistanceForCredit(10, 10));
+    expect(linkDistanceForCredit(10, 10)).toBe(24);
+    expect(linkDistanceForCredit(100, 10)).toBe(24);
+  });
+
+  it("makes affirmed links much stiffer than weak links", () => {
+    expect(linkStrengthForCredit(10, 10)).toBeGreaterThan(linkStrengthForCredit(0.01, 10) * 10);
   });
 });

@@ -16,12 +16,20 @@ describe("computeMass", () => {
       { id: "e2", parentId: "c", childId: "a", creditScore: 3.0 },
       { id: "e3", parentId: "x", childId: "y", creditScore: 10.0 },
     ];
-    // baseMass(1) + 2.0 + 3.0 = 6.0
-    expect(computeMass("a", edges, 1.0)).toBe(6.0);
+    expect(computeMass("a", edges, 1.0)).toBeCloseTo(1 + Math.log1p(5));
   });
 
   it("uses configurable baseMass", () => {
     expect(computeMass("a", [], 5.0)).toBe(5.0);
+  });
+
+  it("caps mass bonus for very strong trunks", () => {
+    const edges: InputEdge[] = [
+      { id: "e1", parentId: "a", childId: "b", creditScore: 500.0 },
+      { id: "e2", parentId: "c", childId: "a", creditScore: 300.0 },
+    ];
+
+    expect(computeMass("a", edges, 1.0)).toBe(7.0);
   });
 });
 

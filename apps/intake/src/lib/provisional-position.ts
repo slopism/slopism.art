@@ -9,14 +9,24 @@ export type PlacementHint = {
   layoutY: number | null;
   layoutZ: number | null;
   connectedness: number;
+  parentCentroid: Position3D | null;
+  childCentroid: Position3D | null;
 };
 
 const MIN_ANCHOR_JITTER = 1.5;
 const MAX_ANCHOR_JITTER = 8;
+const MIN_DIRECTIONAL_STEP = 10;
+const MAX_DIRECTIONAL_STEP = 26;
+const MIN_DIRECTIONAL_JITTER = 0.8;
+const MAX_DIRECTIONAL_JITTER = 4.5;
+const MIN_DIRECTIONAL_BEND = 0.05;
+const MAX_DIRECTIONAL_BEND = 0.18;
 const MIN_SEGMENT_JITTER = 0.35;
 const MAX_SEGMENT_JITTER = 4;
 const MIN_LATERAL_JITTER = 0.6;
 const MAX_LATERAL_JITTER = 6;
+
+type DirectionMode = "append" | "prepend" | "ambient";
 
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
@@ -58,6 +68,99 @@ function orthonormalBasisFromDirection(
   return { v1, v2 };
 }
 
+function negate(vector: UnitVec3): UnitVec3 {
+  return { x: -vector.x, y: -vector.y, z: -vector.z };
+}
+
+function directionFromHint(hint: PlacementHint): UnitVec3 | null {
+  if (!hasCoordinates(hint)) return null;
+
+  const parent = hint.parentCentroid;
+  const child = hint.childCentroid;
+  const hasParent = parent !== null;
+  const hasChild = child !== null;
+
+  if (hasParent && hasChild) {
+    const dx = child.x - parent.x;
+    const dy = child.y - parent.y;
+    const dz = child.z - parent.z;
+    const length = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    if (length > 0.0001) return normalize(dx, dy, dz);
+  }
+
+  if (hasParent) {
+    const dx = hint.layoutX - parent.x;
+    const dy = hint.layoutY - parent.y;
+    const dz = hint.layoutZ - parent.z;
+    const length = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    if (length > 0.0001) return normalize(dx, dy, dz);
+  }
+
+  if (hasChild) {
+    const dx = child.x - hint.layoutX;
+    const dy = child.y - hint.layoutY;
+    const dz = child.z - hint.layoutZ;
+    const length = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    if (length > 0.0001) return normalize(dx, dy, dz);
+  }
+
+  return null;
+}
+
+function estimateAlongDirection(
+  hint: PlacementHint & { layoutX: number; layoutY: number; layoutZ: number },
+  direction: UnitVec3,
+): Position3D {
+  const step = clamp(
+    8 + Math.log1p(Math.max(1, hint.connectedness)) * 4,
+    MIN_DIRECTIONAL_STEP,
+    MAX_DIRECTIONAL_STEP,
+  );
+  const bentDirection = bendDirection(direction, hint.connectedness);
+  const forwardJitter = clamp(step * 0.18, MIN_DIRECTIONAL_JITTER, MAX_DIRECTIONAL_JITTER);
+  const lateralJitter = clamp(step * 0.08, MIN_DIRECTIONAL_JITTER, MAX_DIRECTIONAL_JITTER);
+  const { v1, v2 } = orthonormalBasisFromDirection(
+    bentDirection.x,
+    bentDirection.y,
+    bentDirection.z,
+  );
+  const forward = step + randomSigned(forwardJitter);
+  const lateralA = randomSigned(lateralJitter);
+  const lateralB = randomSigned(lateralJitter);
+
+  return {
+    x:
+      hint.layoutX
+      + bentDirection.x * forward
+      + v1.x * lateralA
+      + v2.x * lateralB,
+    y:
+      hint.layoutY
+      + bentDirection.y * forward
+      + v1.y * lateralA
+      + v2.y * lateralB,
+    z:
+      hint.layoutZ
+      + bentDirection.z * forward
+      + v1.z * lateralA
+      + v2.z * lateralB,
+  };
+}
+
+function bendDirection(direction: UnitVec3, connectedness: number): UnitVec3 {
+  const bend = clamp(
+    0.18 - Math.log1p(Math.max(1, connectedness)) * 0.025,
+    MIN_DIRECTIONAL_BEND,
+    MAX_DIRECTIONAL_BEND,
+  );
+  const { v1, v2 } = orthonormalBasisFromDirection(direction.x, direction.y, direction.z);
+  return normalize(
+    direction.x + v1.x * randomSigned(bend) + v2.x * randomSigned(bend),
+    direction.y + v1.y * randomSigned(bend) + v2.y * randomSigned(bend),
+    direction.z + v1.z * randomSigned(bend) + v2.z * randomSigned(bend),
+  );
+}
+
 export function hasCoordinates(
   hint: PlacementHint | null,
 ): hint is PlacementHint & { layoutX: number; layoutY: number; layoutZ: number } {
@@ -72,8 +175,16 @@ export function hasCoordinates(
 
 export function estimateFromAnchor(
   hint: PlacementHint | null,
+  mode: DirectionMode = "ambient",
 ): Position3D | null {
   if (!hasCoordinates(hint)) return null;
+  if (mode !== "ambient") {
+    const baseDirection = directionFromHint(hint);
+    if (baseDirection) {
+      const direction = mode === "prepend" ? negate(baseDirection) : baseDirection;
+      return estimateAlongDirection(hint, direction);
+    }
+  }
   const jitter = clamp(
     2.25 + Math.log1p(Math.max(1, hint.connectedness)),
     MIN_ANCHOR_JITTER,
@@ -156,7 +267,7 @@ export function estimateFromPairOrAnchor(
   const between = estimateBetweenEndpoints(parentHint, childHint);
   if (between) return between;
 
-  if (hasCoordinates(parentHint)) return estimateFromAnchor(parentHint);
-  if (hasCoordinates(childHint)) return estimateFromAnchor(childHint);
+  if (hasCoordinates(parentHint)) return estimateFromAnchor(parentHint, "append");
+  if (hasCoordinates(childHint)) return estimateFromAnchor(childHint, "prepend");
   return null;
 }

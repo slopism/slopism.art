@@ -16,10 +16,7 @@ export async function writeOctreeNodes(root: OctreeCell): Promise<void> {
 
   if (rows.length === 0) return;
 
-  // Delete all existing octree nodes, then bulk insert
-  await prisma.octreeNode.deleteMany();
-  // createMany is much faster than individual creates (single INSERT statement)
-  await prisma.octreeNode.createMany({ data: rows });
+  await replaceAllOctreeRows(rows);
 }
 
 /**
@@ -173,6 +170,27 @@ export async function writeOctreeNodesWithRootLayers(
 
   if (rows.length === 0) return;
 
-  await prisma.octreeNode.deleteMany();
-  await prisma.octreeNode.createMany({ data: rows });
+  await replaceAllOctreeRows(rows);
+}
+
+function assertUniqueRowIds(rows: OctreeNodeRow[]): void {
+  const seen = new Set<string>();
+  for (const row of rows) {
+    if (seen.has(row.id)) {
+      throw new Error(`Duplicate octree row id generated: ${row.id}`);
+    }
+    seen.add(row.id);
+  }
+}
+
+async function replaceAllOctreeRows(rows: OctreeNodeRow[]): Promise<void> {
+  assertUniqueRowIds(rows);
+
+  await prisma.$transaction(async (tx) => {
+    // Serialize full-octree rewrites so one-shot simulation and the long-lived
+    // worker cannot interleave delete/create cycles on the same deterministic IDs.
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(918273645)`;
+    await tx.octreeNode.deleteMany();
+    await tx.octreeNode.createMany({ data: rows });
+  });
 }
