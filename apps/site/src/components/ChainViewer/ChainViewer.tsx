@@ -111,7 +111,6 @@ export function ChainViewer({
   }
 
   const handleSkip = useCallback(() => {
-    setTw({ nodeIndex: 0, charCount: 0 });
     setHovered(null);
     onSkip?.();
   }, [onSkip, setHovered]);
@@ -175,12 +174,12 @@ export function ChainViewer({
     <div className="relative h-full px-6 py-6 md:px-8 md:py-10">
       <div className="flex h-full min-h-0 flex-col">
         {/* Header */}
-        <div className="shrink-0 pb-2 flex flex-col items-start gap-2 md:flex-row md:items-center md:justify-between md:gap-3">
-          <div className="flex w-full items-center justify-between md:w-auto md:justify-start">
+        <div className="shrink-0 pb-2">
+          <div className="flex w-full items-center justify-between gap-3">
             <p className="font-display text-[0.6875rem] tracking-[0.25em] uppercase text-app-subtle select-none">
               Current chain text
             </p>
-            <div className="flex items-center gap-2 md:hidden">
+            <div className="ml-auto flex items-center gap-2">
               <Tooltip
                 content={
                   copyState === "copied"
@@ -297,85 +296,6 @@ export function ChainViewer({
       <div className="absolute inset-x-0 bottom-0 z-20 px-6 pb-4 md:px-8 md:pb-8">
         <div className="mx-auto flex w-fit flex-col items-center gap-3">
           <Attribution node={hoveredNode} />
-          <div className="hidden items-center gap-2 md:flex">
-            <Tooltip
-              content={
-                copyState === "copied"
-                  ? "Copied."
-                  : copyState === "error"
-                    ? "Copy failed."
-                    : "Copy chain text."
-              }
-              side="top"
-            >
-              <button
-                type="button"
-                onClick={handleCopy}
-                disabled={contentLoading || chain.nodes.length === 0}
-                aria-label="Copy current chain text"
-                className={cn(
-                  "inline-flex h-9 w-9 items-center justify-center rounded-full border transition-colors",
-                  "cursor-pointer border-app-border text-app-subtle hover:text-app-ink hover:border-app-accent-dim",
-                  "disabled:opacity-50 disabled:cursor-not-allowed",
-                )}
-              >
-                {copyState === "copied" ? (
-                  <Check className="h-4 w-4" />
-                ) : (
-                  <Copy className="h-4 w-4" />
-                )}
-              </button>
-            </Tooltip>
-            <Tooltip content={linkCopyState === "copied" ? "Link copied." : "Copy share link."} side="top">
-              <button
-                type="button"
-                onClick={handleShareLink}
-                disabled={!isRealChain || contentLoading}
-                aria-label="Copy share link"
-                className={cn(
-                  "inline-flex h-9 w-9 items-center justify-center rounded-full border transition-colors",
-                  "cursor-pointer border-app-border text-app-subtle hover:text-app-ink hover:border-app-accent-dim",
-                  "disabled:opacity-50 disabled:cursor-not-allowed",
-                )}
-              >
-                {linkCopyState === "copied" ? (
-                  <Check className="h-4 w-4" />
-                ) : (
-                  <Link className="h-4 w-4" />
-                )}
-              </button>
-            </Tooltip>
-            <Tooltip content="Share this chain on X." side="top">
-              <button
-                type="button"
-                onClick={() => handleShare("x")}
-                disabled={contentLoading || chain.nodes.length === 0}
-                aria-label="Share this chain on X"
-                className={cn(
-                  "inline-flex h-9 w-9 items-center justify-center rounded-full border font-display text-[0.75rem] tracking-[0.02em] transition-colors",
-                  "cursor-pointer border-app-border text-app-subtle hover:text-app-ink hover:border-app-accent-dim",
-                  "disabled:opacity-50 disabled:cursor-not-allowed",
-                )}
-              >
-                <XMarkIcon className="h-4 w-4" />
-              </button>
-            </Tooltip>
-            <Tooltip content="Share this chain on Bluesky." side="top">
-              <button
-                type="button"
-                onClick={() => handleShare("bluesky")}
-                disabled={contentLoading || chain.nodes.length === 0}
-                aria-label="Share this chain on Bluesky"
-                className={cn(
-                  "inline-flex h-9 w-9 items-center justify-center rounded-full border font-display text-[0.6875rem] tracking-[0.04em] uppercase transition-colors",
-                  "cursor-pointer border-app-border text-app-subtle hover:text-app-ink hover:border-app-accent-dim",
-                  "disabled:opacity-50 disabled:cursor-not-allowed",
-                )}
-              >
-                <BlueskyButterflyIcon className="h-4 w-4" />
-              </button>
-            </Tooltip>
-          </div>
           {readOnly ? (
             <NextLink href="/le-vin-nouveau">
               <Button variant="primary" size="sm" className="min-h-10 px-5 py-2.5 text-[0.8125rem] tracking-[0.08em] md:text-[0.75rem] md:tracking-[0.06em]">
