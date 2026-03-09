@@ -15,6 +15,7 @@ import {
   type NodeReplayPlan,
   type ReplayHistory,
 } from "./replay/history.ts";
+import { writeReplayPositions } from "./replay/output.ts";
 
 type ReplayEvent =
   | { type: "node"; createdAt: Date; plan: NodeReplayPlan }
@@ -358,6 +359,10 @@ async function main() {
 
   const settled = await drainDirtyNodes(10_000, fixedGenesisNodeIds);
   await copyServeCounts(history.nodes, nodeIdMap);
+  const positionsPath = await writeReplayPositions(history.nodes, nodeIdMap, {
+    sourceUrl: args.sourceUrl,
+    targetUrl: process.env.DATABASE_URL,
+  });
   if (args.rebuildOctree) {
     await rebuildOctreeFromCurrentPositions();
   }
@@ -379,6 +384,7 @@ async function main() {
         edgeCount,
         voteCount,
         dirtyCount,
+        positionsPath,
       },
       null,
       2,
