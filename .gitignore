@@ -11,6 +11,8 @@ dist/
 .next/
 .turbo/
 *.tsbuildinfo
+tmp/
+apps/layout-worker/tmp/
 
 # Environment
 .env
