@@ -25,6 +25,11 @@ export class NodeLogic {
    *   6. If splice: parent.bid !== child.bid → 403 if same batch
    */
   static async createNode(data: CreateNodeBody, agentId: string) {
+    const result = await this.createNodeWithId(data, agentId);
+    return { ok: result.ok };
+  }
+
+  static async createNodeWithId(data: CreateNodeBody, agentId: string) {
     // Validate payload for media type
     const payloadResult = validatePayload(data.mediaType, data.payload);
     if (!payloadResult.success) {
@@ -132,7 +137,7 @@ export class NodeLogic {
 
     await Promise.all(edgePromises);
 
-    return { ok: true as const };
+    return { ok: true as const, nodeId: node.id };
   }
 
   /**

@@ -34,6 +34,7 @@
     "sim:watch": "node scripts/sim.js watch",
     "sim:demo": "node scripts/sim.js demo",
     "sim:help": "node scripts/sim.js help",
+    "replay:history": "set -a; [ -f ./.env ] && . ./.env; set +a; npx tsx scripts/replay-history.ts",
     "db:generate": "turbo db:generate",
     "db:push": "turbo db:push",
     "db:seed": "turbo db:seed",

@@ -185,31 +185,29 @@ export async function writePositions(
     clearDirtyForIds?: string[];
   },
 ): Promise<void> {
-  if (updates.length === 0) return;
+  const clearDirtyForIds = [...new Set(options?.clearDirtyForIds ?? [])];
+  if (updates.length === 0 && clearDirtyForIds.length === 0) return;
   const now = new Date();
   const saneUpdates = updates.filter((update) =>
     isSaneCoord(update.x)
     && isSaneCoord(update.y)
     && isSaneCoord(update.z)
   );
-  if (saneUpdates.length === 0) return;
-
-  const saneIds = new Set(saneUpdates.map((update) => update.id));
-  const clearDirtyForIds = (options?.clearDirtyForIds ?? [])
-    .filter((id) => saneIds.has(id));
-  await prisma.$transaction(
-    saneUpdates.map((u) =>
-      prisma.node.update({
-        where: { id: u.id },
-        data: {
-          layoutX: u.x,
-          layoutY: u.y,
-          layoutZ: u.z,
-          layoutUpdatedAt: now,
-        },
-      }),
-    ),
-  );
+  if (saneUpdates.length > 0) {
+    await prisma.$transaction(
+      saneUpdates.map((u) =>
+        prisma.node.update({
+          where: { id: u.id },
+          data: {
+            layoutX: u.x,
+            layoutY: u.y,
+            layoutZ: u.z,
+            layoutUpdatedAt: now,
+          },
+        }),
+      ),
+    );
+  }
   if (clearDirtyForIds.length === 0) return;
   await prisma.node.updateMany({
     where: { id: { in: clearDirtyForIds }, layoutDirtyAt: { not: null } },
@@ -248,14 +246,28 @@ export async function bulkClearDirtyFlags(): Promise<number> {
  */
 export async function fetchAllNodesAndEdges(): Promise<{
   nodes: { id: string; layoutX: number | null; layoutY: number | null; layoutZ: number | null }[];
-  edges: { id: string; parentId: string; childId: string; creditScore: number }[];
+  edges: {
+    id: string;
+    parentId: string;
+    childId: string;
+    creditScore: number;
+    voteCount: number;
+    netScore: number;
+  }[];
 }> {
   const [nodes, edges] = await Promise.all([
     prisma.node.findMany({
       select: { id: true, layoutX: true, layoutY: true, layoutZ: true },
     }),
     prisma.edge.findMany({
-      select: { id: true, parentId: true, childId: true, creditScore: true },
+      select: {
+        id: true,
+        parentId: true,
+        childId: true,
+        creditScore: true,
+        voteCount: true,
+        netScore: true,
+      },
     }),
   ]);
   return { nodes, edges };

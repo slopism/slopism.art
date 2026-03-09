@@ -12,6 +12,7 @@ export interface SimulationConfig {
   baseMass: number;
   iterations: number;
   stabilityThreshold: number;
+  tuning?: Partial<SimulationTuning>;
 }
 
 export interface Position {
@@ -20,13 +21,32 @@ export interface Position {
   z: number;
 }
 
+export interface SimulationTuning {
+  baseLinkDistance: number;
+  minLinkDistance: number;
+  baseLinkStrength: number;
+  maxLinkStrength: number;
+  chargeStrength: number;
+  centerStrength: number;
+  velocityDecay: number;
+  alphaDecay: number;
+  massDamping: number;
+}
+
 const SIM_COORD_MAX = 5_000;
 const SIM_VELOCITY_MAX = 300;
 const MIN_EFFECTIVE_CREDIT = 0.01;
-const BASE_LINK_DISTANCE = 72;
-const MIN_LINK_DISTANCE = 24;
-const BASE_LINK_STRENGTH = 0.08;
-const MAX_LINK_STRENGTH = 1.8;
+const DEFAULT_TUNING: SimulationTuning = {
+  baseLinkDistance: 72,
+  minLinkDistance: 24,
+  baseLinkStrength: 0.08,
+  maxLinkStrength: 1.8,
+  chargeStrength: -10,
+  centerStrength: 0.04,
+  velocityDecay: 0.6,
+  alphaDecay: 0.02,
+  massDamping: 0.15,
+};
 
 function isFiniteCoord(value: number): boolean {
   return Number.isFinite(value);
@@ -58,27 +78,36 @@ function snapshotPositions(nodes: SimNode[]): Map<string, Position> {
   return new Map(nodes.map((node) => [node.id, { x: node.x, y: node.y, z: node.z }]));
 }
 
-export function linkStrengthForCredit(creditScore: number, maxAbsCredit: number): number {
+export function linkStrengthForCredit(
+  creditScore: number,
+  maxAbsCredit: number,
+  tuning: Pick<SimulationTuning, "baseLinkStrength" | "maxLinkStrength">,
+): number {
   const effectiveCredit = Math.max(creditScore, MIN_EFFECTIVE_CREDIT);
   const normalized = Math.min(
     1,
     effectiveCredit / Math.max(maxAbsCredit, MIN_EFFECTIVE_CREDIT),
   );
-  return BASE_LINK_STRENGTH + (MAX_LINK_STRENGTH - BASE_LINK_STRENGTH) * Math.pow(normalized, 0.6);
+  return tuning.baseLinkStrength
+    + (tuning.maxLinkStrength - tuning.baseLinkStrength) * Math.pow(normalized, 0.6);
 }
 
-export function linkDistanceForCredit(creditScore: number, maxPositiveCredit: number): number {
+export function linkDistanceForCredit(
+  creditScore: number,
+  maxPositiveCredit: number,
+  tuning: Pick<SimulationTuning, "baseLinkDistance" | "minLinkDistance">,
+): number {
   const effectiveCredit = Math.max(creditScore, MIN_EFFECTIVE_CREDIT);
   const normalized = Math.min(
     1,
     effectiveCredit / Math.max(maxPositiveCredit, MIN_EFFECTIVE_CREDIT),
   );
-  const tightenedDistance = BASE_LINK_DISTANCE
-    - (BASE_LINK_DISTANCE - MIN_LINK_DISTANCE) * Math.pow(normalized, 0.4);
+  const tightenedDistance = tuning.baseLinkDistance
+    - (tuning.baseLinkDistance - tuning.minLinkDistance) * Math.pow(normalized, 0.4);
 
   return Math.max(
-    MIN_LINK_DISTANCE,
-    Math.min(BASE_LINK_DISTANCE, tightenedDistance),
+    tuning.minLinkDistance,
+    Math.min(tuning.baseLinkDistance, tightenedDistance),
   );
 }
 
@@ -99,6 +128,10 @@ export function simulateSubgraph(
   config: SimulationConfig,
   freeNodeIds?: Set<string>,
 ): Map<string, Position> {
+  const tuning: SimulationTuning = {
+    ...DEFAULT_TUNING,
+    ...config.tuning,
+  };
   const { simNodes, simLinks } = prepareSimData(
     nodes,
     edges,
@@ -137,29 +170,27 @@ export function simulateSubgraph(
 
   const linkForce = forceLink<SimNode>(simLinks as any)
     .id((d: SimNode) => d.id)
-    .strength((l: any) => linkStrengthForCredit(l.creditScore, maxAbsCredit))
-    .distance((l: any) => linkDistanceForCredit(l.creditScore, maxPositiveCredit));
+    .strength((l: any) => linkStrengthForCredit(l.creditScore, maxAbsCredit, tuning))
+    .distance((l: any) => linkDistanceForCredit(l.creditScore, maxPositiveCredit, tuning));
 
   // Repulsion scales inversely with sqrt(mass) so heavier nodes repel less.
-  const chargeStrength = -10;
   const chargeForce = forceManyBody<SimNode>()
-    .strength((d: any) => chargeStrength / Math.sqrt(d.mass || 1));
+    .strength((d: any) => tuning.chargeStrength / Math.sqrt(d.mass || 1));
 
   // Use center force (centroid translation) to avoid spherical collapse
   // caused by per-axis gravity on large graphs.
-  const centerForce = forceCenter<SimNode>(cx, cy, cz).strength(0.04);
+  const centerForce = forceCenter<SimNode>(cx, cy, cz).strength(tuning.centerStrength);
 
   const sim = forceSimulation<SimNode>(simNodes, 3)
     .force("link", linkForce as any)
     .force("charge", chargeForce as any)
     .force("center", centerForce as any)
-    .velocityDecay(0.6)
-    .alphaDecay(0.02)
+    .velocityDecay(tuning.velocityDecay)
+    .alphaDecay(tuning.alphaDecay)
     .stop();
 
   // Mass-proportional damping: heavy nodes settle faster (design invariant).
   // Base velocityDecay is high (0.6); supplemental mass damping is light.
-  const MASS_DAMPING = 0.15;
   const maxMass = Math.max(1, ...simNodes.map((n) => n.mass));
 
   // Run iterations, check for early convergence
@@ -187,7 +218,7 @@ export function simulateSubgraph(
 
     // Apply mass-proportional damping after each tick
     for (const n of simNodes) {
-      const factor = 1 - MASS_DAMPING * (n.mass / maxMass);
+      const factor = 1 - tuning.massDamping * (n.mass / maxMass);
       n.vx = (n.vx ?? 0) * factor;
       n.vy = (n.vy ?? 0) * factor;
       n.vz = (n.vz ?? 0) * factor;

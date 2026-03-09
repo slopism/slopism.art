@@ -12,6 +12,16 @@ const defaultConfig = {
   stabilityThreshold: 0.01,
 };
 
+const linkDistanceTuning = {
+  baseLinkDistance: 72,
+  minLinkDistance: 24,
+};
+
+const linkStrengthTuning = {
+  baseLinkStrength: 0.08,
+  maxLinkStrength: 1.8,
+};
+
 function dist3d(
   a: { x: number; y: number; z: number },
   b: { x: number; y: number; z: number },
@@ -100,12 +110,16 @@ describe("simulateSubgraph", () => {
   });
 
   it("shortens strong links without collapsing below a minimum distance floor", () => {
-    expect(linkDistanceForCredit(0.01, 10)).toBeGreaterThan(linkDistanceForCredit(10, 10));
-    expect(linkDistanceForCredit(10, 10)).toBe(24);
-    expect(linkDistanceForCredit(100, 10)).toBe(24);
+    expect(linkDistanceForCredit(0.01, 10, linkDistanceTuning)).toBeGreaterThan(
+      linkDistanceForCredit(10, 10, linkDistanceTuning),
+    );
+    expect(linkDistanceForCredit(10, 10, linkDistanceTuning)).toBe(24);
+    expect(linkDistanceForCredit(100, 10, linkDistanceTuning)).toBe(24);
   });
 
   it("makes affirmed links much stiffer than weak links", () => {
-    expect(linkStrengthForCredit(10, 10)).toBeGreaterThan(linkStrengthForCredit(0.01, 10) * 10);
+    expect(linkStrengthForCredit(10, 10, linkStrengthTuning)).toBeGreaterThan(
+      linkStrengthForCredit(0.01, 10, linkStrengthTuning) * 10,
+    );
   });
 });
