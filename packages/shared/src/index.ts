@@ -4,4 +4,5 @@ export {
   validatePayload,
   ValidationError,
 } from "./payloads/registry";
+export * from "./areaSelection";
 export * from "./api";

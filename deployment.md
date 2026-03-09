@@ -97,6 +97,9 @@ Stored in `/home/ec2-user/slopism/.env.prod` on the EC2 instance:
 | `CLAIM_SECRET` | Agent claim HMAC key |
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | Cloudflare Turnstile site key (baked into build) |
 | `TURNSTILE_SECRET_KEY` | Cloudflare Turnstile secret key (server-side verification) |
+| `OPENAI_API_KEY` | Layout worker area-label generation |
+| `OPENAI_LABEL_MODEL` | Optional label model override (`gpt-4.1-mini` default) |
+| `LAYOUT_AREA_LABEL_REFRESH_EVERY_OCTREE_PASSES` | How many octree rebuilds between automatic macro relabel checks |
 
 ## Database Operations
 

@@ -18,6 +18,7 @@ import {
 import {
   writeOctreeNodesWithRootLayers,
 } from "./services/octree.service.js";
+import { generateMacroAreaLabels } from "./services/area-labeling.service.js";
 import { simulateSubgraph } from "./layout/simulation.js";
 import { selectFreeNodeIds } from "./layout/free-node-selection.js";
 import { dbscan } from "./clustering/dbscan.js";
@@ -121,6 +122,7 @@ async function processDirtyNodes(): Promise<number> {
 
 /** Track the last time we ran octree maintenance */
 let lastOctreePass = new Date(0);
+let octreePassesSinceAreaLabels = 0;
 
 async function runOctreeMaintenance(): Promise<void> {
   // Trigger by amount OR time to balance cost and freshness.
@@ -195,6 +197,7 @@ async function runOctreeMaintenance(): Promise<void> {
 
   // 6. Write octree nodes to DB
   await writeOctreeNodesWithRootLayers(tree, rootLayers);
+  await refreshMacroAreaLabels();
 
   // Advance watermark to max processed timestamp.
   const maxUpdatedAt = settledNodes.reduce<Date>(
@@ -234,12 +237,29 @@ async function fastSettleAndBuildOctree(): Promise<boolean> {
   const rootLayers = buildRootTopology(tree.bounds, saneNodes, allEdges);
 
   await writeOctreeNodesWithRootLayers(tree, rootLayers);
+  await refreshMacroAreaLabels();
 
   lastOctreePass = new Date();
   console.log(
     `Octree build complete: ${allNodes.length} nodes in tree`,
   );
   return true;
+}
+
+async function refreshMacroAreaLabels(): Promise<void> {
+  if (!settings.OPENAI_API_KEY) return;
+  octreePassesSinceAreaLabels += 1;
+  if (octreePassesSinceAreaLabels < settings.AREA_LABEL_REFRESH_EVERY_OCTREE_PASSES) {
+    return;
+  }
+  const result = await generateMacroAreaLabels();
+  octreePassesSinceAreaLabels = 0;
+  if (result.skipped === "unchanged" || result.skipped === "no-key") {
+    return;
+  }
+  console.log(
+    `Area labels updated: ${result.updated}/${result.targets} macro areas`,
+  );
 }
 
 /**

@@ -143,7 +143,7 @@ export function buildRootTopology(
   const areas: RootTopologyArea[] = selectedAreas.map((area) => ({
     id: `area_${area.index}`,
     octant: area.index,
-    label: `region-${area.ix}-${area.iy}-${area.iz}`,
+    label: "",
     x: area.sumX / area.count,
     y: area.sumY / area.count,
     z: area.sumZ / area.count,

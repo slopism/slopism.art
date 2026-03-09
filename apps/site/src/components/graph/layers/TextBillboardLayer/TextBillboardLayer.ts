@@ -302,7 +302,15 @@ export class TextBillboardLayer extends GraphLayerBase {
 function trimText(text: string, maxChars: number): string {
   const compact = text.trim().replace(/\s+/g, " ");
   if (compact.length <= maxChars) return compact;
-  return `${compact.slice(0, Math.max(0, maxChars - 3))}...`;
+  const words = compact.split(" ");
+  let trimmed = "";
+  for (const word of words) {
+    const candidate = trimmed.length > 0 ? `${trimmed} ${word}` : word;
+    if (candidate.length > maxChars) break;
+    trimmed = candidate;
+  }
+  if (trimmed.length > 0) return trimmed;
+  return compact.slice(0, Math.max(0, maxChars));
 }
 
 function wrapLines(

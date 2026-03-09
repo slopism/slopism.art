@@ -114,6 +114,20 @@ export async function writeClusterAssignments(
   return clusterIdMap;
 }
 
+export async function clearClusterAssignmentsAndRows(): Promise<void> {
+  await prisma.$transaction([
+    prisma.node.updateMany({
+      where: {
+        clusterId: { not: null },
+      },
+      data: {
+        clusterId: null,
+      },
+    }),
+    prisma.cluster.deleteMany(),
+  ]);
+}
+
 /**
  * Fetch recently settled nodes (layoutUpdatedAt set within the given window).
  */
@@ -167,7 +181,14 @@ export async function countSettledNodes(since: Date): Promise<number> {
  * Fetch all positioned nodes (for full octree rebuild).
  */
 export async function fetchAllPositionedNodes(): Promise<
-  { id: string; x: number; y: number; z: number; clusterId: string | null }[]
+  {
+    id: string;
+    x: number;
+    y: number;
+    z: number;
+    clusterId: string | null;
+    clusterLabel: string | null;
+  }[]
 > {
   const rows = await prisma.node.findMany({
     where: {
@@ -181,6 +202,11 @@ export async function fetchAllPositionedNodes(): Promise<
       layoutY: true,
       layoutZ: true,
       clusterId: true,
+      cluster: {
+        select: {
+          label: true,
+        },
+      },
     },
   });
 
@@ -190,6 +216,7 @@ export async function fetchAllPositionedNodes(): Promise<
     y: r.layoutY!,
     z: r.layoutZ!,
     clusterId: r.clusterId,
+    clusterLabel: r.cluster?.label ?? null,
   }));
 }
 

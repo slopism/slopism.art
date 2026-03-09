@@ -10,6 +10,8 @@
     "layout:lab": "tsx src/layout-lab.ts",
     "layout:apply": "tsx src/apply-layout-result.ts",
     "layout:apply-replay": "tsx src/apply-replay-positions.ts",
+    "label:areas": "tsx src/label-areas.ts",
+    "label:clusters": "tsx src/label-clusters.ts",
     "layout:render": "tsx src/render-layout-canvas.ts",
     "layout:search": "tsx src/layout-search.ts",
     "layout:simulate": "tsx src/simulate-full-graph.ts",
@@ -21,6 +23,7 @@
   "dependencies": {
     "@slopism/db": "*",
     "d3-force-3d": "^3.0.6",
+    "openai": "^6.27.0",
     "zod": "^3.23.0"
   },
   "devDependencies": {

@@ -5,6 +5,7 @@ import type {
   RootTopologyPayload,
 } from "../octree/topology.js";
 import type { RootTopologyHeatPayload } from "../octree/topologyHeat.js";
+import { z } from "zod";
 
 /**
  * Write octree cells to the OctreeNode table.
@@ -89,7 +90,37 @@ type RootLayers = {
   topology: RootTopologyPayload;
   areas: RootTopologyArea[];
   topologyHeat: RootTopologyHeatPayload;
+  areaLabelMeta?: RootAreaLabelMeta | null;
 };
+
+export type RootAreaLabelMeta = {
+  signature?: string;
+  selectedIds?: string[];
+  updatedAt?: string;
+};
+
+const rootAreasSchema = z.object({
+  areas: z.array(
+    z.object({
+      id: z.string(),
+      octant: z.number(),
+      label: z.string(),
+      x: z.number(),
+      y: z.number(),
+      z: z.number(),
+      nodeCount: z.number(),
+      density: z.number(),
+    }),
+  ),
+});
+
+const rootAreaLabelMetaSchema = z.object({
+  areaLabelMeta: z.object({
+    signature: z.string().optional(),
+    selectedIds: z.array(z.string()).optional(),
+    updatedAt: z.string().optional(),
+  }).optional(),
+});
 
 /** Recursively flatten octree into rows array (mutating, avoids spread overhead). */
 function flattenTree(
@@ -114,6 +145,9 @@ function flattenTree(
       topology: rootLayers.topology,
       areas: rootLayers.areas,
       topologyHeat: rootLayers.topologyHeat,
+      ...(rootLayers.areaLabelMeta
+        ? { areaLabelMeta: rootLayers.areaLabelMeta }
+        : {}),
     }
     : {
       schemaVersion: 2,
@@ -165,12 +199,115 @@ export async function writeOctreeNodesWithRootLayers(
   root: OctreeCell,
   rootLayers: RootLayers,
 ): Promise<void> {
+  const hydratedRootLayers = await hydrateRootAreaState(rootLayers);
   const rows: OctreeNodeRow[] = [];
-  flattenTree(root, null, rows, rootLayers);
+  flattenTree(root, null, rows, hydratedRootLayers);
 
   if (rows.length === 0) return;
 
   await replaceAllOctreeRows(rows);
+}
+
+export async function readRootAreas(): Promise<RootTopologyArea[]> {
+  const root = await prisma.octreeNode.findFirst({
+    where: { level: 0 },
+    select: { data: true },
+  });
+  if (!root) return [];
+
+  const parsed = rootAreasSchema.safeParse(root.data);
+  if (!parsed.success) {
+    return [];
+  }
+  return parsed.data.areas;
+}
+
+export async function readRootAreaLabelMeta(): Promise<RootAreaLabelMeta | null> {
+  const root = await prisma.octreeNode.findFirst({
+    where: { level: 0 },
+    select: { data: true },
+  });
+  if (!root) return null;
+
+  const parsed = rootAreaLabelMetaSchema.safeParse(root.data);
+  if (!parsed.success) {
+    return null;
+  }
+  return parsed.data.areaLabelMeta ?? null;
+}
+
+export async function writeRootAreaLabels(
+  labels: Map<string, string>,
+  options?: {
+    replaceAll?: boolean;
+    meta?: RootAreaLabelMeta | null;
+  },
+): Promise<number> {
+  if (labels.size === 0 && !options?.meta) return 0;
+
+  const root = await prisma.octreeNode.findFirst({
+    where: { level: 0 },
+    select: {
+      id: true,
+      data: true,
+    },
+  });
+  if (!root || !root.data || typeof root.data !== "object" || Array.isArray(root.data)) {
+    return 0;
+  }
+
+  const parsed = rootAreasSchema.safeParse(root.data);
+  if (!parsed.success) {
+    return 0;
+  }
+
+  const currentData = root.data as Record<string, unknown>;
+  const areas = parsed.data.areas.map((area) => ({
+    ...area,
+    label: labels.has(area.id)
+      ? labels.get(area.id) ?? ""
+      : (options?.replaceAll ? "" : area.label),
+  }));
+
+  await prisma.octreeNode.update({
+    where: { id: root.id },
+    data: {
+      data: {
+        ...currentData,
+        areas,
+        ...(options?.meta ? { areaLabelMeta: options.meta } : {}),
+      },
+    },
+  });
+
+  return labels.size;
+}
+
+async function hydrateRootAreaState(rootLayers: RootLayers): Promise<RootLayers> {
+  const root = await prisma.octreeNode.findFirst({
+    where: { level: 0 },
+    select: { data: true },
+  });
+  if (!root) return rootLayers;
+
+  const parsedAreas = rootAreasSchema.safeParse(root.data);
+  const parsedMeta = rootAreaLabelMetaSchema.safeParse(root.data);
+  const existingLabels = new Map(
+    parsedAreas.success
+      ? parsedAreas.data.areas
+          .filter((area) => area.label.trim().length > 0)
+          .map((area) => [area.id, area.label] as const)
+      : [],
+  );
+
+  return {
+    ...rootLayers,
+    areas: rootLayers.areas.map((area) => ({
+      ...area,
+      label: existingLabels.get(area.id) ?? area.label,
+    })),
+    areaLabelMeta: rootLayers.areaLabelMeta ?? (parsedMeta.success ? parsedMeta.data.areaLabelMeta ?? null : null),
+  };
 }
 
 function assertUniqueRowIds(rows: OctreeNodeRow[]): void {

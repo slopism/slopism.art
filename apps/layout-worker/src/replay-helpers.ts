@@ -9,6 +9,7 @@ import {
   fetchAllPositionedEdges,
 } from "./services/cluster.service.js";
 import { writeOctreeNodesWithRootLayers } from "./services/octree.service.js";
+import { generateMacroAreaLabels } from "./services/area-labeling.service.js";
 import { simulateSubgraph } from "./layout/simulation.js";
 import { selectFreeNodeIds } from "./layout/free-node-selection.js";
 import { buildOctree } from "./octree/build.js";
@@ -144,5 +145,8 @@ export async function rebuildOctreeFromCurrentPositions(): Promise<number> {
   propagateSummaries(tree);
   const rootLayers = buildRootTopology(tree.bounds, saneNodes, allEdges);
   await writeOctreeNodesWithRootLayers(tree, rootLayers);
+  if (settings.OPENAI_API_KEY) {
+    await generateMacroAreaLabels();
+  }
   return saneNodes.length;
 }

@@ -2,6 +2,8 @@ import { z } from "zod";
 
 const envSchema = z.object({
   DATABASE_URL: z.string().url(),
+  OPENAI_API_KEY: z.string().min(1).optional(),
+  OPENAI_LABEL_MODEL: z.string().default("gpt-4.1-mini"),
   POLL_INTERVAL_MS: z.coerce.number().default(5000),
   DIRTY_BATCH_SIZE: z.coerce.number().int().positive().default(25),
   SPATIAL_NEIGHBOR_LIMIT: z.coerce.number().int().min(0).default(12),
@@ -11,6 +13,7 @@ const envSchema = z.object({
   MIN_SETTLED_FOR_OCTREE: z.coerce.number().int().positive().default(200),
   MAX_OCTREE_DELAY_MS: z.coerce.number().int().positive().default(60_000),
   SETTLED_FETCH_LIMIT: z.coerce.number().int().positive().default(5000),
+  AREA_LABEL_REFRESH_EVERY_OCTREE_PASSES: z.coerce.number().int().positive().default(3),
   BASE_MASS: z.coerce.number().default(1.0),
   SIMULATION_ITERATIONS: z.coerce.number().default(100),
   STABILITY_THRESHOLD: z.coerce.number().default(0.01),
