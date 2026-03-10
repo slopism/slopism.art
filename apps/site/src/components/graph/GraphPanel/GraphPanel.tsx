@@ -226,6 +226,7 @@ export function GraphPanel({
   const { data: chainSubstitutions } = useChainSubstitutions(overlayNodeIds, swapHopDepth);
   const [octreeAreas, setOctreeAreas] = useState<GraphAreaLabel[]>([]);
   const [positionsReady, setPositionsReady] = useState(false);
+  const [rendererReadyVersion, setRendererReadyVersion] = useState(0);
   const [focusIds, setFocusIds] = useState<string[]>([]);
   const [telemetry, setTelemetry] = useState<GraphTelemetry | null>(null);
   const [chainTelemetry, setChainTelemetry] = useState<ChainNodeTelemetry[]>([]);
@@ -722,7 +723,7 @@ export function GraphPanel({
 
   useEffect(() => {
     const renderer = rendererRef.current;
-    if (!renderer || !root) return;
+    if (!renderer || !root || rendererReadyVersion === 0) return;
 
     cellCacheRef.current.set(root.id, root);
     sectionEdgeKeyRef.current = "";
@@ -762,7 +763,7 @@ export function GraphPanel({
         traversalTimerRef.current = null;
       }
     };
-  }, [root, runTraversal, pushPositionsToRenderer, rebuildAnchorPositions, rebuildPersistentPositions, loadChildren, updateAreaLayers]);
+  }, [rendererReadyVersion, root, runTraversal, pushPositionsToRenderer, rebuildAnchorPositions, rebuildPersistentPositions, loadChildren, updateAreaLayers]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -771,6 +772,8 @@ export function GraphPanel({
     const renderer = new GraphRenderer(container);
     rendererRef.current = renderer;
     renderer.init();
+    renderer.setFocusWindow(focusWindow);
+    setRendererReadyVersion((current) => current + 1);
     const persistedLayerVisibility = readLayerVisibility(DEFAULT_LAYER_VISIBILITY);
     const initialVisibility = (
       persistedLayerVisibility.areaLabelsMacro || persistedLayerVisibility.areaLabelsMicro
@@ -800,11 +803,39 @@ export function GraphPanel({
       renderer.resize(container.clientWidth, container.clientHeight);
       traversalRef.current?.updateScreen(container.clientHeight, 60);
     };
+    const resumeRenderer = () => {
+      window.requestAnimationFrame(() => {
+        handleResize();
+        lastCamRef.current = { x: 0, y: 0, z: 0 };
+        runTraversal();
+        pushPositionsToRenderer();
+        renderer.resume();
+      });
+    };
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "hidden") {
+        renderer.pause();
+        return;
+      }
+      resumeRenderer();
+    };
+    const handlePageHide = () => {
+      renderer.pause();
+    };
+    const handlePageShow = () => {
+      resumeRenderer();
+    };
 
     window.addEventListener("resize", handleResize);
+    window.addEventListener("pagehide", handlePageHide);
+    window.addEventListener("pageshow", handlePageShow);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
 
     return () => {
       window.removeEventListener("resize", handleResize);
+      window.removeEventListener("pagehide", handlePageHide);
+      window.removeEventListener("pageshow", handlePageShow);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
       if (traversalTimerRef.current) {
         clearInterval(traversalTimerRef.current);
         traversalTimerRef.current = null;
@@ -834,7 +865,7 @@ export function GraphPanel({
       }
       preferencesHydratedRef.current = false;
     };
-  }, [applyLayerControlValues, updateAreaLayers]);
+  }, [applyLayerControlValues, pushPositionsToRenderer, runTraversal, updateAreaLayers]);
 
   useEffect(() => {
     layerVisibilityRef.current = layerVisibility;
@@ -874,9 +905,10 @@ export function GraphPanel({
 
   useEffect(() => {
     const renderer = rendererRef.current;
-    if (!renderer) return;
+    if (!renderer || rendererReadyVersion === 0) return;
     renderer.setFocusWindow(focusWindow);
-  }, [focusWindow]);
+    renderer.refitChainFocus();
+  }, [focusWindow, rendererReadyVersion]);
 
   useEffect(() => {
     const renderer = rendererRef.current;

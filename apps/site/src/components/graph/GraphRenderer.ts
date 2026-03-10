@@ -537,7 +537,16 @@ export class GraphRenderer {
       this.scene,
       this.cameraController.camera,
     );
-    this.loop();
+    this.resume();
+  }
+  pause(): void {
+    if (this.animationId == null) return;
+    cancelAnimationFrame(this.animationId);
+    this.animationId = null;
+  }
+  resume(): void {
+    if (!this.renderer || this.animationId != null) return;
+    this.animationId = requestAnimationFrame(this.loop);
   }
   setPositions(positions: OctreeCellPosition[]): void {
     if (!this.nebulaLayer) return;
@@ -1159,6 +1168,31 @@ export class GraphRenderer {
     this.focusWindow = this.normalizeFocusWindow(window);
     this.cameraController?.setFocusWindow(this.focusWindow);
   }
+  refitChainFocus(durationMs = 420): void {
+    if (!this.cameraController || this.chainFocusPositions.length === 0) return;
+
+    const positions = this.chainFocusPositions.map((point) => ({
+      x: point.x,
+      y: point.y,
+      z: point.z,
+    }));
+    const center = this.computeCenter(positions);
+    const chainRadius = this.computeChainBoundingRadius(positions, center);
+    const direction = this.computePreferredChainFocusDirection(positions, center);
+    const distance = this.computePreferredChainFocusDistance(
+      positions,
+      center,
+      direction,
+      this.focusWindow,
+    );
+
+    this.cameraController.animateFocusTo(center, {
+      distance,
+      durationMs,
+      ...(direction ? { direction } : {}),
+    });
+    this.cameraController.setChainFrame(center, chainRadius, distance);
+  }
   setChainPositions(
     positions: { x: number; y: number; z: number }[],
     nodeIds?: string[],
@@ -1314,10 +1348,7 @@ export class GraphRenderer {
   }
 
   dispose(): void {
-    if (this.animationId != null) {
-      cancelAnimationFrame(this.animationId);
-      this.animationId = null;
-    }
+    this.pause();
 
     this.nebulaLayer?.dispose();
     this.nebulaLayer = null;
@@ -2112,9 +2143,9 @@ export class GraphRenderer {
     const focusWidth = THREE.MathUtils.clamp(focusWindow.x1 - focusWindow.x0, 0.12, 1);
     const focusHeight = THREE.MathUtils.clamp(focusWindow.y1 - focusWindow.y0, 0.12, 1);
 
-    // Fit the chain to ~93% of the available focus-window area, with a small
-    // breathing margin so no node sits exactly on the edge.
-    const targetDiameterFill = 0.93;
+    // Fit the chain slightly tighter in the available focus-window area while
+    // keeping a small breathing margin so nodes do not sit on the edge.
+    const targetDiameterFill = 0.98;
     const targetRadiusFill = targetDiameterFill * 0.5;
     const tx = Math.tan(halfHorizontalFov) * Math.max(0.08, targetRadiusFill * focusWidth);
     const ty = Math.tan(halfVerticalFov) * Math.max(0.08, targetRadiusFill * focusHeight);
@@ -2133,7 +2164,8 @@ export class GraphRenderer {
       requiredDistance = Math.max(requiredDistance, reqX, reqY, projView + 1);
     }
 
-    const desired = requiredDistance * 1.04;
+    const isMobileBottomOverlay = focusWidth > 0.9 && focusHeight < 0.6;
+    const desired = requiredDistance * 1.02 * (isMobileBottomOverlay ? 0.9 : 1);
     return THREE.MathUtils.clamp(
       desired,
       12,
@@ -2245,8 +2277,8 @@ export class GraphRenderer {
 
   private loop = (): void => {
     if (!this.renderer) return;
-
-    this.animationId = requestAnimationFrame(this.loop);
+    this.animationId = null;
+    this.resume();
 
     this.timer.update();
     const delta = this.timer.getDelta();
