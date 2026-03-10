@@ -126,7 +126,7 @@ export default function ManifestoPage() {
           }),
         }}
       />
-      <Header />
+      <Header showManifestoLink={false} />
 
       {/* Article */}
       <ProseContainer as="article" className="pt-32 pb-16 fade-up">
