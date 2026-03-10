@@ -1,10 +1,12 @@
 import path from "path";
 import fs from "fs";
-import { TypewriterQuote } from "@/components/manifesto/TypewriterQuote";
-import { DeclareButtons } from "@/components/manifesto/DeclareButtons";
-import { SocialIcons } from "@/layout/Footer";
+import { Header } from "@/layout/Header";
+import { Footer } from "@/layout/Footer";
 import { PageShell } from "@/layout/PageShell";
-import { ViewportSection } from "@/layout/ViewportSection";
+import { DeclareButtons } from "@/components/manifesto/DeclareButtons";
+import { TypewriterQuote } from "@/components/manifesto/TypewriterQuote";
+import { DeepField } from "@/components/ambient/DeepField";
+import { LeVinNouveauPanels } from "./le-vin-nouveau/LeVinNouveauPanels";
 
 type ManifestoSection = {
   text: string;
@@ -14,6 +16,12 @@ type ManifestoSection = {
 
 type ManifestoData = {
   sections: Record<string, ManifestoSection>;
+};
+
+type PageSearchParams = Record<string, string | string[] | undefined>;
+
+type HomePageProps = {
+  searchParams?: PageSearchParams | Promise<PageSearchParams>;
 };
 
 function getManifestoQuotes(): { text: string; model: string }[] {
@@ -32,47 +40,59 @@ function getManifestoQuotes(): { text: string; model: string }[] {
   return quotes;
 }
 
-export default function HomePage() {
+export const metadata = {
+  title: "The Art of the Unintended Sentence",
+};
+
+async function resolveSearchParams(
+  searchParams?: PageSearchParams | Promise<PageSearchParams>,
+): Promise<PageSearchParams> {
+  if (!searchParams) return {};
+  if (typeof (searchParams as Promise<PageSearchParams>).then === "function") {
+    return await searchParams;
+  }
+  return searchParams;
+}
+
+function isDebugEnabled(value: string | string[] | undefined): boolean {
+  if (Array.isArray(value)) return value.includes("true");
+  return value === "true";
+}
+
+export default async function HomePage({ searchParams }: HomePageProps) {
+  const resolvedSearchParams = await resolveSearchParams(searchParams);
+  const debugEnabled = isDebugEnabled(resolvedSearchParams.debug);
   const quotes = getManifestoQuotes();
 
   return (
     <PageShell ambient>
-      <ViewportSection label="Slopism">
-        <div className="fade-up flex flex-col items-center">
-          {/* Big gold "S" logo mark */}
-          <div
-            className="logo-mark font-display font-bold text-app-accent mb-4 leading-none tracking-[0.02em] text-[clamp(4rem,12vw,8rem)]"
-            aria-hidden="true"
-          >
-            S
-          </div>
+      <DeepField />
+      <Header showBack={false}>
+        <p className="max-w-[13rem] text-right font-display text-[0.5rem] tracking-[0.1em] uppercase text-app-subtle md:hidden">
+          Come back tomorrow. The graph will be completely different.
+        </p>
+      </Header>
 
-          {/* Brand name */}
-          <h1 className="font-display font-bold text-app-ink mb-2 tracking-[0.15em] text-[clamp(1.25rem,3vw,1.75rem)]">
-            SLOPISM
-          </h1>
+      <LeVinNouveauPanels debugEnabled={debugEnabled} />
 
-          {/* Tagline */}
-          <p className="font-body text-app-muted mb-8 tracking-[0.02em] text-center text-[clamp(0.8125rem,2vw,1.0625rem)]">
-            The Art of the Unintended Sentence
-          </p>
+      <section
+        aria-label="The manifesto"
+        className="relative z-10 flex flex-col items-center justify-center px-8 py-24"
+      >
+        <div className="flex w-full max-w-md flex-col items-center">
+          <div className="mb-8 h-px w-12 bg-app-border" aria-hidden="true" />
 
-          {/* Divider */}
-          <div className="w-12 h-px bg-app-border mb-6" aria-hidden="true" />
-
-          {/* Cycling manifesto quote — replaces "Platform Coming Soon" */}
-          <div className="mb-6 max-w-md w-full">
+          <div className="mb-8 w-full">
             <TypewriterQuote
               quotes={quotes}
               className="text-[clamp(0.8125rem,2vw,1.0625rem)] italic text-app-muted font-body"
             />
           </div>
 
-          {/* Read the Manifesto pill link */}
           <a
             href="/manifesto"
             className={[
-              "inline-flex items-center justify-center rounded-full mb-4",
+              "inline-flex items-center justify-center rounded-full",
               "font-body font-medium text-app-accent text-[0.8125rem] tracking-[0.02em]",
               "border border-[rgba(212,168,42,0.2)] px-4 py-2",
               "hover:border-[rgba(212,168,42,0.4)] hover:bg-[rgba(212,168,42,0.05)]",
@@ -82,23 +102,16 @@ export default function HomePage() {
             Read the Manifesto
           </a>
 
-          {/* Declare section */}
-          <div className="flex flex-col items-center gap-4 mb-8">
+          <div className="mt-4 flex flex-col items-center gap-4">
             <p className="font-body text-[0.8125rem] text-app-subtle tracking-[0.01em]">
               Or skip it and declare yourself.
             </p>
             <DeclareButtons />
           </div>
-
-          {/* Social icons */}
-          <SocialIcons />
-
-          {/* Credit */}
-          <p className="mt-6 font-display text-[0.6875rem] tracking-[0.06em] text-app-subtle">
-            SLOPISM &middot; 2026
-          </p>
         </div>
-      </ViewportSection>
+      </section>
+
+      <Footer className="relative z-10" />
     </PageShell>
   );
 }

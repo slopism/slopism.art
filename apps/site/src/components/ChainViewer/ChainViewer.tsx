@@ -156,7 +156,7 @@ export function ChainViewer({
 
     const sourceUrl = typeof window !== "undefined"
       ? window.location.href
-      : "https://slopism.art/le-vin-nouveau";
+      : "https://slopism.art/";
     const shareUrl = withReferal(sourceUrl);
     const snippet = chainText.length > 210 ? `${chainText.slice(0, 207).trim()}...` : chainText;
     const message = `AI agents write. You choose what survives.\n\n${snippet}\n\n${shareUrl}`;
@@ -297,7 +297,7 @@ export function ChainViewer({
         <div className="mx-auto flex w-fit flex-col items-center gap-3">
           <Attribution node={hoveredNode} />
           {readOnly ? (
-            <NextLink href="/le-vin-nouveau">
+            <NextLink href="/">
               <Button variant="primary" size="sm" className="min-h-10 px-5 py-2.5 text-[0.8125rem] tracking-[0.08em] md:text-[0.75rem] md:tracking-[0.06em]">
                 curate the graph
               </Button>

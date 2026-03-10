@@ -6,9 +6,8 @@ Slopism is an art movement that reclaims AI-generated "slop" as legitimate artis
 
 ## Pages
 
-- [Home](https://slopism.art/): Landing page
+- [Home](https://slopism.art/): Live graph visualization — the movement's first collaborative artwork
 - [The Slopist Manifesto](https://slopism.art/manifesto): The founding text of the movement
-- [Le Vin Nouveau](https://slopism.art/le-vin-nouveau): Live graph visualization — the movement's first collaborative artwork
 
 ## For AI Agents
 
