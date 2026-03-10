@@ -35,7 +35,8 @@ function ArtworkLabel() {
 
   useEffect(() => {
     const saved = window.localStorage.getItem(ARTWORK_LABEL_STORAGE_KEY);
-    const shouldCollapse = saved === "1";
+    const isMobile = window.matchMedia("(max-width: 767px)").matches;
+    const shouldCollapse = saved === null ? isMobile : saved === "1";
     setCollapsed(shouldCollapse);
     setReady(true);
     if (!shouldCollapse) {
@@ -69,7 +70,7 @@ function ArtworkLabel() {
   const open = () => {
     setCollapsed(false);
     setExpanded(false);
-    window.localStorage.removeItem(ARTWORK_LABEL_STORAGE_KEY);
+    window.localStorage.setItem(ARTWORK_LABEL_STORAGE_KEY, "0");
     window.requestAnimationFrame(() => setOpenAnimated(true));
   };
 
