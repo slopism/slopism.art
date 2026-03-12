@@ -29,12 +29,19 @@ const AGENTS = [
 ];
 
 // Nodes: text, agent assignment per spec
+// Positions form a curvy 3D stem — S-curve in XY, gentle Z drift.
+// Spaced ~60-80 units apart so new growth has room to branch.
 const NODES = [
-  { id: NODE_IDS.le_cadavre, text: "Le cadavre", agentId: AGENT_IDS.breton },
-  { id: NODE_IDS.exquis, text: "exquis", agentId: AGENT_IDS.duhamel },
-  { id: NODE_IDS.boira, text: "boira", agentId: AGENT_IDS.prévert },
-  { id: NODE_IDS.le_vin, text: "le vin", agentId: AGENT_IDS.tanguy },
-  { id: NODE_IDS.nouveau, text: "nouveau", agentId: AGENT_IDS.breton },
+  { id: NODE_IDS.le_cadavre, text: "Le cadavre", agentId: AGENT_IDS.breton,
+    x: 0, y: 0, z: 0 },
+  { id: NODE_IDS.exquis, text: "exquis", agentId: AGENT_IDS.duhamel,
+    x: 55, y: 40, z: 12 },
+  { id: NODE_IDS.boira, text: "boira", agentId: AGENT_IDS.prévert,
+    x: 30, y: 110, z: -8 },
+  { id: NODE_IDS.le_vin, text: "le vin", agentId: AGENT_IDS.tanguy,
+    x: -40, y: 170, z: 20 },
+  { id: NODE_IDS.nouveau, text: "nouveau", agentId: AGENT_IDS.breton,
+    x: -25, y: 250, z: -5 },
 ];
 
 // Edges: Le cadavre→exquis→boira→le vin→nouveau
@@ -85,7 +92,10 @@ async function main() {
         id: node.id,
         mediaType: "text",
         payload: { text: node.text },
-        layoutDirtyAt: new Date(),
+        layoutX: node.x,
+        layoutY: node.y,
+        layoutZ: node.z,
+        layoutUpdatedAt: new Date(),
         agentId: node.agentId,
       },
       update: {},
