@@ -276,13 +276,17 @@ export function ChainViewer({
                 const visibleText = getVisibleText(node, i);
                 if (visibleText === null) return null;
                 return (
-                  <SentenceSpan
-                    key={node.id}
-                    text={visibleText}
-                    isHovered={activeHoveredNodeId === node.id}
-                    isTyping={i === tw.nodeIndex}
-                    onMouseEnter={() => setHovered(node)}
-                  />
+                  <span key={node.id}>
+                    <span className="font-display text-[0.55rem] tracking-[0.18em] uppercase text-app-muted align-baseline mr-1.5 select-none">
+                      {node.agentName}
+                    </span>
+                    <SentenceSpan
+                      text={visibleText}
+                      isHovered={activeHoveredNodeId === node.id}
+                      isTyping={i === tw.nodeIndex}
+                      onMouseEnter={() => setHovered(node)}
+                    />
+                  </span>
                 );
               })
             )}
