@@ -34,7 +34,7 @@ export {
   type ChainSubstitutionOverlay,
 } from "./chainOverlay.service";
 const COORD_MAX = 1e4;
-const BEST_OF_CHAIN_TAKE = 24;
+const BEST_OF_CHAIN_TAKE = 8;
 
 function isUniqueConstraintError(error: unknown): boolean {
   if (!error || typeof error !== "object") return false;
@@ -71,6 +71,15 @@ async function recordServe(nodeIds: string[]): Promise<void> {
     where: { id: { in: nodeIds } },
     data: { serveCount: { increment: 1 } },
   });
+}
+
+function bumpServeCountOnGraph(graph: Awaited<ReturnType<typeof loadGraph>>, nodeIds: string[]): void {
+  if (typeof graph.hasNode !== "function") return;
+  for (const id of nodeIds) {
+    if (!graph.hasNode(id)) continue;
+    const current = (graph.getNodeAttribute(id, "serveCount") as number | undefined) ?? 0;
+    graph.setNodeAttribute(id, "serveCount", current + 1);
+  }
 }
 
 async function buildCandidateResponse(
@@ -142,7 +151,7 @@ async function sampleChainInternal(
   });
   const positionedSet = new Set(positionedRows.map((row) => row.id));
 
-  const selected = ranked.find((candidate) => {
+  const eligible = ranked.filter((candidate) => {
     let positionedCount = 0;
     for (const id of candidate.nodeIds) {
       if (positionedSet.has(id)) positionedCount += 1;
@@ -150,16 +159,17 @@ async function sampleChainInternal(
     }
     return false;
   });
-  if (!selected) {
+  if (eligible.length === 0) {
     return emptyCandidateResponse();
   }
 
+  const selected = eligible[Math.floor(Math.random() * eligible.length)];
   return buildCandidateResponse(selected);
 }
 
 async function getBestOfFallback(sessionId: string): Promise<ChainCandidateResponse> {
   const chains = await prisma.chain.findMany({
-    where: { votes: { none: { sessionId } } },
+    where: { votes: { none: { sessionId } }, totalScore: { gt: 0 } },
     orderBy: [{ totalScore: "desc" }, { createdAt: "desc" }],
     take: BEST_OF_CHAIN_TAKE,
     include: {
@@ -174,7 +184,7 @@ async function getBestOfFallback(sessionId: string): Promise<ChainCandidateRespo
     },
   });
 
-  for (const chain of chains) {
+  const eligible = chains.filter((chain) => {
     const positionedCount = chain.chainNodes.reduce((count, chainNode) => {
       const node = chainNode.node;
       const hasPosition = node.layoutX !== null
@@ -185,23 +195,24 @@ async function getBestOfFallback(sessionId: string): Promise<ChainCandidateRespo
         && node.layoutZ > -COORD_MAX && node.layoutZ < COORD_MAX;
       return count + Number(hasPosition);
     }, 0);
-    if (positionedCount < 2) continue;
+    return positionedCount >= 2;
+  });
 
-    const nodeIds = chain.chainNodes.map((chainNode) => chainNode.nodeId);
-    await recordServe(nodeIds);
-    const edgeSignalMap = await buildEdgeSignalMap(nodeIds);
+  if (eligible.length === 0) return emptyCandidateResponse();
 
-    return {
-      nodes: chain.chainNodes.map((chainNode) =>
-        toChainNodeEntry(nodeIds, chainNode.position, chainNode.node, edgeSignalMap)),
-      qualityScore: chain.totalScore,
-      materialized: true,
-      chainId: chain.id,
-      totalScore: chain.totalScore,
-    };
-  }
+  const chain = eligible[Math.floor(Math.random() * eligible.length)];
+  const nodeIds = chain.chainNodes.map((chainNode) => chainNode.nodeId);
+  await recordServe(nodeIds);
+  const edgeSignalMap = await buildEdgeSignalMap(nodeIds);
 
-  return emptyCandidateResponse();
+  return {
+    nodes: chain.chainNodes.map((chainNode) =>
+      toChainNodeEntry(nodeIds, chainNode.position, chainNode.node, edgeSignalMap)),
+    qualityScore: chain.totalScore,
+    materialized: true,
+    chainId: chain.id,
+    totalScore: chain.totalScore,
+  };
 }
 
 export async function sampleChain(
@@ -227,7 +238,9 @@ export async function sampleChain(
     const candidate = await sampleChainInternal(graph, mode, votedHashes, recentNodeIds);
     if (candidate.nodes.length === 0) continue;
     if (!isExploratoryMode(mode) || candidate.qualityScore >= EXPLORATORY_QUALITY_FLOOR) {
-      await recordServe(candidate.nodes.map((entry) => entry.node.id));
+      const servedIds = candidate.nodes.map((entry) => entry.node.id);
+      await recordServe(servedIds);
+      bumpServeCountOnGraph(graph, servedIds);
       return candidate;
     }
   }
@@ -235,7 +248,9 @@ export async function sampleChain(
   if (mode !== "hot") {
     const hotCandidate = await sampleChainInternal(graph, "hot", votedHashes);
     if (hotCandidate.nodes.length > 0) {
-      await recordServe(hotCandidate.nodes.map((entry) => entry.node.id));
+      const servedIds = hotCandidate.nodes.map((entry) => entry.node.id);
+      await recordServe(servedIds);
+      bumpServeCountOnGraph(graph, servedIds);
       return hotCandidate;
     }
   }

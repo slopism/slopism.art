@@ -46,7 +46,7 @@ describe("GET /api/v1/graph/sample", () => {
     const res = await GET(makeRequest("/api/v1/graph/sample"));
 
     expect(res.status).toBe(200);
-    expect(mockSampleChain).toHaveBeenCalledWith("hot", "session-1");
+    expect(mockSampleChain).toHaveBeenCalledWith("new", "session-1");
     expect(mockSetFeedCursor).toHaveBeenCalledWith(1);
   });
 

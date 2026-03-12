@@ -29,7 +29,7 @@ export async function getFeedCursor(): Promise<number> {
   const parsed = Number(existing);
 
   if (!Number.isInteger(parsed) || parsed < 0) {
-    return 0;
+    return Math.floor(Math.random() * 4);
   }
 
   return parsed;

@@ -5,7 +5,7 @@ import { sampleQuerySchema } from "@slopism/shared";
 import { sampleChain } from "@/services/chain.service";
 import { getFeedCursor, getOrCreateSessionId, setFeedCursor } from "@/lib/session";
 
-const FEED_ROTATION: FeedMode[] = ["hot", "new", "hot", "random"];
+const FEED_ROTATION: FeedMode[] = ["new", "random", "new", "hot"];
 
 export async function GET(request: NextRequest) {
   const params = Object.fromEntries(request.nextUrl.searchParams);

@@ -18,7 +18,7 @@ export const DEFAULT_SCORING_CONFIG: ScoringConfig = {
 /** Cached graph to avoid reloading from DB on every sample request. */
 let cachedGraph: Graph | null = null;
 let cacheTimestamp = 0;
-const CACHE_TTL_MS = 5 * 60_000; // 5 minutes
+const CACHE_TTL_MS = 90_000; // 90 seconds
 
 export async function loadGraph(): Promise<Graph> {
   const now = Date.now();

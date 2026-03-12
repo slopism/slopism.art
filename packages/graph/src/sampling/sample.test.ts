@@ -90,7 +90,7 @@ describe("sampleCandidates", () => {
     expect(candidates).toEqual([]);
   });
 
-  it("new mode anchors on recent start nodes instead of hot starts", () => {
+  it("new mode falls back to non-dead-end nodes when recents have no outgoing edges", () => {
     const graph = buildGraph(threeNodeChain.nodes, threeNodeChain.edges);
     const candidates = sampleCandidates(graph, defaultConfig, {
       mode: "new",
@@ -98,7 +98,11 @@ describe("sampleCandidates", () => {
       candidateCount: 5,
     });
 
-    expect(candidates).toEqual([]);
+    // "c" has outDegree 0, so newStartNode skips it and falls back to random non-dead-end
+    expect(candidates.length).toBeGreaterThan(0);
+    for (const c of candidates) {
+      expect(c.nodeIds[0]).not.toBe("c");
+    }
   });
 
   it("new mode remains quality-ranked among fresh chains", () => {
