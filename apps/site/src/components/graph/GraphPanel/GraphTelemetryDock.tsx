@@ -37,6 +37,7 @@ type GraphTelemetryDockProps = {
     value: LayerControlValue,
   ) => void;
   onResetPanel: (panelId: string) => void;
+  onClose: () => void;
 };
 
 function toDegrees(rad: number): number {
@@ -67,6 +68,7 @@ export function GraphTelemetryDock({
   onToggleLayer,
   onLayerControlChange,
   onResetPanel,
+  onClose,
 }: GraphTelemetryDockProps) {
   const [copied, setCopied] = useState(false);
 
@@ -106,16 +108,22 @@ export function GraphTelemetryDock({
     ?? activeTab;
 
   return (
-    <div className="pointer-events-none absolute top-3 left-3 z-20">
-      <div className="pointer-events-auto rounded-2xl border border-app-border/70 bg-app-elevated/70 px-3 py-2 text-[10px] text-app-muted backdrop-blur-sm">
-        <div className="mb-1 font-mono tracking-[0.2em] uppercase text-app-subtle">
-          Graph View
+    <div className="pointer-events-none absolute inset-x-3 top-3 z-[60] md:inset-x-auto md:left-3 md:z-20">
+      <div className="pointer-events-auto max-h-[70svh] overflow-y-auto rounded-2xl border border-app-border/70 bg-app-elevated/95 px-3 py-2 text-[10px] text-app-muted backdrop-blur-sm md:bg-app-elevated/70">
+        <div className="mb-1 flex items-center justify-between gap-2">
+          <span className="font-mono tracking-[0.2em] uppercase text-app-subtle">
+            Graph View
+          </span>
+          <button
+            type="button"
+            onClick={onClose}
+            className="shrink-0 cursor-pointer rounded-full border border-app-border px-2 py-0.5 font-display text-[9px] tracking-[0.14em] uppercase text-app-muted transition-colors hover:border-app-accent-dim hover:text-app-ink"
+          >
+            close
+          </button>
         </div>
         <div className="max-w-[340px] space-y-0.5 font-mono leading-tight">
-          <div className="pb-1 text-[9px] uppercase tracking-[0.1em] text-app-subtle">
-            View
-          </div>
-          <div className="text-app-ink">chain: {chainId}</div>
+          {/* <div className="text-app-ink">chain: {chainId}</div> */}
           <div className="text-app-ink">nodes: {chainNodeCount}</div>
           <div className="text-app-ink">
             zoom: {telemetry ? format(telemetry.zoomLevel, 3) : "-"}
@@ -152,7 +160,7 @@ export function GraphTelemetryDock({
           <div className="mt-2 border-t border-app-border/70 pt-2 text-[9px] uppercase tracking-[0.1em] text-app-subtle">
             Layers
           </div>
-          <div className="mb-1 flex flex-wrap gap-1.5">
+          <div className="mb-4 flex flex-wrap gap-1.5">
             {tabs.map((tab) => (
               <button
                 key={tab.id}
@@ -197,13 +205,13 @@ export function GraphTelemetryDock({
             <div className="pt-1 text-app-subtle">no controls for this layer yet</div>
           )}
         </div>
-        <button
+        {/* <button
           type="button"
           onClick={copySnapshot}
           className="mt-2 w-full rounded-full border border-app-border bg-app-bg/80 px-2 py-1 font-mono text-[10px] tracking-[0.12em] text-app-ink uppercase transition-colors hover:bg-app-bg"
         >
           {copied ? "copied" : "copy token"}
-        </button>
+        </button> */}
       </div>
     </div>
   );

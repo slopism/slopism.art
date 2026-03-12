@@ -7,10 +7,6 @@ import type { GraphFocusWindow } from "@/components/graph/GraphRenderer";
 import { withReferal } from "@/lib/links";
 import { computeFocusWindow, FULL_FOCUS_WINDOW, windowsMatch } from "./focusWindow";
 
-type LeVinNouveauPanelsProps = {
-  debugEnabled: boolean;
-};
-
 type ChainHoverContextValue = {
   hoveredChainNodeId: string | null;
   setHoveredChainNodeId: (nodeId: string | null) => void;
@@ -239,13 +235,12 @@ function ArtworkLabel() {
 }
 
 function GraphPane(
-  { debugEnabled, focusWindow }: { debugEnabled: boolean; focusWindow: GraphFocusWindow },
+  { focusWindow }: { focusWindow: GraphFocusWindow },
 ) {
   const { hoveredChainNodeId, setHoveredChainNodeId } = useChainHoverContext();
   return (
     <div className="relative h-full w-full">
       <GraphPanel
-        showDebugDock={debugEnabled}
         hoveredChainNodeId={hoveredChainNodeId}
         onHoveredChainNodeChange={setHoveredChainNodeId}
         focusWindow={focusWindow}
@@ -273,7 +268,7 @@ function ChainPane() {
   );
 }
 
-export function LeVinNouveauPanels({ debugEnabled }: LeVinNouveauPanelsProps) {
+export function LeVinNouveauPanels() {
   const viewportRef = useRef<HTMLDivElement>(null);
   const chainPaneRef = useRef<HTMLDivElement>(null);
   const [hoveredChainNodeId, setHoveredChainNodeId] = useState<string | null>(null);
@@ -326,7 +321,7 @@ export function LeVinNouveauPanels({ debugEnabled }: LeVinNouveauPanelsProps) {
         className="relative z-10 mt-[3.75rem] h-[calc(100svh-3.75rem)] w-full overflow-hidden"
       >
         <div className="absolute inset-0">
-          <GraphPane debugEnabled={debugEnabled} focusWindow={focusWindow} />
+          <GraphPane focusWindow={focusWindow} />
         </div>
         <div className="pointer-events-none absolute inset-0 z-40">
           <aside

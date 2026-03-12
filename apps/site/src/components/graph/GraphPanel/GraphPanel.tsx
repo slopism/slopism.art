@@ -173,18 +173,17 @@ function buildMacroAreaEntries(areas: GraphAreaLabel[]): Array<{
 }
 
 type GraphPanelProps = {
-  showDebugDock?: boolean;
   hoveredChainNodeId?: string | null;
   onHoveredChainNodeChange?: (nodeId: string | null) => void;
   focusWindow?: GraphFocusWindow | null;
 };
 
 export function GraphPanel({
-  showDebugDock = true,
   hoveredChainNodeId = null,
   onHoveredChainNodeChange,
   focusWindow = null,
 }: GraphPanelProps) {
+  const [dockOpen, setDockOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const rendererRef = useRef<GraphRenderer | null>(null);
   const cellCacheRef = useRef<Map<string, OctreeCell>>(new Map());
@@ -1033,7 +1032,7 @@ export function GraphPanel({
       aria-label="Graph visualization"
     >
       <div ref={containerRef} className="w-full h-full" />
-      {showDebugDock ? (
+      {dockOpen ? (
         <GraphTelemetryDock
           telemetry={telemetry}
           chainId={chainRef}
@@ -1047,8 +1046,19 @@ export function GraphPanel({
           onToggleLayer={onToggleLayer}
           onLayerControlChange={onLayerControlChange}
           onResetPanel={onResetPanel}
+          onClose={() => setDockOpen(false)}
         />
-      ) : null}
+      ) : (
+        <div className="pointer-events-none absolute top-3 right-3 z-[60] md:right-auto md:left-3 md:z-20">
+          <button
+            type="button"
+            onClick={() => setDockOpen(true)}
+            className="pointer-events-auto cursor-pointer rounded-full border border-app-border/70 bg-app-elevated/70 px-2.5 py-1 font-display text-[9px] tracking-[0.14em] uppercase text-app-muted backdrop-blur-sm transition-colors hover:border-app-accent-dim hover:text-app-ink"
+          >
+            layers
+          </button>
+        </div>
+      )}
     </div>
   );
 }

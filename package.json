@@ -36,6 +36,7 @@
     "sim:help": "node scripts/sim.js help",
     "replay:history": "set -a; [ -f ./.env ] && . ./.env; set +a; npx tsx scripts/replay-history.ts",
     "replay:apply-positions": "set -a; [ -f ./.env ] && . ./.env; set +a; npx tsx scripts/apply-replay-positions.ts",
+    "chains:extract": "set -a; [ -f ./.env ] && . ./.env; set +a; npx tsx scripts/extract-longest-chains.ts",
     "label:areas": "set -a; [ -f ./.env ] && . ./.env; set +a; npm run label:areas --workspace=apps/layout-worker --",
     "label:clusters": "set -a; [ -f ./.env ] && . ./.env; set +a; npm run label:clusters --workspace=apps/layout-worker --",
     "db:generate": "turbo db:generate",

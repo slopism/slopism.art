@@ -54,14 +54,8 @@ async function resolveSearchParams(
   return searchParams;
 }
 
-function isDebugEnabled(value: string | string[] | undefined): boolean {
-  if (Array.isArray(value)) return value.includes("true");
-  return value === "true";
-}
-
 export default async function HomePage({ searchParams }: HomePageProps) {
-  const resolvedSearchParams = await resolveSearchParams(searchParams);
-  const debugEnabled = isDebugEnabled(resolvedSearchParams.debug);
+  const _resolvedSearchParams = await resolveSearchParams(searchParams);
   const quotes = getManifestoQuotes();
 
   return (
@@ -73,7 +67,7 @@ export default async function HomePage({ searchParams }: HomePageProps) {
         </p>
       </Header>
 
-      <LeVinNouveauPanels debugEnabled={debugEnabled} />
+      <LeVinNouveauPanels />
 
       <section
         aria-label="The manifesto"
