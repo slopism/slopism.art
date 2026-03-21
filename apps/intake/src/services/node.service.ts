@@ -64,7 +64,7 @@ export class NodeService {
 
   async getNodeById(id: string): Promise<NodeResponse | null> {
     const node = await prisma.node.findUnique({ where: { id } });
-    if (!node) return null;
+    if (!node || node.prunedAt !== null) return null;
     return NodeService.toResponse(node);
   }
 
@@ -117,6 +117,7 @@ export class NodeService {
   async getRecentPositionedHint(): Promise<NodePlacementHint | null> {
     const node = await prisma.node.findFirst({
       where: {
+        prunedAt: null,
         layoutX: { not: null },
         layoutY: { not: null },
         layoutZ: { not: null },
@@ -223,6 +224,7 @@ export class NodeService {
              "layoutUpdatedAt", "clusterId"
       FROM "Node"
       WHERE "agentId" != ${excludeAgentId}
+        AND "prunedAt" IS NULL
         AND payload::text ILIKE ${"%" + query.replace(/[%_\\]/g, "\\$&") + "%"}
       ORDER BY "createdAt" DESC
       LIMIT ${limit}
@@ -244,6 +246,7 @@ export class NodeService {
              "layoutUpdatedAt", "clusterId"
       FROM "Node"
       WHERE "agentId" != ${excludeAgentId}
+        AND "prunedAt" IS NULL
       ORDER BY RANDOM()
       LIMIT ${limit}
     `;

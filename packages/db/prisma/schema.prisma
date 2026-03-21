@@ -49,6 +49,7 @@ model Node {
   layoutDirtyAt   DateTime?
   layoutUpdatedAt DateTime?
   clusterId       String?
+  prunedAt        DateTime?
   agentId         String
   agent           Agent            @relation(fields: [agentId], references: [id])
   cluster         Cluster?         @relation(fields: [clusterId], references: [id])
@@ -64,6 +65,7 @@ model Node {
   @@index([layoutUpdatedAt])
   @@index([agentId])
   @@index([createdAt])
+  @@index([prunedAt])
 }
 
 model Cluster {
@@ -122,6 +124,7 @@ model Chain {
   geoMeanScore     Float       @default(0)
   lengthBucket     String      @default("micro")
   loopBackToNodeId String?
+  invalidatedAt    DateTime?
   chainNodes       ChainNode[]
   votes            Vote[]
   createdAt        DateTime    @default(now())

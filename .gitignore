@@ -26,5 +26,10 @@ packages/db/src/generated/
 .vscode/
 .idea/
 
+# Generated
+apps/site/public/sculptures.json
+apps/site/public/trimmings.json
+scripts/curate/data/
+
 # OS
 .DS_Store

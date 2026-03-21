@@ -58,7 +58,7 @@ const edgeSelect = {
 /** Fetch nodes where layoutDirtyAt is set, up to `limit`. */
 export async function fetchDirtyNodes(limit: number): Promise<DirtyNode[]> {
   const rows = await prisma.node.findMany({
-    where: { layoutDirtyAt: { not: null } },
+    where: { layoutDirtyAt: { not: null }, prunedAt: null },
     take: limit,
     orderBy: { layoutDirtyAt: "asc" },
     select: {
@@ -142,6 +142,7 @@ export async function fetchNeighborhood(
         SELECT "id", "layoutX", "layoutY", "layoutZ", "layoutDirtyAt"
         FROM "Node"
         WHERE "id" NOT IN (${Prisma.join([...visited])})
+          AND "prunedAt" IS NULL
           AND "layoutX" IS NOT NULL
           AND "layoutY" IS NOT NULL
           AND "layoutZ" IS NOT NULL
@@ -257,9 +258,11 @@ export async function fetchAllNodesAndEdges(): Promise<{
 }> {
   const [nodes, edges] = await Promise.all([
     prisma.node.findMany({
+      where: { prunedAt: null },
       select: { id: true, layoutX: true, layoutY: true, layoutZ: true },
     }),
     prisma.edge.findMany({
+      where: { parent: { prunedAt: null }, child: { prunedAt: null } },
       select: {
         id: true,
         parentId: true,

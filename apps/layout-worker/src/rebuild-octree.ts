@@ -15,6 +15,7 @@ async function main() {
   console.log("Fetching all positioned nodes...");
   const nodes = await prisma.node.findMany({
     where: {
+      prunedAt: null,
       layoutX: { not: null },
       layoutY: { not: null },
       layoutZ: { not: null },
@@ -40,11 +41,13 @@ async function main() {
   const edges = await prisma.edge.findMany({
     where: {
       parent: {
+        prunedAt: null,
         layoutX: { not: null },
         layoutY: { not: null },
         layoutZ: { not: null },
       },
       child: {
+        prunedAt: null,
         layoutX: { not: null },
         layoutY: { not: null },
         layoutZ: { not: null },

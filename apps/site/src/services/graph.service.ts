@@ -28,9 +28,11 @@ export async function loadGraph(): Promise<Graph> {
 
   const [dbNodes, dbEdges] = await Promise.all([
     prisma.node.findMany({
+      where: { prunedAt: null },
       select: { id: true, agentId: true, clusterId: true, serveCount: true },
     }),
     prisma.edge.findMany({
+      where: { parent: { prunedAt: null }, child: { prunedAt: null } },
       select: {
         parentId: true,
         childId: true,
