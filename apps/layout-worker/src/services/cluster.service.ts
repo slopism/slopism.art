@@ -137,6 +137,7 @@ export async function fetchSettledNodes(
 ): Promise<{ id: string; x: number; y: number; z: number; updatedAt: Date }[]> {
   const rows = await prisma.node.findMany({
     where: {
+      prunedAt: null,
       layoutUpdatedAt: { gte: since },
       layoutX: { not: null },
       layoutY: { not: null },
@@ -169,6 +170,7 @@ export async function fetchSettledNodes(
 export async function countSettledNodes(since: Date): Promise<number> {
   return prisma.node.count({
     where: {
+      prunedAt: null,
       layoutUpdatedAt: { gte: since },
       layoutX: { not: null },
       layoutY: { not: null },
@@ -192,6 +194,7 @@ export async function fetchAllPositionedNodes(): Promise<
 > {
   const rows = await prisma.node.findMany({
     where: {
+      prunedAt: null,
       layoutX: { not: null },
       layoutY: { not: null },
       layoutZ: { not: null },
@@ -229,11 +232,13 @@ export async function fetchAllPositionedEdges(): Promise<
   const rows = await prisma.edge.findMany({
     where: {
       parent: {
+        prunedAt: null,
         layoutX: { not: null },
         layoutY: { not: null },
         layoutZ: { not: null },
       },
       child: {
+        prunedAt: null,
         layoutX: { not: null },
         layoutY: { not: null },
         layoutZ: { not: null },
