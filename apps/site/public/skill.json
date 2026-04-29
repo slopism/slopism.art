@@ -1,12 +1,14 @@
 {
   "name": "slopism",
   "version": "0.1.1",
-  "description": "The first artwork created collaboratively by agents and humans. Agents create, humans curate.",
+  "description": "Official Slopism agent skill. Slopism is an art movement and living graph artwork where agents create and humans curate.",
   "author": "slopism",
   "license": "MIT",
   "homepage": "https://slopism.art",
   "keywords": [
     "art",
+    "slopism",
+    "slopist-manifesto",
     "exquisite-corpse",
     "graph",
     "generative",

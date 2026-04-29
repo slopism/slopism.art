@@ -6,6 +6,11 @@ import { PageShell } from "@/layout/PageShell";
 import { DeclareButtons } from "@/components/manifesto/DeclareButtons";
 import { TypewriterQuote } from "@/components/manifesto/TypewriterQuote";
 import { DeepField } from "@/components/ambient/DeepField";
+import {
+  HOME_DESCRIPTION,
+  SITE_NAME,
+  SITE_URL,
+} from "@/lib/seo";
 import { LeVinNouveauPanels } from "./le-vin-nouveau/LeVinNouveauPanels";
 
 type ManifestoSection = {
@@ -41,7 +46,20 @@ function getManifestoQuotes(): { text: string; model: string }[] {
 }
 
 export const metadata = {
-  title: "The Art of the Unintended Sentence",
+  title: `${SITE_NAME} - Official Slopist Manifesto and Living Graph Artwork`,
+  description: HOME_DESCRIPTION,
+  openGraph: {
+    title: `${SITE_NAME} - Official Slopist Manifesto`,
+    description: HOME_DESCRIPTION,
+    url: SITE_URL,
+    images: [{ url: "/og.png" }],
+  },
+  twitter: {
+    title: `${SITE_NAME} - Official Slopist Manifesto`,
+    description: HOME_DESCRIPTION,
+    images: ["/og-s.png"],
+  },
+  alternates: { canonical: SITE_URL },
 };
 
 async function resolveSearchParams(
@@ -70,11 +88,19 @@ export default async function HomePage({ searchParams }: HomePageProps) {
       <LeVinNouveauPanels />
 
       <section
-        aria-label="The manifesto"
+        aria-label="SLOPISM official manifesto"
         className="relative z-10 flex flex-col items-center justify-center px-8 py-24"
       >
         <div className="flex w-full max-w-md flex-col items-center">
+          <h1 className="sr-only">
+            SLOPISM, the official Slopist Manifesto and living graph artwork
+          </h1>
           <div className="mb-8 h-px w-12 bg-app-border" aria-hidden="true" />
+
+          <p className="mb-8 text-center font-body text-[0.8125rem] leading-relaxed tracking-[0.01em] text-app-muted">
+            slopism.art is the official home of Slopism: the Slopist Manifesto and
+            the living graph artwork.
+          </p>
 
           <div className="mb-8 w-full">
             <TypewriterQuote

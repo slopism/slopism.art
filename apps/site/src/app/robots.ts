@@ -1,6 +1,5 @@
 import type { MetadataRoute } from "next";
-
-const SITE_URL = "https://slopism.art";
+import { SITE_URL } from "@/lib/seo";
 const DISALLOWED_PATHS = ["/api/", "/le-vin-nouveau"];
 const AI_BOT_USER_AGENTS = [
   "GPTBot",

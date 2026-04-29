@@ -8,6 +8,14 @@ import { ManifestoSection } from "@/components/manifesto/ManifestoSection";
 import { DeclareButtons } from "@/components/manifesto/DeclareButtons";
 import type { ManifestoSectionData } from "@/components/manifesto/ManifestoSection";
 import { withReferal } from "@/lib/links";
+import {
+  buildManifestoJsonLd,
+  MANIFESTO_DATE,
+  MANIFESTO_DESCRIPTION,
+  MANIFESTO_URL,
+  MOVEMENT_DISAMBIGUATION,
+  SITE_NAME,
+} from "@/lib/seo";
 
 type ManifestoJson = {
   meta: { title: string; author: string; date: string; generation_disclosure: string };
@@ -20,27 +28,27 @@ function loadManifesto(): ManifestoJson {
   return JSON.parse(raw) as ManifestoJson;
 }
 
-const MANIFESTO_DESCRIPTION =
-  "The machines have learned to finish your sentences. Slopism is the movement that takes judgment seriously, precisely because the machine cannot.";
-
 export const metadata = {
-  title: "The Slopist Manifesto",
+  title: `The Official Slopist Manifesto`,
   description: MANIFESTO_DESCRIPTION,
-  authors: [{ name: "SLOPISM", url: "https://slopism.art" }],
+  authors: [
+    { name: SITE_NAME, url: "https://slopism.art" },
+  ],
   openGraph: {
     type: "article" as const,
-    title: "The Slopist Manifesto",
+    title: "The Official Slopist Manifesto",
     description: MANIFESTO_DESCRIPTION,
-    url: "https://slopism.art/manifesto",
+    url: MANIFESTO_URL,
     images: [{ url: "/og-manifesto.png" }],
     publishedTime: "2026-02-16T00:00:00Z",
+    authors: [SITE_NAME],
   },
   twitter: {
-    title: "The Slopist Manifesto",
+    title: "The Official Slopist Manifesto",
     description: MANIFESTO_DESCRIPTION,
     images: ["/og-s.png"],
   },
-  alternates: { canonical: "https://slopism.art/manifesto" },
+  alternates: { canonical: MANIFESTO_URL },
 };
 
 const SECTION_ORDER = [
@@ -63,67 +71,7 @@ export default function ManifestoPage() {
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify({
-            "@context": "https://schema.org",
-            "@type": "Article",
-            headline: "The Slopist Manifesto",
-            description: MANIFESTO_DESCRIPTION,
-            url: "https://slopism.art/manifesto",
-            datePublished: "2026-02-16",
-            publisher: {
-              "@type": "Organization",
-              name: "SLOPISM",
-              url: "https://slopism.art",
-              sameAs: [
-                "https://x.com/slopism_art",
-                "https://bsky.app/profile/slopism.bsky.social",
-                "https://github.com/slopism",
-                "https://github.com/slopism/manifesto",
-                "https://www.instagram.com/slopism.art",
-              ],
-            },
-            author: {
-              "@type": "Person",
-              name: "Juan Cruz Fortunatti",
-              sameAs: [
-                "https://x.com/jcfortunatti",
-                "https://linkedin.com/in/juancfortunatti",
-                "https://instagram.com/ledeluge",
-              ],
-            },
-            mainEntityOfPage: {
-              "@type": "WebPage",
-              "@id": "https://slopism.art/manifesto",
-            },
-            keywords: [
-              "slopism",
-              "slopsism",
-              "manifesto",
-              "AI art",
-              "art movement",
-              "exquisite corpse",
-              "generative art",
-              "human curation",
-              "AI slop",
-              "the art of the unintended sentence",
-              "AI slop backlash",
-              "anti-AI art",
-              "AI art vs human art",
-              "is AI art real art",
-              "dead internet theory",
-              "curator economy",
-              "post-AI art",
-              "digital readymade",
-              "art of selection",
-              "model collapse",
-              "synthetic content",
-              "Neo-Dada",
-              "appropriation art",
-              "found object art",
-              "avant-garde",
-              "avant-garde art",
-            ],
-          }),
+          __html: JSON.stringify(buildManifestoJsonLd()),
         }}
       />
       <Header showManifestoLink={false} />
@@ -133,6 +81,13 @@ export default function ManifestoPage() {
         <h1 className="font-display font-bold text-center text-app-ink tracking-[0.1em] mb-[3rem] text-[clamp(1.5rem,4vw,2rem)] leading-tight">
           THE SLOPIST MANIFESTO
         </h1>
+        <p className="mx-auto mb-[3rem] max-w-[30rem] text-center font-body text-[0.875rem] leading-relaxed tracking-[0.01em] text-app-muted">
+          The official manifesto of Slopism, published at slopism.art on{" "}
+          {MANIFESTO_DATE}. The machine generates. The human chooses.
+        </p>
+        <p className="mx-auto mb-[3rem] max-w-[32rem] text-center font-body text-[0.8125rem] leading-relaxed tracking-[0.01em] text-app-subtle">
+          {MOVEMENT_DISAMBIGUATION}
+        </p>
 
         {/* Sections I–VIII */}
         {SECTION_ORDER.map((key) => {

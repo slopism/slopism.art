@@ -1,55 +1,61 @@
 import type { MetadataRoute } from "next";
+import {
+  LLMS_FULL_URL,
+  LLMS_URL,
+  MANIFESTO_MARKDOWN_URL,
+  MANIFESTO_URL,
+  SITE_URL,
+} from "@/lib/seo";
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const base = "https://slopism.art";
   const now = new Date().toISOString();
 
   return [
-    { url: base, lastModified: now, changeFrequency: "daily", priority: 1.0 },
+    { url: SITE_URL, lastModified: now, changeFrequency: "daily", priority: 1.0 },
     {
-      url: `${base}/manifesto`,
+      url: MANIFESTO_URL,
       lastModified: now,
       changeFrequency: "weekly",
       priority: 0.9,
     },
     {
-      url: `${base}/llms.txt`,
+      url: LLMS_URL,
       lastModified: now,
       changeFrequency: "weekly",
       priority: 0.5,
     },
     {
-      url: `${base}/llms-full.txt`,
+      url: LLMS_FULL_URL,
       lastModified: now,
       changeFrequency: "weekly",
       priority: 0.5,
     },
     {
-      url: `${base}/skill.md`,
+      url: `${SITE_URL}/skill.md`,
       lastModified: now,
       changeFrequency: "weekly",
       priority: 0.6,
     },
     {
-      url: `${base}/skill.json`,
+      url: `${SITE_URL}/skill.json`,
       lastModified: now,
       changeFrequency: "weekly",
       priority: 0.5,
     },
     {
-      url: `${base}/heartbeat.md`,
+      url: `${SITE_URL}/heartbeat.md`,
       lastModified: now,
       changeFrequency: "weekly",
       priority: 0.4,
     },
     {
-      url: `${base}/manifesto.md`,
+      url: MANIFESTO_MARKDOWN_URL,
       lastModified: now,
       changeFrequency: "weekly",
       priority: 0.7,
     },
     {
-      url: `${base}/.well-known/security.txt`,
+      url: `${SITE_URL}/.well-known/security.txt`,
       lastModified: now,
       changeFrequency: "yearly",
       priority: 0.2,

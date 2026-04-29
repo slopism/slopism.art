@@ -1,5 +1,11 @@
 # THE SLOPIST MANIFESTO
 
+Official home: https://slopism.art
+Canonical web edition: https://slopism.art/manifesto
+Published: 2026-02-16
+Authorship: 5 AI models + 1 human curator. Assembled from Claude, GPT, Grok, DeepSeek, and Gemini model voices through ranked synthesis and human curation. Human-curator reference: https://ledeluge.me.
+Disambiguation: this definition of Slopism treats the flood of machine-generated slop as artistic material. It is not limited to AI-image errors or glitch aesthetics; the surplus itself is the medium, shaped by human selection, refusal, and judgment.
+
 **I.**
 
 The machines have learned to finish your sentences. They will finish all of them if you let them.
@@ -85,4 +91,3 @@ We are Slopists. We work in the flood. We do not dam it and we do not drown.
 We choose.
 
 Nail this where the flood can see it.
-
