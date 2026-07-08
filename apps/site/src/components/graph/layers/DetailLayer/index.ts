@@ -1,1 +1,0 @@
-export { DetailLayer } from "./DetailLayer";

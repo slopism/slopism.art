@@ -1,35 +1,21 @@
-social
-copilot/temporal/CLAUDE.md
-context/social
-agents/
-
 # Dependencies
 node_modules/
 
 # Build outputs
 dist/
-.next/
 .turbo/
 *.tsbuildinfo
 tmp/
-apps/layout-worker/tmp/
 
 # Environment
 .env
 .env.local
 .env.*.local
 
-# Prisma
-packages/db/src/generated/
-
 # IDE
 .vscode/
 .idea/
-
-# Generated
-apps/site/public/sculptures.json
-apps/site/public/trimmings.json
-scripts/curate/data/
+.claude/
 
 # OS
 .DS_Store

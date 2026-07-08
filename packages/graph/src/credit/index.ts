@@ -1,1 +1,0 @@
-export { distributeCredit } from "./distribute";

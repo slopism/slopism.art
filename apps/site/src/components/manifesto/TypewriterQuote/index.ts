@@ -1,1 +1,0 @@
-export { TypewriterQuote } from "./TypewriterQuote";

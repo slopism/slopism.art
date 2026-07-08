@@ -1,1 +1,0 @@
-export { OctreeSectionPointsLayer } from "./OctreeSectionPointsLayer";

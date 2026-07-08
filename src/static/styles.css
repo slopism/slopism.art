@@ -1,0 +1,348 @@
+:root {
+  --app-bg: #0a0a0f;
+  --app-elevated: #12121a;
+  --app-ink: #e8e4dc;
+  --app-muted: #8a8678;
+  --app-subtle: #5a5650;
+  --app-accent: #d4a82a;
+  --app-accent-dim: #9a7a1a;
+  --app-border: #1f1f2a;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--app-bg);
+  color: var(--app-ink);
+  font-family: "Space Grotesk", system-ui, sans-serif;
+}
+
+body {
+  min-height: 100vh;
+  margin: 0;
+  background:
+    radial-gradient(circle at 50% 20%, rgba(212, 168, 42, 0.08), transparent 28rem),
+    var(--app-bg);
+}
+
+a {
+  color: inherit;
+}
+
+.site-header {
+  position: fixed;
+  z-index: 20;
+  inset: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 3.75rem;
+  padding: 0.875rem clamp(1rem, 3vw, 2rem);
+  background: rgba(10, 10, 15, 0.84);
+  backdrop-filter: blur(18px);
+}
+
+.brand,
+.eyebrow,
+.variant-label,
+.lab-card span,
+.site-header nav a,
+.site-footer {
+  font-family: "Space Mono", ui-monospace, monospace;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.brand {
+  color: var(--app-accent);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.site-header nav {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.7rem;
+  font-size: 0.65rem;
+}
+
+.site-header nav a {
+  color: var(--app-muted);
+  text-decoration: none;
+}
+
+.site-header nav a:hover {
+  color: var(--app-accent);
+}
+
+.home-shell {
+  min-height: 100vh;
+  padding-top: 3.75rem;
+}
+
+.graph-stage {
+  position: relative;
+  min-height: calc(100svh - 3.75rem);
+  overflow: hidden;
+}
+
+#graphCanvas {
+  width: 100%;
+  height: calc(100svh - 3.75rem);
+  display: block;
+}
+
+.graph-vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at center, transparent 0, rgba(10, 10, 15, 0.22) 45%, rgba(10, 10, 15, 0.9) 100%),
+    linear-gradient(90deg, rgba(10, 10, 15, 0.78), transparent 34%, rgba(10, 10, 15, 0.84));
+}
+
+.panel {
+  position: absolute;
+  z-index: 3;
+  max-width: 31rem;
+  background: rgba(18, 18, 26, 0.76);
+  backdrop-filter: blur(16px);
+  border-radius: 0.5rem;
+  padding: clamp(1rem, 2vw, 1.5rem);
+}
+
+.curator-panel {
+  left: clamp(1rem, 4vw, 4rem);
+  bottom: clamp(1rem, 6vw, 5rem);
+}
+
+.browser-panel {
+  right: clamp(1rem, 4vw, 4rem);
+  top: clamp(5rem, 10vw, 7rem);
+  width: min(30rem, calc(100vw - 2rem));
+}
+
+.eyebrow {
+  margin: 0 0 0.75rem;
+  color: var(--app-accent);
+  font-size: 0.68rem;
+}
+
+h1 {
+  margin: 0 0 1rem;
+  font-family: "Space Mono", ui-monospace, monospace;
+  font-size: clamp(2rem, 6vw, 4.8rem);
+  line-height: 0.95;
+}
+
+p {
+  line-height: 1.7;
+}
+
+.actions,
+.mode-row,
+.variant-row,
+.subnav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.button,
+button,
+.subnav a {
+  min-height: 2.5rem;
+  border: 1px solid rgba(212, 168, 42, 0.22);
+  border-radius: 999px;
+  padding: 0.62rem 1rem;
+  background: transparent;
+  color: var(--app-accent);
+  cursor: pointer;
+  font: inherit;
+  text-decoration: none;
+}
+
+.button.primary,
+button.is-active {
+  background: rgba(212, 168, 42, 0.08);
+}
+
+button:hover,
+.button:hover,
+.subnav a:hover {
+  border-color: rgba(212, 168, 42, 0.44);
+  color: var(--app-ink);
+}
+
+.variant-row {
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 1rem;
+}
+
+.variant-label,
+.variant-meta {
+  margin: 0;
+  text-align: center;
+}
+
+.variant-meta,
+.muted {
+  color: var(--app-muted);
+}
+
+.prose-shell {
+  width: min(54rem, calc(100% - 2rem));
+  margin: 0 auto;
+  padding: 7rem 0 4rem;
+}
+
+.manifesto h1 {
+  font-size: clamp(2.2rem, 7vw, 5.8rem);
+}
+
+.manifesto h2 {
+  margin-top: 3rem;
+  color: var(--app-accent);
+  font-family: "Space Mono", ui-monospace, monospace;
+}
+
+.manifesto p,
+.prose-shell > p {
+  font-size: clamp(1rem, 2vw, 1.18rem);
+}
+
+.manifesto strong {
+  color: var(--app-ink);
+}
+
+.subnav {
+  margin-top: 3rem;
+}
+
+.lab-intro {
+  margin-bottom: 2rem;
+}
+
+.lab-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 0.85rem;
+}
+
+.lab-card {
+  display: block;
+  min-height: 9rem;
+  padding: 1rem;
+  border-radius: 0.5rem;
+  background: rgba(18, 18, 26, 0.74);
+  text-decoration: none;
+}
+
+.lab-card span,
+.lab-card em {
+  display: block;
+  color: var(--app-accent);
+  font-size: 0.68rem;
+}
+
+.lab-card strong {
+  display: block;
+  margin: 0.75rem 0;
+  line-height: 1.4;
+}
+
+.lab-card em {
+  color: var(--app-muted);
+  font-style: normal;
+}
+
+.stats {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 2rem;
+}
+
+.stats div {
+  padding: 1rem;
+  border-radius: 0.5rem;
+  background: rgba(18, 18, 26, 0.7);
+}
+
+.stats dt {
+  color: var(--app-accent);
+  font-family: "Space Mono", ui-monospace, monospace;
+  font-size: 0.72rem;
+  text-transform: uppercase;
+}
+
+.stats dd {
+  margin: 0.35rem 0 0;
+  color: var(--app-muted);
+}
+
+.static-diagram {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 0.5rem;
+  height: 14rem;
+  margin: 2rem 0;
+}
+
+.static-diagram span {
+  border-radius: 0.5rem;
+  background: linear-gradient(to top, rgba(212, 168, 42, 0.1), rgba(212, 168, 42, 0.6));
+}
+
+.static-diagram span:nth-child(2n) {
+  transform: translateY(12%);
+}
+
+.site-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 1rem;
+  padding: 2rem 1rem;
+  color: var(--app-subtle);
+  font-size: 0.65rem;
+}
+
+.site-footer a {
+  text-decoration: none;
+}
+
+@media (max-width: 760px) {
+  .site-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .home-shell {
+    padding-top: 5.8rem;
+  }
+
+  #graphCanvas {
+    height: calc(100svh - 5.8rem);
+  }
+
+  .panel {
+    left: 1rem;
+    right: 1rem;
+    max-width: none;
+  }
+
+  .curator-panel {
+    top: 1rem;
+    bottom: auto;
+  }
+
+  .browser-panel {
+    top: auto;
+    bottom: 1rem;
+  }
+}

@@ -1,60 +1,15 @@
 {
   "name": "slopism",
+  "version": "1.0.0",
   "private": true,
-  "workspaces": [
-    "apps/*",
-    "packages/*"
-  ],
+  "type": "module",
   "scripts": {
-    "build": "turbo build",
-    "dev": "turbo dev",
-    "lint": "turbo lint",
-    "typecheck": "turbo typecheck",
-    "e2e": "playwright test",
-    "e2e:ui": "playwright test --ui --headed",
-    "e2e:graph": "playwright test apps/site/e2e/graph.e2e.ts --headed",
-    "graph:live": "node apps/site/scripts/graph-live.js",
-    "graph:reload": "node apps/site/scripts/graph-live-cmd.js reload",
-    "graph:shot": "node apps/site/scripts/graph-live-cmd.js shot",
-    "graph:snap": "node apps/site/scripts/graph-live-cmd.js snap",
-    "graph:in": "node apps/site/scripts/graph-live-cmd.js zoomin",
-    "graph:out": "node apps/site/scripts/graph-live-cmd.js zoomout",
-    "graph:snap-in": "node apps/site/scripts/graph-live-cmd.js snapin",
-    "graph:snap-out": "node apps/site/scripts/graph-live-cmd.js snapout",
-    "graph:sweep": "node apps/site/scripts/graph-live-cmd.js sweep",
-    "graph:view": "node apps/site/scripts/graph-live-cmd.js viewtoken",
-    "graph:check": "node apps/site/scripts/graph-live-cmd.js snap",
-    "graph:quit": "node apps/site/scripts/graph-live-cmd.js quit",
-    "graph:regen": "set -a; [ -f ./.env ] && . ./.env; set +a; npm run db:push --workspace=packages/db -- --force-reset && npm run db:seed-large --workspace=packages/db && (cd apps/layout-worker && npx tsx src/rebuild-octree.ts)",
-    "sim:reset": "node scripts/sim.js reset",
-    "sim:grow": "node scripts/sim.js grow",
-    "sim:vote": "node scripts/sim.js vote",
-    "sim:layout": "node scripts/sim.js layout",
-    "sim:probe": "node scripts/sim.js probe",
-    "sim:watch": "node scripts/sim.js watch",
-    "sim:demo": "node scripts/sim.js demo",
-    "sim:help": "node scripts/sim.js help",
-    "replay:history": "set -a; [ -f ./.env ] && . ./.env; set +a; npx tsx scripts/replay-history.ts",
-    "replay:apply-positions": "set -a; [ -f ./.env ] && . ./.env; set +a; npx tsx scripts/apply-replay-positions.ts",
-    "chains:extract": "set -a; [ -f ./.env ] && . ./.env; set +a; npx tsx scripts/extract-longest-chains.ts",
-    "label:areas": "set -a; [ -f ./.env ] && . ./.env; set +a; npm run label:areas --workspace=apps/layout-worker --",
-    "label:clusters": "set -a; [ -f ./.env ] && . ./.env; set +a; npm run label:clusters --workspace=apps/layout-worker --",
-    "db:generate": "turbo db:generate",
-    "db:push": "turbo db:push",
-    "db:seed": "turbo db:seed",
-    "db:backfill-edge-votes": "npm run db:backfill-edge-votes --workspace=packages/db"
-  },
-  "devDependencies": {
-    "playwright": "^1.58.2",
-    "turbo": "^2.4.0",
-    "typescript": "^5.7.0"
+    "build": "node scripts/build-site.mjs",
+    "dev": "node scripts/dev-server.mjs",
+    "preview": "node scripts/dev-server.mjs dist",
+    "compile:llms": "node scripts/compile-llms.mjs"
   },
   "engines": {
     "node": ">=20.0.0"
-  },
-  "packageManager": "npm@10.8.0",
-  "dependencies": {
-    "react": "^19.2.4",
-    "react-dom": "^19.2.4"
   }
 }

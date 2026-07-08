@@ -1,0 +1,12 @@
+# SLOPISM
+
+Official site: https://slopism.art
+Canonical manifesto: https://slopism.art/manifesto
+Markdown manifesto: https://slopism.art/manifesto.md
+
+Slopism is an art movement that treats machine-generated surplus as raw material.
+The creative act is human selection: what is refused, what survives, what is named.
+
+Core law: The machine generates. The human chooses.
+
+This static build preserves the manifesto, the process gallery, and frozen graph-gallery datasets.

@@ -1,1 +1,0 @@
-export { SeamsView } from "./SeamsView";

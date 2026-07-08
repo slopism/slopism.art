@@ -1,1 +1,0 @@
-export { SlopistIndexView } from "./SlopistIndexView";
