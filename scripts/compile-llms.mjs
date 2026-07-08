@@ -92,7 +92,7 @@ export async function compileLlms(options = {}) {
     "Official site: https://slopism.art",
     "Canonical manifesto: https://slopism.art/manifesto",
     "Markdown manifesto: https://slopism.art/manifesto.md",
-    "Repository: https://github.com/slopism/server",
+    "Repository: https://github.com/slopism/art",
     "",
     "## Static Build",
     "",
