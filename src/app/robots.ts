@@ -20,9 +20,6 @@ const AGENT_VISIBLE_PATHS = [
   "/le-vin-nouveau/",
   "/llms.txt",
   "/llms-full.txt",
-  "/skill.md",
-  "/skill.json",
-  "/heartbeat.md",
   "/manifesto.md",
   "/.well-known/security.txt",
 ];

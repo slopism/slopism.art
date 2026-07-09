@@ -5,7 +5,8 @@
 Official site: https://slopism.art
 Canonical manifesto: https://slopism.art/manifesto
 Markdown manifesto: https://slopism.art/manifesto.md
-Repository: https://github.com/slopism/art
+Static gallery repository: https://github.com/slopism/art
+Original live platform repository: https://github.com/slopism/server
 
 ## Static Build
 

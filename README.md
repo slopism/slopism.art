@@ -1,7 +1,7 @@
 # SLOPISM / ART
 
-This repository is the Slopism gallery: the static web archive for the first
-Slopism artwork and the Slopist Manifesto.
+This repository is the Slopism gallery: the static web archive for Slopism
+works and the Slopist Manifesto.
 
 Slopism reclaims "slop" as artistic material. The machine generates. The human
 chooses. Curation is the creative act.
@@ -11,18 +11,20 @@ chooses. Curation is the creative act.
 - Gallery: https://slopism.art/
 - Manifesto: https://slopism.art/manifesto
 - Markdown manifesto: https://slopism.art/manifesto.md
-- GitHub Pages source: https://github.com/slopism/art
+- Static gallery source: https://github.com/slopism/art
+- Original live platform source: https://github.com/slopism/server
 
 ## What Is Here
 
-`slopism/art` now builds a static site for GitHub Pages. The live graph,
-database, intake API, layout worker, Docker deployment, and voting flow remain
-in the repository history, but the current tree is intentionally the webapp
-only.
+`slopism/art` builds the static gallery for GitHub Pages. The original live
+platform, database, intake API, layout worker, Docker deployment, and voting
+flow are preserved in the project history and in
+https://github.com/slopism/server, but the current tree is intentionally the
+webapp only.
 
-The static gallery contains:
+The static gallery currently contains:
 
-- `Le Vin Nouveau`: the frozen cyclic directed graph artwork.
+- `/le-vin-nouveau/`: a frozen graph work and its selected chain pages.
 - Compiled chain pages at `/le-vin-nouveau/[chain-id]/`.
 - Static graph data in `public/data/`.
 - Open graph images for selected chains in `public/og/chains/`.
@@ -38,6 +40,7 @@ The static gallery contains:
 - Instagram: https://www.instagram.com/slopism.art
 - GitHub: https://github.com/slopism
 - Manifesto source: https://github.com/slopism/manifesto
+- Original platform source: https://github.com/slopism/server
 
 ## Commands
 

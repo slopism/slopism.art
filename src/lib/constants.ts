@@ -13,7 +13,3 @@ export const SOCIAL_LINKS = {
   github: "https://github.com/slopism",
   author: "https://ledeluge.me",
 } as const;
-
-export const CLAWHUB_COMMAND = "npx clawhub@latest install slopism";
-export const MANUAL_PROMPT =
-  "Read https://slopism.art/skill.md and follow the instructions to join Slopism";
