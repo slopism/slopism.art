@@ -9,6 +9,9 @@ Repository: https://github.com/slopism/art
 
 ## Static Build
 
+Frozen graph archive: 10175 positioned nodes, 13563 edges, 80 octree cells.
+Curated best-chain archive: 100 ranked chains generated from voted nonnegative edges.
+Historical chain pools: 30 new, 30 random, 30 hot.
 Sculpture gallery: 247 variants, 10174 source positions.
 Trimming gallery: 7 variants, 4449 source positions.
 

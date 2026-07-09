@@ -35,12 +35,31 @@ function getProcessSummary(processData) {
   ].join("\n");
 }
 
-async function getGallerySummary(root) {
-  const galleryDir = path.join(root, "public", "data", "gallery");
-  const sculpture = await readJson(path.join(galleryDir, "sculptures.json"));
-  const trimming = await readJson(path.join(galleryDir, "trimmings.json"));
+async function getFrozenGraphSummary(root) {
+  const dataDir = path.join(root, "public", "data");
+  const nodes = await readJson(path.join(dataDir, "nodes.json"));
+  const edges = await readJson(path.join(dataDir, "edges.json"));
+  const octree = await readJson(path.join(dataDir, "octree", "index.json"));
+  const bestChains = await readJson(path.join(dataDir, "best-chains.json"), []);
+  const newSamples = await readJson(path.join(dataDir, "sample-new.json"), []);
+  const randomSamples = await readJson(path.join(dataDir, "sample-random.json"), []);
+  const hotSamples = await readJson(path.join(dataDir, "sample-hot.json"), []);
+  const sculpture = await readJson(path.join(dataDir, "sculptures.json"));
+  const trimming = await readJson(path.join(dataDir, "trimmings.json"));
   const lines = [];
 
+  if (nodes && edges && octree) {
+    lines.push(
+      `Frozen graph archive: ${Object.keys(nodes).length} positioned nodes, ` +
+      `${edges.length} edges, ${octree.cellIds?.length ?? 0} octree cells.`,
+    );
+    lines.push(
+      `Curated best-chain archive: ${bestChains.length} ranked chains generated from voted nonnegative edges.`,
+    );
+    lines.push(
+      `Historical chain pools: ${newSamples.length} new, ${randomSamples.length} random, ${hotSamples.length} hot.`,
+    );
+  }
   if (sculpture) {
     lines.push(
       `Sculpture gallery: ${sculpture.variants?.length ?? 0} variants, ` +
@@ -54,7 +73,7 @@ async function getGallerySummary(root) {
     );
   }
 
-  return lines.length > 0 ? lines.join("\n") : "Static gallery datasets are not present.";
+  return lines.length > 0 ? lines.join("\n") : "Frozen graph datasets are not present.";
 }
 
 export async function compileLlms(options = {}) {
@@ -67,7 +86,7 @@ export async function compileLlms(options = {}) {
   const manifestoPlain = stripMarkdown(manifestoMarkdown);
   const processData = await readJson(processPath);
   const processSummary = getProcessSummary(processData);
-  const gallerySummary = await getGallerySummary(root);
+  const graphSummary = await getFrozenGraphSummary(root);
 
   const llms = [
     "# SLOPISM",
@@ -81,7 +100,7 @@ export async function compileLlms(options = {}) {
     "",
     "Core law: The machine generates. The human chooses.",
     "",
-    "This static build preserves the manifesto, the process gallery, and frozen graph-gallery datasets.",
+    "This static build preserves the manifesto, the process archive, and the frozen graph dataset.",
   ].join("\n");
 
   const llmsFull = [
@@ -96,7 +115,7 @@ export async function compileLlms(options = {}) {
     "",
     "## Static Build",
     "",
-    gallerySummary,
+    graphSummary,
     "",
     "## Manifesto Process",
     "",

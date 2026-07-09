@@ -4,12 +4,37 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "node scripts/build-site.mjs",
-    "dev": "node scripts/dev-server.mjs",
-    "preview": "node scripts/dev-server.mjs dist",
+    "build": "npm run compile:best-chains && npm run compile:llms && npm run compile:chains && next build && rm -rf dist && cp -R out dist && touch dist/.nojekyll",
+    "dev": "next dev --port 4173",
+    "preview": "next dev --port 4173",
+    "compile:best-chains": "node scripts/build-best-chains.mjs",
+    "compile:chains": "node scripts/build-chain-cards.mjs",
     "compile:llms": "node scripts/compile-llms.mjs"
   },
   "engines": {
     "node": ">=20.0.0"
+  },
+  "dependencies": {
+    "@radix-ui/react-tooltip": "^1.2.8",
+    "@tanstack/react-query": "^5.66.0",
+    "clsx": "^2.1.1",
+    "lucide-react": "^0.574.0",
+    "next": "^16.1.6",
+    "react": "^19.2.4",
+    "react-dom": "^19.2.4",
+    "tailwind-merge": "^3.4.1",
+    "three": "^0.183.0",
+    "zod": "^4.1.13"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.0.0",
+    "@types/node": "^22.10.2",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@types/three": "^0.183.0",
+    "postcss": "^8.5.0",
+    "sharp": "^0.35.3",
+    "tailwindcss": "^4.0.0",
+    "typescript": "^5.7.0"
   }
 }

@@ -9,4 +9,4 @@ The creative act is human selection: what is refused, what survives, what is nam
 
 Core law: The machine generates. The human chooses.
 
-This static build preserves the manifesto, the process gallery, and frozen graph-gallery datasets.
+This static build preserves the manifesto, the process archive, and the frozen graph dataset.

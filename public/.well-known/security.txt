@@ -1,0 +1,4 @@
+Contact: mailto:slopism.art@gmail.com
+Canonical: https://slopism.art/.well-known/security.txt
+Preferred-Languages: en
+Expires: 2027-03-10T00:00:00.000Z
