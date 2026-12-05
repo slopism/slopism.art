@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Browse the SLOPISM Gallery
+    url: https://slopism.art/gallery/
+    about: Check existing works before suggesting a new artwork.
+  - name: Submission Guidelines
+    url: https://slopism.art/submit/
+    about: Read what fits the gallery and how validation works.
