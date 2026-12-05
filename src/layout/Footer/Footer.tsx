@@ -46,7 +46,7 @@ function GithubIcon({ className }: { className?: string }) {
   );
 }
 
-/** Reusable social icons nav — exported for pages that need icons without the full footer. */
+/** Reusable social icons nav, exported for pages that need icons without the full footer. */
 export function SocialIcons({ className }: { className?: string }) {
   return (
     <nav

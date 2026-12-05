@@ -1,0 +1,123 @@
+name: Submit a Slopist Artwork
+description: Suggest an artwork shaped from AI abundance for the SLOPISM gallery
+title: "[Artwork]: <title of the work>"
+labels: ["artwork-submission", "validation-pending"]
+
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for suggesting a work for the SLOPISM gallery!
+
+        An automated check will validate this form and post the result as a comment.
+        Passing validation means your submission was received cleanly. A human curator
+        reviews all validated submissions and decides what enters the gallery.
+
+        We showcase works shaped from machine-generated abundance across any medium
+        (video, music, characters, installations, software, visual series, archives,
+        or curated internet culture). You do not need to include rejected takes unless
+        they are already part of the work.
+
+        Please submit one artwork per issue and check https://slopism.art/gallery/
+        first so we avoid duplicates.
+
+  - type: input
+    id: display_name
+    attributes:
+      label: Artwork Title
+      description: The display title of the artwork as it should appear in the gallery.
+      placeholder: "e.g., Claudia"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: category
+    attributes:
+      label: Medium / Category
+      description: The primary category for this artwork.
+      options:
+        - "Character & Music Video"
+        - "Film & Video"
+        - "Music & Sound"
+        - "Generative Installation"
+        - "Autonomous Artist & Collective Curation"
+        - "AI Voice & Audio Instrument"
+        - "Interactive / Software"
+        - "Visual Series"
+        - "Text & Archive"
+        - "Found Internet Culture"
+        - "Other"
+    validations:
+      required: true
+
+  - type: input
+    id: link
+    attributes:
+      label: Link
+      description: Main public URL where people can experience the artwork (must start with https://).
+      placeholder: "https://example.com/work"
+    validations:
+      required: true
+
+  - type: input
+    id: artist_name
+    attributes:
+      label: Artist / Creator Name
+      description: Creator name, collective, alias, or handle.
+      placeholder: "e.g., Refik Anadol or anabology"
+    validations:
+      required: true
+
+  - type: input
+    id: artist_link
+    attributes:
+      label: Artist / Creator Link
+      description: Optional link to the artist's website, portfolio, or profile (https://).
+      placeholder: "https://example.com"
+    validations:
+      required: false
+
+  - type: input
+    id: year
+    attributes:
+      label: Year
+      description: Optional year the work premiered or was created.
+      placeholder: "e.g., 2026"
+    validations:
+      required: false
+
+  - type: input
+    id: tools
+    attributes:
+      label: Tools / Models Used
+      description: Optional comma-separated list of models, tools, or datasets involved.
+      placeholder: "e.g., Claude, Midjourney, Suno"
+    validations:
+      required: false
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Description
+      description: "1 to 3 sentences (20 to 800 characters). Descriptive, not promotional. Explain what the work is and how it shapes machine-generated material."
+      placeholder: "Describe the artwork clearly and why it belongs in the SLOPISM gallery."
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Checklist
+      options:
+        - label: "I have checked https://slopism.art/gallery/ and confirmed this artwork is not already listed"
+          required: true
+        - label: "All links are working and publicly accessible"
+          required: true
+        - label: "This work is shaped from AI or machine-generated material and belongs in a Slopism gallery"
+          required: true
+        - label: "I have read CONTRIBUTING.md and kept the description descriptive rather than promotional"
+          required: true
+        - label: "I promise I actually checked these items"
+          required: true
+        - label: "Do not check the following box - leave it unchecked. By checking this box, I admit that I am not reading any of these statements."
+          required: false

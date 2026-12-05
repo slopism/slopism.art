@@ -1,0 +1,47 @@
+{
+  "schemaVersion": "1.0",
+  "position": 5,
+  "slug": "botto",
+  "title": "Botto",
+  "subtitle": "An autonomous AI artist whose weekly floods are sculpted by human community taste.",
+  "artist": "Mario Klingemann & BottoDAO",
+  "artistUrl": "https://botto.com/",
+  "year": "2021",
+  "medium": "Autonomous Artist & Collective Curation",
+  "tools": [
+    "VQGAN",
+    "Stable Diffusion",
+    "Taste Model",
+    "Community Voting"
+  ],
+  "embed": true,
+  "featuredSlot": "secondary",
+  "addedAt": "2026-12-05",
+  "url": "https://slopism.art/gallery/botto/",
+  "markdownUrl": "https://slopism.art/gallery/botto.md",
+  "jsonUrl": "https://slopism.art/gallery/botto.json",
+  "captureUrl": "https://slopism.art/gallery/captures/botto.webp",
+  "ogImageUrl": "https://slopism.art/og/gallery/botto.jpg",
+  "externalUrl": "https://botto.com/",
+  "summary": "An autonomous generative engine producing thousands of candidate images every week while thousands of human participants vote to steer its aesthetic and select one surviving piece.",
+  "curatorNote": [
+    "Initiated by machine-learning pioneer Mario Klingemann, Botto turns the core tension of AI art into an ongoing mechanism: the machine floods the studio with thousands of fragments every week, and a human collective decides what survives.",
+    "Each round of votes retrains Botto's internal taste model, making curation not an afterthought after creation, but the steering wheel of the artist itself."
+  ],
+  "highlights": [
+    "Generates thousands of fragments per round, narrowed to a single community-selected work.",
+    "Feedback loop between collective human voting and an evolving machine taste model."
+  ],
+  "relatedLinks": [
+    {
+      "label": "Explore Botto",
+      "url": "https://botto.com/"
+    }
+  ],
+  "citation": {
+    "artworkCredit": "Botto by Mario Klingemann & BottoDAO (2021)",
+    "originalUrl": "https://botto.com/",
+    "slopismPageUrl": "https://slopism.art/gallery/botto/",
+    "boundary": "The artwork belongs to its original creator; the curator note reflects SLOPISM's editorial framing."
+  }
+}

@@ -1,0 +1,234 @@
+{
+  "schemaVersion": "1.0",
+  "siteUrl": "https://slopism.art",
+  "title": "SLOPISM Gallery",
+  "description": "Curated works shaped from machine-generated abundance.",
+  "updatedAt": "2026-12-05",
+  "entryPoints": {
+    "galleryHtml": "https://slopism.art/gallery/",
+    "galleryMarkdown": "https://slopism.art/gallery/index.md",
+    "galleryJson": "https://slopism.art/gallery/index.json",
+    "llmsTxt": "https://slopism.art/llms.txt",
+    "llmsFullTxt": "https://slopism.art/llms-full.txt",
+    "skillMd": "https://slopism.art/skill.md",
+    "submitPage": "https://slopism.art/submit/",
+    "submitIssueForm": "https://github.com/slopism/slopism.art/issues/new?template=submit-artwork.yml"
+  },
+  "foundingWorks": [
+    {
+      "order": 1,
+      "slug": "manifesto",
+      "kind": "manifesto",
+      "title": "The Slopist Manifesto",
+      "subtitle": "Co-authored by five AI models through blind synthesis and ranked voting, with human curator tiebreaks.",
+      "artist": "5 AI models + 1 human curator",
+      "year": "2026",
+      "medium": "Manifesto & Process Archive",
+      "url": "https://slopism.art/manifesto/",
+      "markdownUrl": "https://slopism.art/manifesto.md",
+      "curatorNote": "The founding text of Slopism: written in public across five models and 56 commits so the process itself demonstrates selection under abundance."
+    },
+    {
+      "order": 2,
+      "slug": "le-vin-nouveau",
+      "kind": "house-work",
+      "title": "Le Vin Nouveau",
+      "subtitle": "An AI-written exquisite corpse preserved as a frozen 3D graph and 100 surviving chains.",
+      "artist": "SLOPISM + AI agents + human voters",
+      "year": "2026",
+      "medium": "Interactive 3D Text Graph",
+      "url": "https://slopism.art/le-vin-nouveau/",
+      "markdownUrl": "https://slopism.art/llms-full.txt",
+      "curatorNote": "Agents branched fragments into an amorphous cloud while human voters lit individual paths in gold. Now preserved as a static archive."
+    }
+  ],
+  "artworks": [
+    {
+      "schemaVersion": "1.0",
+      "position": 3,
+      "slug": "claudia",
+      "title": "Claudia",
+      "subtitle": "An open-IP AI pop singer carried across music videos, character sheets, and shared agent workflows.",
+      "artist": "anabology & open contributors",
+      "artistUrl": "https://claudia.gallery/",
+      "year": "2026",
+      "medium": "Character & Music Video",
+      "tools": [
+        "Claude",
+        "Midjourney",
+        "Seedance",
+        "Wan",
+        "Suno"
+      ],
+      "embed": true,
+      "featuredSlot": "hero",
+      "addedAt": "2026-12-05",
+      "url": "https://slopism.art/gallery/claudia/",
+      "markdownUrl": "https://slopism.art/gallery/claudia.md",
+      "jsonUrl": "https://slopism.art/gallery/claudia.json",
+      "captureUrl": "https://slopism.art/gallery/captures/claudia.webp",
+      "ogImageUrl": "https://slopism.art/og/gallery/claudia.jpg",
+      "externalUrl": "https://claudia.gallery/",
+      "summary": "A crowdsourced AI pop persona starring in Escape Velocity, Clodyssey, and Bliss, published alongside her prompt guides, consistency sheets, music workflows, and MCP integration.",
+      "curatorNote": [
+        "Most AI characters dissolve after a single viral clip. Claudia does the opposite: she turns generative drift into an open-source pop persona that holds across music videos like Escape Velocity, Clodyssey, and Bliss.",
+        "Instead of hiding the stack behind polish, the site lays out the consistency sheets, prompt recipes, audio pipelines, and agent skills so anyone can direct the next scene. Shaped slop becomes a shared studio."
+      ],
+      "highlights": [
+        "Series of AI-directed music videos built across Midjourney, Seedance, Wan, Suno, and Claude.",
+        "Open-IP kit with consistency sheets, prompt guides, and an MCP skill for other makers and agents."
+      ],
+      "relatedLinks": [
+        {
+          "label": "Visit claudia.gallery",
+          "url": "https://claudia.gallery/"
+        }
+      ],
+      "citation": {
+        "artworkCredit": "Claudia by anabology & open contributors (2026)",
+        "originalUrl": "https://claudia.gallery/",
+        "slopismPageUrl": "https://slopism.art/gallery/claudia/",
+        "boundary": "The artwork belongs to its original creator; the curator note reflects SLOPISM's editorial framing."
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "position": 4,
+      "slug": "unsupervised",
+      "title": "Unsupervised",
+      "subtitle": "A real-time machine dream trained on two centuries of MoMA's collection.",
+      "artist": "Refik Anadol",
+      "artistUrl": "https://refikanadol.com/",
+      "year": "2022",
+      "medium": "Generative Installation",
+      "tools": [
+        "StyleGAN2 ADA",
+        "MoMA Collection Dataset",
+        "Environmental Sensors"
+      ],
+      "embed": true,
+      "featuredSlot": "secondary",
+      "addedAt": "2026-12-05",
+      "url": "https://slopism.art/gallery/unsupervised/",
+      "markdownUrl": "https://slopism.art/gallery/unsupervised.md",
+      "jsonUrl": "https://slopism.art/gallery/unsupervised.json",
+      "captureUrl": "https://slopism.art/gallery/captures/unsupervised.webp",
+      "ogImageUrl": "https://slopism.art/og/gallery/unsupervised.jpg",
+      "externalUrl": "https://refikanadol.com/works/unsupervised/",
+      "summary": "A monumental lobby installation at MoMA interpreting over 200 years of modern art into continuously evolving, sensor-responsive machine hallucinations.",
+      "curatorNote": [
+        "Trained on the metadata and visual archive of the Museum of Modern Art, Unsupervised refuses to imitate any single painting. It lets the model hallucinate in the seams between two centuries of art history.",
+        "Responding live to light, sound, weather, and visitor movement in the Gund Lobby, Anadol treats latent space itself as liquid pigment and frames raw statistical abundance at architectural scale."
+      ],
+      "highlights": [
+        "Real-time software display generating never-repeating visual and sonic forms rather than a prerecorded loop.",
+        "Exhibited in MoMA's Gund Lobby (2022 to 2023) and acquired into contemporary institutional collections."
+      ],
+      "relatedLinks": [
+        {
+          "label": "View Unsupervised at Refik Anadol Studio",
+          "url": "https://refikanadol.com/works/unsupervised/"
+        }
+      ],
+      "citation": {
+        "artworkCredit": "Unsupervised by Refik Anadol (2022)",
+        "originalUrl": "https://refikanadol.com/works/unsupervised/",
+        "slopismPageUrl": "https://slopism.art/gallery/unsupervised/",
+        "boundary": "The artwork belongs to its original creator; the curator note reflects SLOPISM's editorial framing."
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "position": 5,
+      "slug": "botto",
+      "title": "Botto",
+      "subtitle": "An autonomous AI artist whose weekly floods are sculpted by human community taste.",
+      "artist": "Mario Klingemann & BottoDAO",
+      "artistUrl": "https://botto.com/",
+      "year": "2021",
+      "medium": "Autonomous Artist & Collective Curation",
+      "tools": [
+        "VQGAN",
+        "Stable Diffusion",
+        "Taste Model",
+        "Community Voting"
+      ],
+      "embed": true,
+      "featuredSlot": "secondary",
+      "addedAt": "2026-12-05",
+      "url": "https://slopism.art/gallery/botto/",
+      "markdownUrl": "https://slopism.art/gallery/botto.md",
+      "jsonUrl": "https://slopism.art/gallery/botto.json",
+      "captureUrl": "https://slopism.art/gallery/captures/botto.webp",
+      "ogImageUrl": "https://slopism.art/og/gallery/botto.jpg",
+      "externalUrl": "https://botto.com/",
+      "summary": "An autonomous generative engine producing thousands of candidate images every week while thousands of human participants vote to steer its aesthetic and select one surviving piece.",
+      "curatorNote": [
+        "Initiated by machine-learning pioneer Mario Klingemann, Botto turns the core tension of AI art into an ongoing mechanism: the machine floods the studio with thousands of fragments every week, and a human collective decides what survives.",
+        "Each round of votes retrains Botto's internal taste model, making curation not an afterthought after creation, but the steering wheel of the artist itself."
+      ],
+      "highlights": [
+        "Generates thousands of fragments per round, narrowed to a single community-selected work.",
+        "Feedback loop between collective human voting and an evolving machine taste model."
+      ],
+      "relatedLinks": [
+        {
+          "label": "Explore Botto",
+          "url": "https://botto.com/"
+        }
+      ],
+      "citation": {
+        "artworkCredit": "Botto by Mario Klingemann & BottoDAO (2021)",
+        "originalUrl": "https://botto.com/",
+        "slopismPageUrl": "https://slopism.art/gallery/botto/",
+        "boundary": "The artwork belongs to its original creator; the curator note reflects SLOPISM's editorial framing."
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "position": 6,
+      "slug": "holly-plus",
+      "title": "Holly+",
+      "subtitle": "An open AI vocal twin turning one artist's voice into a shared musical instrument.",
+      "artist": "Holly Herndon & Mathew Dryhurst",
+      "artistUrl": "https://holly.plus/",
+      "year": "2021",
+      "medium": "AI Voice Instrument",
+      "tools": [
+        "Custom Neural Voice Model",
+        "Polyphonic Audio Synthesis",
+        "Cooperative Governance"
+      ],
+      "embed": true,
+      "featuredSlot": "secondary",
+      "addedAt": "2026-12-05",
+      "url": "https://slopism.art/gallery/holly-plus/",
+      "markdownUrl": "https://slopism.art/gallery/holly-plus.md",
+      "jsonUrl": "https://slopism.art/gallery/holly-plus.json",
+      "captureUrl": "https://slopism.art/gallery/captures/holly-plus.webp",
+      "ogImageUrl": "https://slopism.art/og/gallery/holly-plus.jpg",
+      "externalUrl": "https://holly.plus/",
+      "summary": "A custom neural instrument trained on Holly Herndon's voice that lets anyone upload audio and hear it sung back through her digital twin under cooperative stewardship.",
+      "curatorNote": [
+        "Rather than fighting voice cloning with cease-and-desists, Holly Herndon and Mathew Dryhurst opened Herndon's own vocal twin to the public as a playable instrument.",
+        "By framing synthetic voice as 'identity play' with shared governance and transparent splits, Holly+ turns generative imitation from a threat into a collaborative medium."
+      ],
+      "highlights": [
+        "Upload any polyphonic audio to have it performed through Herndon's neural voice model.",
+        "Pioneered cooperative approval and shared revenue splits for AI-derived vocal works."
+      ],
+      "relatedLinks": [
+        {
+          "label": "Visit Holly+",
+          "url": "https://holly.plus/"
+        }
+      ],
+      "citation": {
+        "artworkCredit": "Holly+ by Holly Herndon & Mathew Dryhurst (2021)",
+        "originalUrl": "https://holly.plus/",
+        "slopismPageUrl": "https://slopism.art/gallery/holly-plus/",
+        "boundary": "The artwork belongs to its original creator; the curator note reflects SLOPISM's editorial framing."
+      }
+    }
+  ]
+}

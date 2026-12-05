@@ -1,0 +1,66 @@
+name: Validate artwork submission
+
+on:
+  issues:
+    types: [opened, edited]
+
+permissions:
+  issues: write
+  contents: read
+
+jobs:
+  validate:
+    if: contains(github.event.issue.labels.*.name, 'artwork-submission')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Validate submission body
+        id: validate
+        env:
+          ISSUE_BODY: ${{ github.event.issue.body }}
+        run: |
+          node scripts/validate-submission.mjs > validation.json
+          cat validation.json
+
+      - name: Update labels and post result
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require("node:fs");
+            const result = JSON.parse(fs.readFileSync("validation.json", "utf8"));
+            const { owner, repo } = context.repo;
+            const issue_number = context.issue.number;
+
+            const toRemove = result.passed
+              ? ["validation-pending", "validation-failed"]
+              : ["validation-pending", "validation-passed"];
+            const toAdd = result.passed ? ["validation-passed"] : ["validation-failed"];
+
+            for (const name of toRemove) {
+              try {
+                await github.rest.issues.removeLabel({ owner, repo, issue_number, name });
+              } catch {
+                // Label may not be present yet.
+              }
+            }
+
+            await github.rest.issues.addLabels({
+              owner,
+              repo,
+              issue_number,
+              labels: toAdd,
+            });
+
+            await github.rest.issues.createComment({
+              owner,
+              repo,
+              issue_number,
+              body: result.comment,
+            });

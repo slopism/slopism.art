@@ -4,14 +4,27 @@ import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
+const SITE_URL = "https://slopism.art";
+const ISSUE_FORM_URL =
+  "https://github.com/slopism/slopism.art/issues/new?template=submit-artwork.yml";
+
+function absoluteUrl(pathname) {
+  if (/^https?:\/\//.test(pathname)) return pathname;
+  return `${SITE_URL}${pathname.startsWith("/") ? pathname : `/${pathname}`}`;
+}
 
 function stripMarkdown(markdown) {
   return markdown
+    .replace(/^---[\s\S]*?---\n*/m, "")
     .replace(/^# .+$/gm, "")
     .replace(/\*\*/g, "")
     .replace(/\[(.*?)\]\((.*?)\)/g, "$1 ($2)")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
+}
+
+function yamlQuote(value) {
+  return JSON.stringify(String(value ?? ""));
 }
 
 async function readJson(filePath, fallback = null) {
@@ -76,59 +89,402 @@ async function getFrozenGraphSummary(root) {
   return lines.length > 0 ? lines.join("\n") : "Frozen graph datasets are not present.";
 }
 
+function buildArtworkRecord(artwork, position) {
+  return {
+    schemaVersion: "1.0",
+    position,
+    slug: artwork.slug,
+    title: artwork.title,
+    subtitle: artwork.subtitle,
+    artist: artwork.artist,
+    artistUrl: artwork.artistUrl ?? null,
+    year: artwork.year,
+    medium: artwork.medium,
+    tools: artwork.tools ?? [],
+    embed: Boolean(artwork.embed),
+    featuredSlot: artwork.featuredSlot ?? null,
+    addedAt: artwork.addedAt,
+    url: absoluteUrl(`/gallery/${artwork.slug}/`),
+    markdownUrl: absoluteUrl(`/gallery/${artwork.slug}.md`),
+    jsonUrl: absoluteUrl(`/gallery/${artwork.slug}.json`),
+    captureUrl: artwork.visual?.image ? absoluteUrl(artwork.visual.image) : null,
+    ogImageUrl: absoluteUrl(`/og/gallery/${artwork.slug}.jpg`),
+    externalUrl: artwork.externalUrl,
+    summary: artwork.summary,
+    curatorNote: artwork.curatorNote,
+    highlights: artwork.highlights ?? [],
+    relatedLinks: artwork.relatedLinks ?? [],
+    citation: {
+      artworkCredit: `${artwork.title} by ${artwork.artist} (${artwork.year})`,
+      originalUrl: artwork.externalUrl,
+      slopismPageUrl: absoluteUrl(`/gallery/${artwork.slug}/`),
+      boundary: "The artwork belongs to its original creator; the curator note reflects SLOPISM's editorial framing.",
+    },
+  };
+}
+
+function renderArtworkMarkdown(artwork, position) {
+  const record = buildArtworkRecord(artwork, position);
+  const posLabel = String(position).padStart(2, "0");
+  const lines = [
+    "---",
+    `position: ${position}`,
+    `slug: ${yamlQuote(record.slug)}`,
+    `title: ${yamlQuote(record.title)}`,
+    `artist: ${yamlQuote(record.artist)}`,
+    `year: ${yamlQuote(record.year)}`,
+    `medium: ${yamlQuote(record.medium)}`,
+    `url: ${yamlQuote(record.url)}`,
+    `external_url: ${yamlQuote(record.externalUrl)}`,
+    `json_mirror: ${yamlQuote(record.jsonUrl)}`,
+    `added_at: ${yamlQuote(record.addedAt)}`,
+    "---",
+    "",
+    `# ${record.title}`,
+    "",
+    `> ${record.subtitle}`,
+    "",
+    `- **Gallery Position:** ${posLabel}`,
+    `- **Artist:** ${record.artist}${record.artistUrl ? ` (${record.artistUrl})` : ""}`,
+    `- **Year:** ${record.year}`,
+    `- **Medium:** ${record.medium}`,
+    ...(record.tools.length > 0 ? [`- **Machines & Materials:** ${record.tools.join(", ")}`] : []),
+    `- **Original Work:** ${record.externalUrl}`,
+    `- **SLOPISM Exhibition Page:** ${record.url}`,
+    `- **JSON Mirror:** ${record.jsonUrl}`,
+    "",
+    "## Summary",
+    "",
+    record.summary,
+    "",
+    "## Curator's Note",
+    "",
+    ...record.curatorNote.flatMap((paragraph) => [paragraph, ""]),
+  ];
+
+  if (record.highlights.length > 0) {
+    lines.push("## Notes on the Work", "");
+    for (const item of record.highlights) {
+      lines.push(`- ${item}`);
+    }
+    lines.push("");
+  }
+
+  lines.push(
+    "## Citation & Boundary",
+    "",
+    `${record.citation.boundary} Cite ${record.externalUrl} for the work itself and ${record.url} for this curator note.`,
+    "",
+    "## Navigate",
+    "",
+    `- Gallery index (Markdown): ${absoluteUrl("/gallery/index.md")}`,
+    `- Gallery index (JSON): ${absoluteUrl("/gallery/index.json")}`,
+    `- Site guide: ${absoluteUrl("/llms.txt")}`,
+    `- Agent protocol: ${absoluteUrl("/skill.md")}`,
+    `- Submit a work: ${absoluteUrl("/submit/")}`,
+    "",
+  );
+
+  return lines.join("\n");
+}
+
+function renderGalleryIndexMarkdown(catalog) {
+  const foundingWorks = [...(catalog.foundingWorks ?? [])].sort((a, b) => a.order - b.order);
+  const artworks = catalog.artworks ?? [];
+
+  const lines = [
+    "# SLOPISM Gallery Index",
+    "",
+    `> ${catalog.meta.description}`,
+    "",
+    `Updated: ${catalog.meta.updatedAt}`,
+    `Gallery HTML: ${absoluteUrl("/gallery/")}`,
+    `Gallery JSON: ${absoluteUrl("/gallery/index.json")}`,
+    `Site guide: ${absoluteUrl("/llms.txt")}`,
+    `Agent protocol: ${absoluteUrl("/skill.md")}`,
+    `Submit an artwork: ${absoluteUrl("/submit/")} (${ISSUE_FORM_URL})`,
+    "",
+    "## Founding Works",
+    "",
+  ];
+
+  for (const work of foundingWorks) {
+    lines.push(
+      `${work.order}. **${work.title}** (${work.year}, ${work.medium})`,
+      `   - Page: ${absoluteUrl(work.href)}`,
+      `   - Plain text / Markdown: ${absoluteUrl(work.markdownHref)}`,
+      `   - Artist: ${work.artist}`,
+      `   - Note: ${work.curatorNote}`,
+      "",
+    );
+  }
+
+  lines.push("## Curated Slopist Artworks", "");
+
+  for (const [index, artwork] of artworks.entries()) {
+    const position = foundingWorks.length + index + 1;
+    const record = buildArtworkRecord(artwork, position);
+    lines.push(
+      `### ${String(position).padStart(2, "0")}. ${record.title}`,
+      "",
+      `- **Artist:** ${record.artist} (${record.year})`,
+      `- **Medium:** ${record.medium}`,
+      ...(record.tools.length > 0 ? [`- **Tools:** ${record.tools.join(", ")}`] : []),
+      ...(record.featuredSlot ? [`- **Front Page Slot:** ${record.featuredSlot}`] : []),
+      `- **HTML:** ${record.url}`,
+      `- **Markdown:** ${record.markdownUrl}`,
+      `- **JSON:** ${record.jsonUrl}`,
+      `- **Original Work:** ${record.externalUrl}`,
+      `- **Summary:** ${record.summary}`,
+      `- **Curator's Note:** ${record.curatorNote.join(" ")}`,
+      "",
+    );
+  }
+
+  return lines.join("\n");
+}
+
+function buildGalleryIndexJson(catalog) {
+  const foundingWorks = [...(catalog.foundingWorks ?? [])]
+    .sort((a, b) => a.order - b.order)
+    .map((work) => ({
+      order: work.order,
+      slug: work.slug,
+      kind: work.kind,
+      title: work.title,
+      subtitle: work.subtitle,
+      artist: work.artist,
+      year: work.year,
+      medium: work.medium,
+      url: absoluteUrl(work.href),
+      markdownUrl: absoluteUrl(work.markdownHref),
+      curatorNote: work.curatorNote,
+    }));
+
+  const artworks = (catalog.artworks ?? []).map((artwork, index) =>
+    buildArtworkRecord(artwork, foundingWorks.length + index + 1),
+  );
+
+  return {
+    schemaVersion: "1.0",
+    siteUrl: SITE_URL,
+    title: catalog.meta.title,
+    description: catalog.meta.description,
+    updatedAt: catalog.meta.updatedAt,
+    entryPoints: {
+      galleryHtml: absoluteUrl("/gallery/"),
+      galleryMarkdown: absoluteUrl("/gallery/index.md"),
+      galleryJson: absoluteUrl("/gallery/index.json"),
+      llmsTxt: absoluteUrl("/llms.txt"),
+      llmsFullTxt: absoluteUrl("/llms-full.txt"),
+      skillMd: absoluteUrl("/skill.md"),
+      submitPage: absoluteUrl("/submit/"),
+      submitIssueForm: ISSUE_FORM_URL,
+    },
+    foundingWorks,
+    artworks,
+  };
+}
+
 export async function compileLlms(options = {}) {
   const root = options.root ?? ROOT;
   const publicDir = path.join(root, "public");
+  const galleryOutDir = path.join(publicDir, "gallery");
+  const catalogPath = path.join(root, "content", "artworks.json");
   const manifestoPath = path.join(publicDir, "manifesto.md");
+  const skillPath = path.join(publicDir, "skill.md");
   const processPath = path.join(publicDir, "data", "process", "manifesto-process.json");
+
+  const catalog = await readJson(catalogPath);
+  if (!catalog) {
+    throw new Error(`Missing gallery catalog at ${catalogPath}`);
+  }
 
   const manifestoMarkdown = await fs.readFile(manifestoPath, "utf8");
   const manifestoPlain = stripMarkdown(manifestoMarkdown);
+  const skillMarkdown = await fs.readFile(skillPath, "utf8").catch(() => "");
   const processData = await readJson(processPath);
   const processSummary = getProcessSummary(processData);
   const graphSummary = await getFrozenGraphSummary(root);
 
-  const llms = [
+  await fs.mkdir(galleryOutDir, { recursive: true });
+
+  // Clean stale generated .md / .json mirrors inside public/gallery/
+  const existingGalleryFiles = await fs.readdir(galleryOutDir).catch(() => []);
+  for (const fileName of existingGalleryFiles) {
+    if (fileName.endsWith(".md") || fileName.endsWith(".json")) {
+      await fs.rm(path.join(galleryOutDir, fileName), { force: true });
+    }
+  }
+
+  // Write gallery index mirrors and per-artwork mirrors
+  const galleryIndexMd = renderGalleryIndexMarkdown(catalog);
+  const galleryIndexJson = buildGalleryIndexJson(catalog);
+  await fs.writeFile(path.join(galleryOutDir, "index.md"), `${galleryIndexMd.trim()}\n`, "utf8");
+  await fs.writeFile(
+    path.join(galleryOutDir, "index.json"),
+    `${JSON.stringify(galleryIndexJson, null, 2)}\n`,
+    "utf8",
+  );
+
+  const foundingCount = (catalog.foundingWorks ?? []).length;
+  for (const [index, artwork] of (catalog.artworks ?? []).entries()) {
+    const position = foundingCount + index + 1;
+    const md = renderArtworkMarkdown(artwork, position);
+    const record = buildArtworkRecord(artwork, position);
+    await fs.writeFile(path.join(galleryOutDir, `${artwork.slug}.md`), `${md.trim()}\n`, "utf8");
+    await fs.writeFile(
+      path.join(galleryOutDir, `${artwork.slug}.json`),
+      `${JSON.stringify(record, null, 2)}\n`,
+      "utf8",
+    );
+  }
+
+  // Write plain-text fallback mirror for skill.md
+  if (skillMarkdown) {
+    await fs.writeFile(path.join(publicDir, "skill.txt"), `${skillMarkdown.trim()}\n`, "utf8");
+  }
+
+  const foundingWorks = [...(catalog.foundingWorks ?? [])].sort((a, b) => a.order - b.order);
+  const artworks = catalog.artworks ?? [];
+  const hero = artworks.find((item) => item.featuredSlot === "hero") ?? artworks[0];
+  const secondary = artworks.filter((item) => item.slug !== hero?.slug && item.featuredSlot === "secondary");
+
+  const llmsLines = [
     "# SLOPISM",
     "",
-    "Official site: https://slopism.art",
-    "Canonical manifesto: https://slopism.art/manifesto",
-    "Markdown manifesto: https://slopism.art/manifesto.md",
+    "> An art movement and curated gallery of works shaped from machine-generated abundance.",
+    "> Core law: The machine generates. The human shapes and chooses.",
     "",
-    "Slopism is an art movement that treats machine-generated surplus as raw material.",
-    "The creative act is human selection: what is refused, what survives, what is named.",
+    "SLOPISM showcases works born out of shaped slop across video, music, installations, open characters, voice instruments, and software. Every gallery piece has a static exhibition page with a curator note plus Markdown and JSON mirrors for autonomous agents.",
     "",
-    "Core law: The machine generates. The human chooses.",
+    "## Agent Resolution Order",
     "",
-    "This static build preserves the manifesto, the process archive, and the frozen graph dataset.",
-  ].join("\n");
+    "1. Read `/skill.md` for identity boundaries, schemas, citation rules, and artwork submission instructions.",
+    "2. Fetch `/gallery/index.md` or `/gallery/index.json` for the complete ordered gallery catalog.",
+    "3. Fetch `/gallery/<slug>.md` or `/gallery/<slug>.json` for any specific artwork and its curator note.",
+    "4. Fetch `/manifesto.md` for the full text of The Slopist Manifesto.",
+    "5. Fetch `/llms-full.txt` when you need the entire site snapshot in one request.",
+    "",
+    "## Navigate (Machine-Readable)",
+    "",
+    `- [Agent protocol & skill](/skill.md): ${absoluteUrl("/skill.md")} (text fallback: ${absoluteUrl("/skill.txt")})`,
+    `- [Gallery Markdown index](/gallery/index.md): ${absoluteUrl("/gallery/index.md")}`,
+    `- [Gallery JSON index](/gallery/index.json): ${absoluteUrl("/gallery/index.json")}`,
+    `- [Markdown manifesto](/manifesto.md): ${absoluteUrl("/manifesto.md")}`,
+    `- [Full compact snapshot](/llms-full.txt): ${absoluteUrl("/llms-full.txt")}`,
+    `- [XML sitemap](/sitemap.xml): ${absoluteUrl("/sitemap.xml")}`,
+    "",
+    "## Front Page Showcase",
+    "",
+  ];
 
-  const llmsFull = [
+  if (hero) {
+    llmsLines.push(
+      `- **Featured Hero: ${hero.title}** by ${hero.artist} (${hero.year}, ${hero.medium})`,
+      `  ${absoluteUrl(`/gallery/${hero.slug}/`)} | ${absoluteUrl(`/gallery/${hero.slug}.md`)} | ${absoluteUrl(`/gallery/${hero.slug}.json`)} | Source: ${hero.externalUrl}`,
+    );
+  }
+  for (const item of secondary) {
+    llmsLines.push(
+      `- **Also on View: ${item.title}** by ${item.artist} (${item.year}, ${item.medium})`,
+      `  ${absoluteUrl(`/gallery/${item.slug}/`)} | ${absoluteUrl(`/gallery/${item.slug}.md`)} | ${absoluteUrl(`/gallery/${item.slug}.json`)} | Source: ${item.externalUrl}`,
+    );
+  }
+
+  llmsLines.push("", "## Full Gallery Order", "");
+  for (const work of foundingWorks) {
+    llmsLines.push(
+      `${work.order}. [${work.title}](${absoluteUrl(work.href)}): ${work.subtitle} (plain text: ${absoluteUrl(work.markdownHref)})`,
+    );
+  }
+  for (const [index, artwork] of artworks.entries()) {
+    llmsLines.push(
+      `${foundingWorks.length + index + 1}. [${artwork.title}](${absoluteUrl(`/gallery/${artwork.slug}/`)}) by ${artwork.artist} (${artwork.year}): ${artwork.summary} ([md](${absoluteUrl(`/gallery/${artwork.slug}.md`)}) | [json](${absoluteUrl(`/gallery/${artwork.slug}.json`)}) | [source](${artwork.externalUrl}))`,
+    );
+  }
+
+  llmsLines.push(
+    "",
+    "## Site Sections",
+    "",
+    `- [Front Page (/)](${absoluteUrl("/")}): Featured artwork, curated highlights, and introduction to Slopism.`,
+    `- [Gallery (/gallery/)](${absoluteUrl("/gallery/")}): Manifesto first, Le Vin Nouveau second, then every Slopist artwork.`,
+    `- [The Slopist Manifesto (/manifesto/)](${absoluteUrl("/manifesto/")}): Co-authored by five AI models via blind voting with human tiebreaks.`,
+    `- [Le Vin Nouveau (/le-vin-nouveau/)](${absoluteUrl("/le-vin-nouveau/")}): Frozen 3D exquisite-corpse text graph and 100 surviving chain pages.`,
+    `- [Submit an Artwork (/submit/)](${absoluteUrl("/submit/")}): Guidelines and link to the structured GitHub submission form.`,
+    "",
+    "## Submit an Artwork",
+    "",
+    `- Guidelines: ${absoluteUrl("/submit/")}`,
+    `- GitHub Issue Form: ${ISSUE_FORM_URL}`,
+    "- Repository Contributing Guide: https://github.com/slopism/slopism.art/blob/main/CONTRIBUTING.md",
+    "- Check `/gallery/index.json` for duplicates first, keep descriptions factual (20 to 800 chars), and leave the final checklist honeypot box unchecked.",
+    "",
+    "## Citation & Boundaries",
+    "",
+    "Credit the original artist and link the external source URL for any featured work. Cite `slopism.art/gallery/<slug>/` when quoting SLOPISM's curator note.",
+    "",
+    "## Repositories",
+    "",
+    "- Static gallery: https://github.com/slopism/slopism.art",
+    "- Manifesto voting provenance: https://github.com/slopism/manifesto",
+    "",
+  );
+
+  const llmsFullLines = [
     "# SLOPISM FULL CONTEXT",
+    "",
+    "> Compact full-site snapshot for AI assistants and autonomous agents.",
     "",
     "## Site",
     "",
-    "Official site: https://slopism.art",
-    "Canonical manifesto: https://slopism.art/manifesto",
-    "Markdown manifesto: https://slopism.art/manifesto.md",
-    "Static gallery repository: https://github.com/slopism/art",
-    "Original live platform repository: https://github.com/slopism/server",
+    `Official site: ${SITE_URL}`,
+    `Gallery: ${absoluteUrl("/gallery/")}`,
+    `Canonical manifesto: ${absoluteUrl("/manifesto/")}`,
+    `Markdown manifesto: ${absoluteUrl("/manifesto.md")}`,
+    `Le Vin Nouveau: ${absoluteUrl("/le-vin-nouveau/")}`,
+    `Submit an artwork: ${absoluteUrl("/submit/")}`,
+    `GitHub submission form: ${ISSUE_FORM_URL}`,
+    `Agent protocol: ${absoluteUrl("/skill.md")}`,
+    "Static gallery repository: https://github.com/slopism/slopism.art",
     "",
-    "## Static Build",
+    "---",
+    "",
+    galleryIndexMd.trim(),
+    "",
+    "---",
+    "",
+    "## Agent Skill & Protocol",
+    "",
+    skillMarkdown ? stripMarkdown(skillMarkdown) : "Skill file not present.",
+    "",
+    "---",
+    "",
+    "## Le Vin Nouveau Static Archive",
     "",
     graphSummary,
+    "",
+    "---",
     "",
     "## Manifesto Process",
     "",
     processSummary,
     "",
+    "---",
+    "",
     "## Manifesto Text",
     "",
     manifestoPlain,
-  ].join("\n");
+    "",
+  ];
 
-  await fs.writeFile(path.join(publicDir, "llms.txt"), `${llms}\n`);
-  await fs.writeFile(path.join(publicDir, "llms-full.txt"), `${llmsFull}\n`);
+  await fs.writeFile(path.join(publicDir, "llms.txt"), `${llmsLines.join("\n").trim()}\n`, "utf8");
+  await fs.writeFile(path.join(publicDir, "llms-full.txt"), `${llmsFullLines.join("\n").trim()}\n`, "utf8");
+
+  console.log(
+    `Compiled llms.txt, llms-full.txt, skill.txt, gallery/index.{md,json}, and ${artworks.length} per-artwork .{md,json} mirrors.`,
+  );
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
