@@ -8,14 +8,15 @@ const DESCRIPTION =
 
 export const metadata: Metadata = {
   title: {
-    default: "SLOPISM — The Slopist Manifesto",
-    template: "%s — SLOPISM",
+    default: "SLOPISM",
+    template: "%s | SLOPISM",
   },
   description: DESCRIPTION,
   metadataBase: new URL(SITE_URL),
   keywords: [
     "slopism",
     "slopsism",
+    "slopism gallery",
     "AI art",
     "art movement",
     "AI slop",
@@ -44,16 +45,16 @@ export const metadata: Metadata = {
     type: "website",
     url: SITE_URL,
     siteName: "SLOPISM",
-    title: "SLOPISM — The Slopist Manifesto",
+    title: "SLOPISM",
     description: DESCRIPTION,
     locale: "en_US",
     images: [{ url: "/og.png" }],
   },
   twitter: {
-    card: "summary",
+    card: "summary_large_image",
     site: "@slopism_art",
     creator: "@slopism_art",
-    title: "SLOPISM — The Slopist Manifesto",
+    title: "SLOPISM",
     description: DESCRIPTION,
     images: ["/og-s.png"],
   },
@@ -68,7 +69,6 @@ export const metadata: Metadata = {
     ],
     apple: [{ url: "/apple-icon.png", sizes: "180x180" }],
   },
-
 };
 
 export const viewport: Viewport = {
@@ -88,6 +88,20 @@ export default function RootLayout({
           rel="stylesheet"
         />
         <link rel="sitemap" type="application/xml" href="/sitemap.xml" />
+        <link rel="help" href="/skill.md" title="Slopism agent protocol" />
+        <link rel="alternate" type="text/plain" href="/llms.txt" title="Slopism llms.txt" />
+        <link
+          rel="alternate"
+          type="text/markdown"
+          href="/gallery/index.md"
+          title="Slopism gallery Markdown index"
+        />
+        <link
+          rel="alternate"
+          type="application/json"
+          href="/gallery/index.json"
+          title="Slopism gallery JSON index"
+        />
         <script
           async
           src="https://www.googletagmanager.com/gtag/js?id=G-F6917MT0WG"
@@ -113,6 +127,7 @@ export default function RootLayout({
                 "https://x.com/slopism_art",
                 "https://bsky.app/profile/slopism.bsky.social",
                 "https://github.com/slopism",
+                "https://github.com/slopism/slopism.art",
                 "https://github.com/slopism/manifesto",
                 "https://www.instagram.com/slopism.art",
               ],
@@ -128,6 +143,7 @@ export default function RootLayout({
               keywords: [
                 "slopism",
                 "slopsism",
+                "slopism gallery",
                 "AI art",
                 "art movement",
                 "AI slop",

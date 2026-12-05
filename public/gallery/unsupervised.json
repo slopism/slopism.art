@@ -1,0 +1,46 @@
+{
+  "schemaVersion": "1.0",
+  "position": 4,
+  "slug": "unsupervised",
+  "title": "Unsupervised",
+  "subtitle": "A real-time machine dream trained on two centuries of MoMA's collection.",
+  "artist": "Refik Anadol",
+  "artistUrl": "https://refikanadol.com/",
+  "year": "2022",
+  "medium": "Generative Installation",
+  "tools": [
+    "StyleGAN2 ADA",
+    "MoMA Collection Dataset",
+    "Environmental Sensors"
+  ],
+  "embed": true,
+  "featuredSlot": "secondary",
+  "addedAt": "2026-12-05",
+  "url": "https://slopism.art/gallery/unsupervised/",
+  "markdownUrl": "https://slopism.art/gallery/unsupervised.md",
+  "jsonUrl": "https://slopism.art/gallery/unsupervised.json",
+  "captureUrl": "https://slopism.art/gallery/captures/unsupervised.webp",
+  "ogImageUrl": "https://slopism.art/og/gallery/unsupervised.jpg",
+  "externalUrl": "https://refikanadol.com/works/unsupervised/",
+  "summary": "A monumental lobby installation at MoMA interpreting over 200 years of modern art into continuously evolving, sensor-responsive machine hallucinations.",
+  "curatorNote": [
+    "Trained on the metadata and visual archive of the Museum of Modern Art, Unsupervised refuses to imitate any single painting. It lets the model hallucinate in the seams between two centuries of art history.",
+    "Responding live to light, sound, weather, and visitor movement in the Gund Lobby, Anadol treats latent space itself as liquid pigment and frames raw statistical abundance at architectural scale."
+  ],
+  "highlights": [
+    "Real-time software display generating never-repeating visual and sonic forms rather than a prerecorded loop.",
+    "Exhibited in MoMA's Gund Lobby (2022 to 2023) and acquired into contemporary institutional collections."
+  ],
+  "relatedLinks": [
+    {
+      "label": "View Unsupervised at Refik Anadol Studio",
+      "url": "https://refikanadol.com/works/unsupervised/"
+    }
+  ],
+  "citation": {
+    "artworkCredit": "Unsupervised by Refik Anadol (2022)",
+    "originalUrl": "https://refikanadol.com/works/unsupervised/",
+    "slopismPageUrl": "https://slopism.art/gallery/unsupervised/",
+    "boundary": "The artwork belongs to its original creator; the curator note reflects SLOPISM's editorial framing."
+  }
+}

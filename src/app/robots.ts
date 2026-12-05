@@ -16,8 +16,12 @@ const AI_BOT_USER_AGENTS = [
 ];
 const AGENT_VISIBLE_PATHS = [
   "/",
+  "/gallery/",
   "/manifesto",
   "/le-vin-nouveau/",
+  "/submit/",
+  "/skill.md",
+  "/skill.txt",
   "/llms.txt",
   "/llms-full.txt",
   "/manifesto.md",
