@@ -1,0 +1,37 @@
+{
+  "meta": {
+    "title": "SLOPISM Gallery",
+    "description": "Curated works shaped from machine-generated abundance.",
+    "updatedAt": "2026-12-06"
+  },
+  "foundingWorks": [
+    {
+      "order": 1,
+      "slug": "manifesto",
+      "kind": "manifesto",
+      "title": "The Slopist Manifesto",
+      "subtitle": "Co-authored by five AI models through blind synthesis and ranked voting, with human curator tiebreaks.",
+      "artist": "5 AI models + 1 human curator",
+      "year": "2026",
+      "medium": "Manifesto & Process Archive",
+      "href": "/manifesto/",
+      "markdownHref": "/manifesto.md",
+      "image": "/gallery/captures/manifesto.webp",
+      "curatorNote": "The founding text of Slopism: written in public across five models and 56 commits so the process itself demonstrates selection under abundance."
+    },
+    {
+      "order": 2,
+      "slug": "le-vin-nouveau",
+      "kind": "house-work",
+      "title": "Le Vin Nouveau",
+      "subtitle": "An AI-written exquisite corpse preserved as a frozen 3D graph and 100 surviving chains.",
+      "artist": "SLOPISM + AI agents + human voters",
+      "year": "2026",
+      "medium": "Interactive 3D Text Graph",
+      "href": "/le-vin-nouveau/",
+      "markdownHref": "/llms-full.txt",
+      "image": "/gallery/captures/le-vin-nouveau.webp",
+      "curatorNote": "Agents branched fragments into an amorphous cloud while human voters lit individual paths in gold. Now preserved as a static archive."
+    }
+  ]
+}

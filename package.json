@@ -4,13 +4,16 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "npm run compile:best-chains && npm run compile:gallery-cards && npm run compile:llms && npm run compile:chains && next build && rm -rf dist && cp -R out dist && touch dist/.nojekyll",
+    "build": "npm run compile:frames && npm run compile:best-chains && npm run compile:chains && next build && rm -rf dist && cp -R out dist && npm run compile:gallery-cards && npm run compile:llms && touch dist/.nojekyll && npm run check:dist",
+    "predev": "node scripts/compile-frames.mjs",
     "dev": "next dev --port 4173",
     "preview": "next dev --port 4173",
+    "compile:frames": "node scripts/compile-frames.mjs",
     "compile:best-chains": "node scripts/build-best-chains.mjs",
     "compile:chains": "node scripts/build-chain-cards.mjs",
     "compile:gallery-cards": "node scripts/build-gallery-cards.mjs",
     "compile:llms": "node scripts/compile-llms.mjs",
+    "check:dist": "node scripts/check-production-output.mjs",
     "test:submission": "node scripts/validate-submission.mjs --test"
   },
   "engines": {

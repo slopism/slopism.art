@@ -1,13 +1,14 @@
 # Dependencies
 node_modules/
 
-# Build outputs
+# Build outputs & compiled registries
 dist/
 out/
 .next/
 .turbo/
 *.tsbuildinfo
 tmp/
+src/lib/polycss/frames/registry.generated.ts
 
 # Environment
 .env

@@ -11,20 +11,29 @@ This repo builds the static gallery at `https://slopism.art/` (Next.js static ex
 - `/manifesto/`: The Slopist Manifesto and process archive.
 - `/submit/` (`src/app/submit/page.tsx`): Submission guidelines linking to the structured GitHub issue form.
 
-## Agent & Machine-Readable Mirrors
+## Content Collection & PolyCSS Frames
 
-Keep all generated agent surfaces synced from `content/artworks.json` via `npm run compile:llms`:
+Adding an artwork touches only 2 files (or 3 with a bespoke 3D PolyCSS frame):
+
+1. `content/artworks/<slug>.json` (site meta and founding works live in `content/gallery.json`)
+2. `public/gallery/captures/<slug>.webp`
+3. Optional custom 3D frame: `src/lib/polycss/frames/<stage>.ts` (auto-registered at build time via `scripts/compile-frames.mjs`)
+
+## Build-Time Compiled Agent Mirrors & OG Cards
+
+Derived outputs are compiled directly into `dist/` during `npm run build` (never committed to git) and verified by `npm run check:dist`:
 
 - `/llms.txt` and `/llms-full.txt`
-- `/skill.md` and `/skill.txt`
+- `/skill.txt` (compiled from `public/skill.md`)
 - `/gallery/index.md` and `/gallery/index.json`
 - `/gallery/<slug>.md` and `/gallery/<slug>.json`
+- `/og/gallery/index.jpg` and `/og/gallery/<slug>.jpg`
 - `/sitemap.xml` and `/robots.txt`
 
 ## Artwork Submissions
 
 - Community submissions use `.github/ISSUE_TEMPLATE/submit-artwork.yml` and `CONTRIBUTING.md`.
-- `.github/workflows/validate-submission.yml` runs `scripts/validate-submission.mjs` on opened/edited `artwork-submission` issues (checking required fields, HTTPS URLs, duplicates against `content/artworks.json`, description length, and the attention-check box left unchecked).
+- `.github/workflows/validate-submission.yml` runs `scripts/validate-submission.mjs` on opened/edited `artwork-submission` issues (checking required fields, HTTPS URLs, duplicates against `content/artworks/*.json`, description length, and the attention-check box left unchecked).
 
 ## Verification Commands
 

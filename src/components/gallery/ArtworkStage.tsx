@@ -2,6 +2,7 @@
 
 import type { Artwork } from "@/lib/gallery";
 import { withReferal } from "@/lib/links";
+import { hasPolyCostume } from "@/lib/polycss/costumes";
 import { CuratorNote } from "./CuratorNote";
 import { DiffusionScreen } from "./DiffusionScreen";
 import { GalleryTvStage } from "./GalleryTvStage";
@@ -18,35 +19,34 @@ export function ArtworkStage({
   showScrollCue = false,
   headingLevel = "h2",
 }: ArtworkStageProps) {
-  switch (artwork.stage) {
-    case "gallery-tv":
-      return (
-        <GalleryTvStage
-          artwork={artwork}
-          showScrollCue={showScrollCue}
-          headingLevel={headingLevel}
-        />
-      );
-    case "gallery-frame":
-    case "gallery-wall":
-    case "gallery-monolith":
-      return (
-        <PolyCostumeStage
-          artwork={artwork}
-          costumeId={artwork.stage}
-          showScrollCue={showScrollCue}
-          headingLevel={headingLevel}
-        />
-      );
-    default:
-      return (
-        <FullscreenStage
-          artwork={artwork}
-          showScrollCue={showScrollCue}
-          headingLevel={headingLevel}
-        />
-      );
+  if (artwork.stage === "gallery-tv") {
+    return (
+      <GalleryTvStage
+        artwork={artwork}
+        showScrollCue={showScrollCue}
+        headingLevel={headingLevel}
+      />
+    );
   }
+
+  if (hasPolyCostume(artwork.stage)) {
+    return (
+      <PolyCostumeStage
+        artwork={artwork}
+        costumeId={artwork.stage}
+        showScrollCue={showScrollCue}
+        headingLevel={headingLevel}
+      />
+    );
+  }
+
+  return (
+    <FullscreenStage
+      artwork={artwork}
+      showScrollCue={showScrollCue}
+      headingLevel={headingLevel}
+    />
+  );
 }
 
 function FullscreenStage({

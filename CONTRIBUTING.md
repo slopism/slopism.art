@@ -21,16 +21,15 @@ All gallery submissions go through GitHub Issues using our structured template:
 ### What Happens Next
 
 1. When you open or edit an `artwork-submission` issue, `.github/workflows/validate-submission.yml` runs `scripts/validate-submission.mjs`.
-2. It checks required fields, URL validity, duplicate URLs against `content/artworks.json`, description length, and the checklist (including leaving the final box unchecked).
+2. It checks required fields, URL validity, duplicate URLs against `content/artworks/*.json`, description length, and the checklist (including leaving the final box unchecked).
 3. Valid submissions receive the `validation-passed` label and wait for human curator review.
 
 ## For Curators: Adding an Approved Artwork
 
+Adding a new work takes only 2 files (or 3 with a bespoke 3D PolyCSS frame):
+
 1. Capture a real 1600x1000 screenshot of the artwork into `public/gallery/captures/<slug>.webp`.
-2. Add a new entry to `content/artworks.json` with a unique lowercase hyphenated `slug`, `embed` (`true` when the live site embeds cleanly, `false` otherwise), `visual.image`, `curatorNote`, and `featuredSlot` (`"hero"`, `"secondary"`, or `null`).
-3. Run `npm run build` to regenerate:
-   - Static artwork page at `/gallery/<slug>/`
-   - Capture-based Open Graph share card at `public/og/gallery/<slug>.jpg`
-   - Gallery Markdown and JSON mirrors at `/gallery/index.md`, `/gallery/index.json`, `/gallery/<slug>.md`, `/gallery/<slug>.json`
-   - Updated `/llms.txt`, `/llms-full.txt`, `/skill.txt`, and `/sitemap.xml`
-4. Verify locally and merge to `main` to deploy to GitHub Pages.
+2. Add `content/artworks/<slug>.json` with a matching lowercase hyphenated `slug`, `embed` (`true` when the live site embeds cleanly, `false` otherwise), `stage`, `visual.image`, `curatorNote`, and `featuredSlot` (`"hero"`, `"secondary"`, or `null`).
+3. Optional: add a self-contained 3D PolyCSS frame module at `src/lib/polycss/frames/<stage>.ts`.
+4. Run `npm run test:submission && npm run build`. The build compiles frames, static pages, OG share cards, Markdown/JSON mirrors, `/llms.txt`, `/llms-full.txt`, `/skill.txt`, and `/sitemap.xml` directly into `dist/` and verifies every output via `check:dist`.
+5. Verify locally and merge to `main` to deploy to GitHub Pages.

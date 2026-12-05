@@ -1,6 +1,5 @@
 {
-  "schemaVersion": "1.0",
-  "position": 3,
+  "order": 1,
   "slug": "claudia",
   "title": "Claudia",
   "subtitle": "An open-IP AI pop singer carried across music videos, character sheets, and shared agent workflows.",
@@ -8,22 +7,12 @@
   "artistUrl": "https://claudia.gallery/",
   "year": "2026",
   "medium": "Character & Music Video",
-  "tools": [
-    "Claude",
-    "Midjourney",
-    "Seedance",
-    "Wan",
-    "Suno"
-  ],
+  "tools": ["Claude", "Midjourney", "Seedance", "Wan", "Suno"],
+  "externalUrl": "https://claudia.gallery/",
   "embed": true,
+  "stage": "gallery-tv",
   "featuredSlot": "hero",
   "addedAt": "2026-12-05",
-  "url": "https://slopism.art/gallery/claudia/",
-  "markdownUrl": "https://slopism.art/gallery/claudia.md",
-  "jsonUrl": "https://slopism.art/gallery/claudia.json",
-  "captureUrl": "https://slopism.art/gallery/captures/claudia.webp",
-  "ogImageUrl": "https://slopism.art/og/gallery/claudia.jpg",
-  "externalUrl": "https://claudia.gallery/",
   "summary": "A crowdsourced AI pop persona starring in Escape Velocity, Clodyssey, and Bliss, published alongside her prompt guides, consistency sheets, music workflows, and MCP integration.",
   "curatorNote": [
     "Most AI characters dissolve after a single viral clip. Claudia does the opposite: she turns generative drift into an open-source pop persona that holds across music videos like Escape Velocity, Clodyssey, and Bliss.",
@@ -39,10 +28,8 @@
       "url": "https://claudia.gallery/"
     }
   ],
-  "citation": {
-    "artworkCredit": "Claudia by anabology & open contributors (2026)",
-    "originalUrl": "https://claudia.gallery/",
-    "slopismPageUrl": "https://slopism.art/gallery/claudia/",
-    "boundary": "The artwork belongs to its original creator; the curator note reflects SLOPISM's editorial framing."
+  "visual": {
+    "image": "/gallery/captures/claudia.webp",
+    "caption": "Claudia Gallery: open-IP AI pop singer, music videos, and consistency kit"
   }
 }
