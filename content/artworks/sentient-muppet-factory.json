@@ -1,0 +1,44 @@
+{
+  "slug": "sentient-muppet-factory",
+  "title": "Sentient Muppet Factory",
+  "subtitle": "Uncanny tactile film stills from a lost, slightly grotesque 1970s puppet television show.",
+  "artist": "Beth Frey",
+  "artistUrl": "https://www.instagram.com/bethisms/",
+  "year": "2022",
+  "medium": "Visual Series",
+  "tools": ["VQGAN+CLIP", "DALL-E", "Studio Source Photography"],
+  "externalUrl": "https://www.instagram.com/sentientmuppetfactory/",
+  "embedUrl": "https://www.instagram.com/sentientmuppetfactory/embed/",
+  "embedFit": "page",
+  "embed": true,
+  "stage": "gallery-puppet",
+  "featuredSlot": null,
+  "addedAt": "2026-12-06",
+  "summary": "Feeding her own watercolors, sculptures, and studio photographs into early AI image models, Beth Frey conjures an ongoing archive of synthetic puppet-show stills where matted felt textures and algorithmic seams stay visibly raw.",
+  "curatorNote": [
+    "Trained in drawing, watercolor, and sculpture, Beth Frey began feeding banks of her own studio photographs into VQGAN+CLIP and DALL-E to keep experimental misfires off her main account. What emerged felt like forgotten 16mm frames from a slightly deranged 1970s public-access puppet show.",
+    "Rather than smoothing away uncanny hands, extra eyes, or melted felt bodies, Sentient Muppet Factory stays right at the edge where machine breakdown reads like tactile folk craft."
+  ],
+  "highlights": [
+    "Built from Beth Frey's own studio watercolors and photographs fed into VQGAN+CLIP and DALL-E.",
+    "Grew organically into an archive followed by over 100,000 viewers and exhibited across international galleries."
+  ],
+  "relatedLinks": [
+    {
+      "label": "Explore @sentientmuppetfactory on Instagram",
+      "url": "https://www.instagram.com/sentientmuppetfactory/"
+    },
+    {
+      "label": "Read WePresent visual feature",
+      "url": "https://wepresent.wetransfer.com/stories/beth-frey-sentient-muppet-factory"
+    },
+    {
+      "label": "Watch Concordia artist interview",
+      "url": "https://www.youtube.com/watch?v=LTNEdbA8DoI"
+    }
+  ],
+  "visual": {
+    "image": "/gallery/captures/sentient-muppet-factory.webp",
+    "caption": "Beth Frey, Sentient Muppet Factory: uncanny 1970s puppet-show still generated from studio imagery"
+  }
+}
