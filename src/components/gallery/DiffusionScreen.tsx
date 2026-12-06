@@ -6,10 +6,13 @@ type DiffusionScreenProps = {
   targetSrc: string;
   embedUrl?: string;
   embed?: boolean;
+  embedFit?: "page" | "native" | "loop-video";
   title: string;
   interactive: boolean;
   tuneNonce: number;
-  surface?: "crt" | "canvas" | "vocal" | "led";
+  surface?: "crt" | "canvas" | "vocal" | "led" | "film" | "mirror";
+  noiseFloorRgb?: [number, number, number];
+  hideOverlayWhenLive?: boolean;
   onStatusChange?: (status: { step: number; totalSteps: number; locked: boolean }) => void;
 };
 
@@ -22,10 +25,13 @@ export function DiffusionScreen({
   targetSrc,
   embedUrl,
   embed = false,
+  embedFit = "page",
   title,
   interactive,
   tuneNonce,
   surface = "crt",
+  noiseFloorRgb,
+  hideOverlayWhenLive = false,
   onStatusChange,
 }: DiffusionScreenProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -33,7 +39,23 @@ export function DiffusionScreen({
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const [iframeReady, setIframeReady] = useState(!embed);
   const [converged, setConverged] = useState(false);
+  const [paused, setPaused] = useState(false);
   const [containerSize, setContainerSize] = useState({ width: 460, height: 340 });
+
+  const toggleLoopPlayback = () => {
+    const win = iframeRef.current?.contentWindow;
+    if (!win) return;
+    const nextPaused = !paused;
+    win.postMessage(
+      JSON.stringify({
+        event: "command",
+        func: nextPaused ? "pauseVideo" : "playVideo",
+        args: [],
+      }),
+      "*"
+    );
+    setPaused(nextPaused);
+  };
 
   // Measure the un-rotated local CSS box (offsetWidth/offsetHeight) so 3D
   // rotation on ancestor elements never skews the scaled wrapper math.
@@ -200,9 +222,9 @@ export function DiffusionScreen({
             const ng = (nextRand() - 0.5) * noiseAmp;
             const nb = (nextRand() - 0.5) * noiseAmp * 1.1;
 
-            const floorR = surface === "canvas" ? 64 : surface === "vocal" ? 48 : surface === "led" ? 26 : 34;
-            const floorG = surface === "canvas" ? 50 : surface === "vocal" ? 28 : surface === "led" ? 44 : 30;
-            const floorB = surface === "canvas" ? 30 : surface === "vocal" ? 38 : surface === "led" ? 54 : 40;
+            const floorR = noiseFloorRgb?.[0] ?? (surface === "canvas" ? 64 : surface === "vocal" ? 48 : surface === "led" ? 26 : surface === "mirror" ? 76 : surface === "film" ? 24 : 34);
+            const floorG = noiseFloorRgb?.[1] ?? (surface === "canvas" ? 50 : surface === "vocal" ? 28 : surface === "led" ? 44 : surface === "mirror" ? 36 : surface === "film" ? 30 : 30);
+            const floorB = noiseFloorRgb?.[2] ?? (surface === "canvas" ? 30 : surface === "vocal" ? 38 : surface === "led" ? 54 : surface === "mirror" ? 68 : surface === "film" ? 46 : 40);
 
             const baseR = tr * signalMix + (floorR + nr) * (1 - signalMix) + nr * 0.45;
             const baseG = tg * signalMix + (floorG + ng) * (1 - signalMix) + ng * 0.45;
@@ -242,7 +264,7 @@ export function DiffusionScreen({
       cancelled = true;
       window.cancelAnimationFrame(rafId);
     };
-  }, [targetSrc, tuneNonce, surface, onStatusChange]);
+  }, [targetSrc, tuneNonce, surface, noiseFloorRgb, onStatusChange]);
 
   const virtualWidth = 1040;
   const scale = containerSize.width / virtualWidth;
@@ -261,33 +283,100 @@ export function DiffusionScreen({
         className="pointer-events-none absolute inset-0 z-[1] h-full w-full object-cover object-top"
       />
 
-      {/* Scale a wrapper div around a 100% iframe so the full site fits the CRT
-          glass AND cross-origin clicks remain pixel-accurate inside 3D rotation */}
+      {/* Loop-video mode: muted autoplay YouTube with hidden chrome and click-only play/pause;
+          native 1:1 mode for media embeds; scaled 1040px virtual wrapper for desktop webpages */}
       {embed && embedUrl ? (
-        <div
-          style={{
-            width: `${virtualWidth}px`,
-            height: `${virtualHeight}px`,
-            transform: `scale(${scale})`,
-            transformOrigin: "0 0",
-          }}
-          className={[
-            "absolute top-0 left-0 z-[2] transition-opacity duration-500",
-            revealLive ? "opacity-100" : "opacity-0",
-            interactive && revealLive ? "pointer-events-auto" : "pointer-events-none",
-          ].join(" ")}
-        >
-          <iframe
-            ref={iframeRef}
-            src={embedUrl}
-            title={title}
-            loading="eager"
-            onLoad={() => setIframeReady(true)}
-            allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
-            sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-forms allow-presentation"
-            className="block h-full w-full border-0 bg-[#06060a]"
-          />
-        </div>
+        embedFit === "loop-video" ? (
+          <div
+            className={[
+              "group/vid absolute inset-0 z-[2] overflow-hidden transition-opacity duration-500",
+              revealLive ? "opacity-100" : "opacity-0",
+              interactive && revealLive ? "pointer-events-auto" : "pointer-events-none",
+            ].join(" ")}
+          >
+            <iframe
+              ref={iframeRef}
+              src={embedUrl}
+              title={title}
+              loading="eager"
+              onLoad={() => {
+                setIframeReady(true);
+                setPaused(false);
+              }}
+              allow="autoplay; encrypted-media; picture-in-picture"
+              referrerPolicy="strict-origin-when-cross-origin"
+              className="pointer-events-none block h-full w-full scale-[1.06] border-0 bg-[#06060a]"
+            />
+            <button
+              type="button"
+              onClick={toggleLoopPlayback}
+              aria-label={paused ? `Play ${title}` : `Pause ${title}`}
+              aria-pressed={paused}
+              className="absolute inset-0 z-[5] flex cursor-pointer items-center justify-center border-0 bg-transparent focus:outline-none"
+            >
+              <span
+                className={[
+                  "flex h-11 w-11 items-center justify-center rounded-full border border-white/25 bg-black/55 text-white backdrop-blur-sm transition-opacity duration-200",
+                  paused ? "opacity-95" : "opacity-0 group-hover/vid:opacity-85",
+                ].join(" ")}
+              >
+                {paused ? (
+                  <svg viewBox="0 0 24 24" className="ml-0.5 h-4 w-4 fill-current" aria-hidden="true">
+                    <path d="M8 5v14l11-7z" />
+                  </svg>
+                ) : (
+                  <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current" aria-hidden="true">
+                    <path d="M6 5h4v14H6zm8 0h4v14h-4z" />
+                  </svg>
+                )}
+              </span>
+            </button>
+          </div>
+        ) : embedFit === "native" ? (
+          <div
+            className={[
+              "absolute inset-0 z-[2] transition-opacity duration-500",
+              revealLive ? "opacity-100" : "opacity-0",
+              interactive && revealLive ? "pointer-events-auto" : "pointer-events-none",
+            ].join(" ")}
+          >
+            <iframe
+              ref={iframeRef}
+              src={embedUrl}
+              title={title}
+              loading="eager"
+              onLoad={() => setIframeReady(true)}
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
+              referrerPolicy="strict-origin-when-cross-origin"
+              className="block h-full w-full border-0 bg-[#06060a]"
+            />
+          </div>
+        ) : (
+          <div
+            style={{
+              width: `${virtualWidth}px`,
+              height: `${virtualHeight}px`,
+              transform: `scale(${scale})`,
+              transformOrigin: "0 0",
+            }}
+            className={[
+              "absolute top-0 left-0 z-[2] transition-opacity duration-500",
+              revealLive ? "opacity-100" : "opacity-0",
+              interactive && revealLive ? "pointer-events-auto" : "pointer-events-none",
+            ].join(" ")}
+          >
+            <iframe
+              ref={iframeRef}
+              src={embedUrl}
+              title={title}
+              loading="eager"
+              onLoad={() => setIframeReady(true)}
+              allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
+              sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-forms allow-presentation"
+              className="block h-full w-full border-0 bg-[#06060a]"
+            />
+          </div>
+        )
       ) : null}
 
       {/* Progressive diffusion denoising canvas overlay */}
@@ -303,36 +392,38 @@ export function DiffusionScreen({
       />
 
       {/* Subtle physical surface finish matching the exhibition mount (never blocks clicks) */}
-      <div
-        aria-hidden="true"
-        className={[
-          "pointer-events-none absolute inset-0 z-[4] transition-opacity duration-500",
-          interactive && revealLive ? "opacity-45" : "opacity-100",
-        ].join(" ")}
-        style={{
-          background:
-            surface === "crt"
-              ? [
-                  "repeating-linear-gradient(0deg, rgba(0,0,0,0.14) 0px, rgba(0,0,0,0.14) 1px, transparent 1px, transparent 3px)",
-                  "linear-gradient(128deg, rgba(255,255,255,0.09) 0%, rgba(255,255,255,0.025) 26%, transparent 46%, transparent 100%)",
-                  "radial-gradient(ellipse 92% 88% at 50% 50%, transparent 66%, rgba(0,0,0,0.48) 100%)",
-                ].join(", ")
-              : surface === "canvas"
+      {(hideOverlayWhenLive || surface === "film" || surface === "mirror") && revealLive ? null : (
+        <div
+          aria-hidden="true"
+          className={[
+            "pointer-events-none absolute inset-0 z-[4] transition-opacity duration-500",
+            interactive && revealLive ? "opacity-45" : "opacity-100",
+          ].join(" ")}
+          style={{
+            background:
+              surface === "crt"
                 ? [
-                    "linear-gradient(135deg, rgba(255,248,230,0.07) 0%, rgba(255,255,255,0.015) 28%, transparent 52%)",
-                    "radial-gradient(ellipse 96% 94% at 50% 50%, transparent 72%, rgba(0,0,0,0.34) 100%)",
+                    "repeating-linear-gradient(0deg, rgba(0,0,0,0.14) 0px, rgba(0,0,0,0.14) 1px, transparent 1px, transparent 3px)",
+                    "linear-gradient(128deg, rgba(255,255,255,0.09) 0%, rgba(255,255,255,0.025) 26%, transparent 46%, transparent 100%)",
+                    "radial-gradient(ellipse 92% 88% at 50% 50%, transparent 66%, rgba(0,0,0,0.48) 100%)",
                   ].join(", ")
-                : surface === "vocal"
+                : surface === "canvas"
                   ? [
-                      "linear-gradient(124deg, rgba(255,220,190,0.07) 0%, rgba(255,255,255,0.015) 26%, transparent 50%)",
-                      "radial-gradient(ellipse 95% 92% at 50% 50%, transparent 72%, rgba(16,8,14,0.34) 100%)",
+                      "linear-gradient(135deg, rgba(255,248,230,0.07) 0%, rgba(255,255,255,0.015) 28%, transparent 52%)",
+                      "radial-gradient(ellipse 96% 94% at 50% 50%, transparent 72%, rgba(0,0,0,0.34) 100%)",
                     ].join(", ")
-                  : [
-                      "linear-gradient(140deg, rgba(255,255,255,0.05) 0%, transparent 32%)",
-                      "radial-gradient(ellipse 96% 94% at 50% 50%, transparent 76%, rgba(0,0,0,0.24) 100%)",
-                    ].join(", "),
-        }}
-      />
+                  : surface === "vocal"
+                    ? [
+                        "linear-gradient(124deg, rgba(255,220,190,0.07) 0%, rgba(255,255,255,0.015) 26%, transparent 50%)",
+                        "radial-gradient(ellipse 95% 92% at 50% 50%, transparent 72%, rgba(16,8,14,0.34) 100%)",
+                      ].join(", ")
+                    : [
+                        "linear-gradient(140deg, rgba(255,255,255,0.05) 0%, transparent 32%)",
+                        "radial-gradient(ellipse 96% 94% at 50% 50%, transparent 76%, rgba(0,0,0,0.24) 100%)",
+                      ].join(", "),
+          }}
+        />
+      )}
     </div>
   );
 }

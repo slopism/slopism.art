@@ -28,6 +28,7 @@ export const FoundingWorkSchema = z.object({
 });
 
 export const ArtworkSchema = z.object({
+  order: z.number().int().positive().optional(),
   slug: z.string().regex(/^[a-z0-9-]+$/),
   title: z.string().min(1),
   subtitle: z.string().min(1),
@@ -37,10 +38,10 @@ export const ArtworkSchema = z.object({
   medium: z.string().min(1),
   tools: z.array(z.string().min(1)).default([]),
   externalUrl: z.string().url(),
+  embedUrl: z.string().url().optional(),
+  embedFit: z.enum(["page", "native", "loop-video"]).default("page"),
   embed: z.boolean().default(false),
-  stage: z
-    .enum(["gallery-tv", "gallery-frame", "gallery-wall", "gallery-monolith", "fullscreen"])
-    .default("gallery-frame"),
+  stage: z.string().min(1).default("gallery-frame"),
   featuredSlot: z.enum(["hero", "secondary"]).nullable().default(null),
   addedAt: z.string().min(1),
   summary: z.string().min(1),
@@ -66,11 +67,50 @@ export type GalleryCatalog = z.infer<typeof GalleryCatalogSchema>;
 
 let cachedCatalog: GalleryCatalog | null = null;
 
+function compareArtworks(a: Artwork, b: Artwork): number {
+  const orderA = a.order ?? Number.POSITIVE_INFINITY;
+  const orderB = b.order ?? Number.POSITIVE_INFINITY;
+  if (orderA !== orderB) return orderA - orderB;
+
+  const dateCompare = a.addedAt.localeCompare(b.addedAt);
+  if (dateCompare !== 0) return dateCompare;
+
+  return a.slug.localeCompare(b.slug);
+}
+
 export function getGalleryCatalog(): GalleryCatalog {
   if (cachedCatalog) return cachedCatalog;
-  const filePath = path.join(process.cwd(), "content", "artworks.json");
-  const raw = JSON.parse(fs.readFileSync(filePath, "utf8"));
-  cachedCatalog = GalleryCatalogSchema.parse(raw);
+  const contentDir = path.join(process.cwd(), "content");
+  const galleryMeta = JSON.parse(
+    fs.readFileSync(path.join(contentDir, "gallery.json"), "utf8"),
+  );
+  const artworksDir = path.join(contentDir, "artworks");
+  const artworkFiles = fs
+    .readdirSync(artworksDir)
+    .filter((name) => name.endsWith(".json"))
+    .sort();
+
+  const rawArtworks = artworkFiles.map((fileName) => {
+    const parsed = JSON.parse(
+      fs.readFileSync(path.join(artworksDir, fileName), "utf8"),
+    );
+    const expectedSlug = fileName.replace(/\.json$/, "");
+    if (parsed.slug !== expectedSlug) {
+      throw new Error(
+        `Artwork slug mismatch in content/artworks/${fileName}: expected "${expectedSlug}", got "${parsed.slug}".`,
+      );
+    }
+    return parsed;
+  });
+
+  const parsedCatalog = GalleryCatalogSchema.parse({
+    meta: galleryMeta.meta,
+    foundingWorks: galleryMeta.foundingWorks,
+    artworks: rawArtworks,
+  });
+
+  parsedCatalog.artworks.sort(compareArtworks);
+  cachedCatalog = parsedCatalog;
   return cachedCatalog;
 }
 
