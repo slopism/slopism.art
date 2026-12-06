@@ -1,0 +1,40 @@
+{
+  "slug": "total-pixel-space",
+  "title": "Total Pixel Space",
+  "subtitle": "A short AI essay film inside the finite grid that pre-encodes every possible digital image.",
+  "artist": "Jacob Adler",
+  "artistUrl": "https://www.jacobadler.us/",
+  "year": "2025",
+  "medium": "Film & Video",
+  "tools": ["Runway", "Midjourney", "ElevenLabs"],
+  "externalUrl": "https://www.youtube.com/watch?v=zpAeygE4d1A",
+  "embedUrl": "https://www.youtube.com/embed/zpAeygE4d1A?autoplay=1&mute=1&controls=0&disablekb=1&fs=0&iv_load_policy=3&loop=1&playlist=zpAeygE4d1A&playsinline=1&rel=0&enablejsapi=1",
+  "embedFit": "loop-video",
+  "embed": true,
+  "stage": "gallery-babel",
+  "featuredSlot": null,
+  "addedAt": "2026-12-06",
+  "summary": "Winner of the Runway AI Film Festival Grand Prix, Jacob Adler's nine-minute essay film turns Jorge Luis Borges' Library of Babel onto a finite grid of pixels containing every photograph and film that could ever exist.",
+  "curatorNote": [
+    "Every digital frame has a fixed number of pixels and a finite set of colors, which means every possible image already sits inside one enormous combinatorial room. Jacob Adler turns that mathematical fact into a calm, uncanny nine-minute essay film.",
+    "Instead of chasing spectacle, Total Pixel Space treats generative AI as a search beam inside an impossible archive, reframing authorship around what a human dares to pull out of the noise."
+  ],
+  "highlights": [
+    "Winner of the Grand Prix at the Runway AI Film Festival.",
+    "Translates Borges' Library of Babel into finite RGB image space across Runway, Midjourney, and ElevenLabs."
+  ],
+  "relatedLinks": [
+    {
+      "label": "Watch Total Pixel Space on YouTube",
+      "url": "https://www.youtube.com/watch?v=zpAeygE4d1A"
+    },
+    {
+      "label": "Jacob Adler portfolio",
+      "url": "https://www.jacobadler.us/"
+    }
+  ],
+  "visual": {
+    "image": "/gallery/captures/total-pixel-space.webp",
+    "caption": "Jacob Adler, Total Pixel Space: short AI essay film on the finite library of all digital images"
+  }
+}
