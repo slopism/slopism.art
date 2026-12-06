@@ -1,4 +1,5 @@
 {
+  "order": 4,
   "slug": "starquest",
   "title": "StarQuest",
   "subtitle": "111 eight-second scenes of synthetic competition dancers rehearsing for an endless pageant.",
@@ -12,7 +13,7 @@
   "embedFit": "loop-video",
   "embed": true,
   "stage": "gallery-studio",
-  "featuredSlot": null,
+  "featuredSlot": "secondary",
   "addedAt": "2026-12-06",
   "summary": "Premiered on Feral File and expanded at bitforms gallery, Maya Man's generative broadcast pairs competitive youth dance culture with algorithmic self-optimization across 111 synthetic scenes.",
   "curatorNote": [

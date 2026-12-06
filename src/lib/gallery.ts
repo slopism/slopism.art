@@ -61,13 +61,19 @@ export const GalleryCatalogSchema = z.object({
   artworks: z.array(ArtworkSchema),
 });
 
+type RawArtwork = z.infer<typeof ArtworkSchema>;
 export type FoundingWork = z.infer<typeof FoundingWorkSchema>;
-export type Artwork = z.infer<typeof ArtworkSchema>;
-export type GalleryCatalog = z.infer<typeof GalleryCatalogSchema>;
+export type Artwork = RawArtwork & {
+  /** Canonical 1-based accession number across gallery, mirrors, and social editions. */
+  edition: number;
+};
+export type GalleryCatalog = Omit<z.infer<typeof GalleryCatalogSchema>, "artworks"> & {
+  artworks: Artwork[];
+};
 
 let cachedCatalog: GalleryCatalog | null = null;
 
-function compareArtworks(a: Artwork, b: Artwork): number {
+function compareArtworks(a: RawArtwork, b: RawArtwork): number {
   const orderA = a.order ?? Number.POSITIVE_INFINITY;
   const orderB = b.order ?? Number.POSITIVE_INFINITY;
   if (orderA !== orderB) return orderA - orderB;
@@ -110,7 +116,13 @@ export function getGalleryCatalog(): GalleryCatalog {
   });
 
   parsedCatalog.artworks.sort(compareArtworks);
-  cachedCatalog = parsedCatalog;
+  cachedCatalog = {
+    ...parsedCatalog,
+    artworks: parsedCatalog.artworks.map((artwork, index) => ({
+      ...artwork,
+      edition: index + 1,
+    })),
+  };
   return cachedCatalog;
 }
 

@@ -1,4 +1,5 @@
 {
+  "order": 2,
   "slug": "total-pixel-space",
   "title": "Total Pixel Space",
   "subtitle": "A nine-minute essay film lost inside the finite grid of every possible digital image.",
@@ -12,7 +13,7 @@
   "embedFit": "loop-video",
   "embed": true,
   "stage": "gallery-babel",
-  "featuredSlot": null,
+  "featuredSlot": "secondary",
   "addedAt": "2026-12-06",
   "summary": "Winner of the Runway AI Film Festival Grand Prix, Jacob Adler's nine-minute essay film turns Jorge Luis Borges' Library of Babel onto a finite grid of pixels containing every photograph and film that could ever exist.",
   "curatorNote": [

@@ -56,6 +56,7 @@ export default function GalleryPage() {
   const items = [
     ...foundingWorks.map((work) => ({
       slug: work.slug,
+      eyebrow: "Founding",
       title: work.title,
       artist: work.artist,
       year: work.year,
@@ -67,6 +68,7 @@ export default function GalleryPage() {
     })),
     ...artworks.map((artwork) => ({
       slug: artwork.slug,
+      eyebrow: `No. ${String(artwork.edition).padStart(2, "0")}`,
       title: artwork.title,
       artist: artwork.artist,
       year: artwork.year,
@@ -135,7 +137,7 @@ export default function GalleryPage() {
                 </div>
                 <div className="min-w-0">
                   <p className="font-display text-[0.625rem] tracking-[0.16em] uppercase text-app-subtle">
-                    {String(index + 1).padStart(2, "0")} &middot; {item.medium} &middot; {item.year}
+                    {item.eyebrow} &middot; {item.medium} &middot; {item.year}
                   </p>
                   <h2 className="mt-1.5 font-body text-[1.375rem] font-medium text-app-ink transition-colors group-hover:text-app-accent">
                     {item.title}

@@ -90,10 +90,11 @@ async function getFrozenGraphSummary(root) {
   return lines.length > 0 ? lines.join("\n") : "Frozen graph datasets are not present.";
 }
 
-function buildArtworkRecord(artwork, position) {
+function buildArtworkRecord(artwork, edition) {
   return {
     schemaVersion: "1.0",
-    position,
+    edition,
+    position: edition,
     slug: artwork.slug,
     title: artwork.title,
     subtitle: artwork.subtitle,
@@ -124,12 +125,13 @@ function buildArtworkRecord(artwork, position) {
   };
 }
 
-function renderArtworkMarkdown(artwork, position) {
-  const record = buildArtworkRecord(artwork, position);
-  const posLabel = String(position).padStart(2, "0");
+function renderArtworkMarkdown(artwork, edition) {
+  const record = buildArtworkRecord(artwork, edition);
+  const posLabel = `No. ${String(edition).padStart(2, "0")}`;
   const lines = [
     "---",
-    `position: ${position}`,
+    `edition: ${edition}`,
+    `position: ${edition}`,
     `slug: ${yamlQuote(record.slug)}`,
     `title: ${yamlQuote(record.title)}`,
     `artist: ${yamlQuote(record.artist)}`,
@@ -145,7 +147,7 @@ function renderArtworkMarkdown(artwork, position) {
     "",
     `> ${record.subtitle}`,
     "",
-    `- **Gallery Position:** ${posLabel}`,
+    `- **Gallery Edition:** ${posLabel}`,
     `- **Artist:** ${record.artist}${record.artistUrl ? ` (${record.artistUrl})` : ""}`,
     `- **Year:** ${record.year}`,
     `- **Medium:** ${record.medium}`,
@@ -211,11 +213,11 @@ function renderGalleryIndexMarkdown(catalog) {
 
   for (const work of foundingWorks) {
     lines.push(
-      `${work.order}. **${work.title}** (${work.year}, ${work.medium})`,
-      `   - Page: ${absoluteUrl(work.href)}`,
-      `   - Plain text / Markdown: ${absoluteUrl(work.markdownHref)}`,
-      `   - Artist: ${work.artist}`,
-      `   - Note: ${work.curatorNote}`,
+      `- **${work.title}** (Founding, ${work.year}, ${work.medium})`,
+      `  - Page: ${absoluteUrl(work.href)}`,
+      `  - Plain text / Markdown: ${absoluteUrl(work.markdownHref)}`,
+      `  - Artist: ${work.artist}`,
+      `  - Note: ${work.curatorNote}`,
       "",
     );
   }
@@ -223,10 +225,10 @@ function renderGalleryIndexMarkdown(catalog) {
   lines.push("## Curated Slopist Artworks", "");
 
   for (const [index, artwork] of artworks.entries()) {
-    const position = foundingWorks.length + index + 1;
-    const record = buildArtworkRecord(artwork, position);
+    const edition = index + 1;
+    const record = buildArtworkRecord(artwork, edition);
     lines.push(
-      `### ${String(position).padStart(2, "0")}. ${record.title}`,
+      `### No. ${String(edition).padStart(2, "0")}. ${record.title}`,
       "",
       `- **Artist:** ${record.artist} (${record.year})`,
       `- **Medium:** ${record.medium}`,
@@ -263,7 +265,7 @@ function buildGalleryIndexJson(catalog) {
     }));
 
   const artworks = (catalog.artworks ?? []).map((artwork, index) =>
-    buildArtworkRecord(artwork, foundingWorks.length + index + 1),
+    buildArtworkRecord(artwork, index + 1),
   );
 
   return {
@@ -325,11 +327,10 @@ export async function compileLlms(options = {}) {
     "utf8",
   );
 
-  const foundingCount = (catalog.foundingWorks ?? []).length;
   for (const [index, artwork] of (catalog.artworks ?? []).entries()) {
-    const position = foundingCount + index + 1;
-    const md = renderArtworkMarkdown(artwork, position);
-    const record = buildArtworkRecord(artwork, position);
+    const edition = index + 1;
+    const md = renderArtworkMarkdown(artwork, edition);
+    const record = buildArtworkRecord(artwork, edition);
     await fs.writeFile(path.join(galleryOutDir, `${artwork.slug}.md`), `${md.trim()}\n`, "utf8");
     await fs.writeFile(
       path.join(galleryOutDir, `${artwork.slug}.json`),
@@ -390,15 +391,17 @@ export async function compileLlms(options = {}) {
     );
   }
 
-  llmsLines.push("", "## Full Gallery Order", "");
+  llmsLines.push("", "## Founding Works", "");
   for (const work of foundingWorks) {
     llmsLines.push(
-      `${work.order}. [${work.title}](${absoluteUrl(work.href)}): ${work.subtitle} (plain text: ${absoluteUrl(work.markdownHref)})`,
+      `- [${work.title}](${absoluteUrl(work.href)}): ${work.subtitle} (plain text: ${absoluteUrl(work.markdownHref)})`,
     );
   }
+  llmsLines.push("", "## Curated Gallery Editions", "");
   for (const [index, artwork] of artworks.entries()) {
+    const edition = index + 1;
     llmsLines.push(
-      `${foundingWorks.length + index + 1}. [${artwork.title}](${absoluteUrl(`/gallery/${artwork.slug}/`)}) by ${artwork.artist} (${artwork.year}): ${artwork.summary} ([md](${absoluteUrl(`/gallery/${artwork.slug}.md`)}) | [json](${absoluteUrl(`/gallery/${artwork.slug}.json`)}) | [source](${artwork.externalUrl}))`,
+      `${edition}. [No. ${String(edition).padStart(2, "0")} ${artwork.title}](${absoluteUrl(`/gallery/${artwork.slug}/`)}) by ${artwork.artist} (${artwork.year}): ${artwork.summary} ([md](${absoluteUrl(`/gallery/${artwork.slug}.md`)}) | [json](${absoluteUrl(`/gallery/${artwork.slug}.json`)}) | [source](${artwork.externalUrl}))`,
     );
   }
 

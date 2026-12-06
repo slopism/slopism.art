@@ -1,4 +1,5 @@
 {
+  "order": 1,
   "slug": "sentient-muppet-factory",
   "title": "Sentient Muppet Factory",
   "subtitle": "Matted felt creatures from a 1970s public-access puppet show that never existed.",
@@ -12,7 +13,7 @@
   "embedFit": "page",
   "embed": true,
   "stage": "gallery-puppet",
-  "featuredSlot": null,
+  "featuredSlot": "hero",
   "addedAt": "2026-12-06",
   "summary": "Feeding her own watercolors, sculptures, and studio photos into early AI image models, Beth Frey builds an ongoing archive of synthetic puppet-show stills where extra eyes, mangled hands, and melted felt stay raw.",
   "curatorNote": [
