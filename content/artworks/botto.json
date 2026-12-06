@@ -2,7 +2,7 @@
   "order": 3,
   "slug": "botto",
   "title": "Botto",
-  "subtitle": "An autonomous AI artist whose weekly floods are sculpted by human community taste.",
+  "subtitle": "An autonomous image engine steered every week by thousands of human votes.",
   "artist": "Mario Klingemann & BottoDAO",
   "artistUrl": "https://botto.com/",
   "year": "2021",
@@ -15,8 +15,8 @@
   "addedAt": "2026-12-05",
   "summary": "An autonomous generative engine producing thousands of candidate images every week while thousands of human participants vote to steer its aesthetic and select one surviving piece.",
   "curatorNote": [
-    "Initiated by machine-learning pioneer Mario Klingemann, Botto turns the core tension of AI art into an ongoing mechanism: the machine floods the studio with thousands of fragments every week, and a human collective decides what survives.",
-    "Each round of votes retrains Botto's internal taste model, making curation not an afterthought after creation, but the steering wheel of the artist itself."
+    "Every week, Mario Klingemann's Botto spits out thousands of raw image fragments. A separate taste model narrows the pile to 350, and a human crowd votes on the single survivor.",
+    "Those votes retrain the taste filter for the next round, carrying a lineage from Karl Sims (1993) and Electric Sheep (1999) into modern text-to-image floods."
   ],
   "highlights": [
     "Generates thousands of fragments per round, narrowed to a single community-selected work.",

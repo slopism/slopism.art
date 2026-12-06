@@ -2,7 +2,7 @@
   "order": 4,
   "slug": "holly-plus",
   "title": "Holly+",
-  "subtitle": "An open AI vocal twin turning one artist's voice into a shared musical instrument.",
+  "subtitle": "Holly Herndon's neural vocal twin, opened to the public as a shared instrument.",
   "artist": "Holly Herndon & Mathew Dryhurst",
   "artistUrl": "https://holly.plus/",
   "year": "2021",
@@ -15,8 +15,8 @@
   "addedAt": "2026-12-05",
   "summary": "A custom neural instrument trained on Holly Herndon's voice that lets anyone upload audio and hear it sung back through her digital twin under cooperative stewardship.",
   "curatorNote": [
-    "Rather than fighting voice cloning with cease-and-desists, Holly Herndon and Mathew Dryhurst opened Herndon's own vocal twin to the public as a playable instrument.",
-    "By framing synthetic voice as 'identity play' with shared governance and transparent splits, Holly+ turns generative imitation from a threat into a collaborative medium."
+    "Holly Herndon and Mathew Dryhurst trained a neural model on Herndon's own singing voice and let anyone upload audio to hear their track sung back through her digital twin.",
+    "A group of stewards votes on which outside releases get her official stamp, splitting earnings between Herndon, the maker, and the model's upkeep. Cloning becomes a live duet."
   ],
   "highlights": [
     "Upload any polyphonic audio to have it performed through Herndon's neural voice model.",
