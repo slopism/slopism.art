@@ -3,6 +3,7 @@ import type { PolyCostumeSpec } from "./types";
 
 export type {
   CostumeEmbeddedMark,
+  CostumeInteractivePart,
   CostumeOpening,
   CostumeReplayHotspot,
   CostumeSignOverlay,

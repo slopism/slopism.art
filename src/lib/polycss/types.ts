@@ -63,12 +63,43 @@ export interface CostumeReplayHotspot {
   ariaLabel: string;
 }
 
+export interface CostumeInteractivePart {
+  id: string;
+  plateIndex: number;
+  label: string;
+  ariaLabel: string;
+  polygons: Polygon[];
+  /** World-space translation offset [dx, dy, dz] when this part is active (open). */
+  activeOffset: Vec3;
+  /** Subtle world-space peek offset [dx, dy, dz] when hovered while closed. */
+  hoverOffset?: Vec3;
+  /** Clickable 3D front face hotspot (translates smoothly with the part). */
+  hitFace: {
+    cx: number;
+    cy: number;
+    cz: number;
+    width: number;
+    height: number;
+  };
+  /** Small accession label centered on the part face (translates smoothly with the part). */
+  badge?: {
+    cx: number;
+    cy: number;
+    cz: number;
+    width: number;
+    height: number;
+    text: string;
+  };
+}
+
 export interface PolyCostumeSpec {
   id: string;
   mountLabel: string;
   orbitCue: string;
   roomPalette: RoomPalette;
   polygons: Polygon[];
+  /** Optional interactive sub-meshes (e.g. pull-out flat-file drawers) that animate in 3D when tapped. */
+  interactiveParts?: CostumeInteractivePart[];
   opening: CostumeOpening;
   signOverlay?: CostumeSignOverlay;
   /** Subtle maker's stamp embedded directly into the 3D physical object. */

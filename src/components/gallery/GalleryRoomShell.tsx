@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Artwork } from "@/lib/gallery";
 import { trackEvent } from "@/lib/analytics";
+import { ArtworkInspectModal } from "./ArtworkInspectModal";
 import { CuratorNote } from "./CuratorNote";
 
 export type DiffusionSignal = {
@@ -121,6 +122,7 @@ export function GalleryRoomShell({
 
   const [dragging, setDragging] = useState(false);
   const [hasOrbited, setHasOrbited] = useState(false);
+  const [inspectOpen, setInspectOpen] = useState(false);
   const [tuneNonce, setTuneNonce] = useState(0);
   const [signal, setSignal] = useState<DiffusionSignal>({
     step: 0,
@@ -131,7 +133,9 @@ export function GalleryRoomShell({
   const targetRef = useRef({ yaw: defaultYaw, pitch: defaultPitch });
   const currentRef = useRef({ yaw: defaultYaw, pitch: defaultPitch });
   const dragRef = useRef({
+    pending: false,
     active: false,
+    pointerId: -1,
     startX: 0,
     startY: 0,
     baseYaw: defaultYaw,
@@ -181,28 +185,38 @@ export function GalleryRoomShell({
 
   const handlePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
     if ((event.target as HTMLElement).closest("button, a, [data-crt-screen]")) return;
-    event.currentTarget.setPointerCapture(event.pointerId);
     dragRef.current = {
-      active: true,
+      pending: true,
+      active: false,
+      pointerId: event.pointerId,
       startX: event.clientX,
       startY: event.clientY,
       baseYaw: targetRef.current.yaw,
       basePitch: targetRef.current.pitch,
     };
-    setDragging(true);
-    setHasOrbited(true);
   };
 
   const handlePointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
-    if (dragRef.current.active) {
-      const dx = event.clientX - dragRef.current.startX;
-      const dy = event.clientY - dragRef.current.startY;
-      targetRef.current.yaw = Math.max(-34, Math.min(36, dragRef.current.baseYaw + dx * 0.16));
-      targetRef.current.pitch = Math.max(-14, Math.min(12, dragRef.current.basePitch - dy * 0.1));
+    if (!dragRef.current.pending && !dragRef.current.active) return;
+    const dx = event.clientX - dragRef.current.startX;
+    const dy = event.clientY - dragRef.current.startY;
+    if (!dragRef.current.active) {
+      if (Math.hypot(dx, dy) < 7) return;
+      dragRef.current.active = true;
+      try {
+        event.currentTarget.setPointerCapture(dragRef.current.pointerId);
+      } catch {
+        // ignore if pointer already released
+      }
+      setDragging(true);
+      setHasOrbited(true);
     }
+    targetRef.current.yaw = Math.max(-34, Math.min(36, dragRef.current.baseYaw + dx * 0.16));
+    targetRef.current.pitch = Math.max(-14, Math.min(12, dragRef.current.basePitch - dy * 0.1));
   };
 
   const handlePointerUp = () => {
+    dragRef.current.pending = false;
     dragRef.current.active = false;
     setDragging(false);
   };
@@ -268,7 +282,7 @@ export function GalleryRoomShell({
               "relative flex w-full flex-col items-center justify-center lg:flex-1",
               dragging ? "cursor-grabbing" : "cursor-grab",
             ].join(" ")}
-            style={{ perspective: "1850px", perspectiveOrigin: "48% 44%" }}
+            style={{ perspective: "1850px", perspectiveOrigin: "48% 44%", touchAction: "pan-y" }}
           >
             {!hasOrbited ? (
               <p className="pointer-events-none mb-4 hidden font-display text-[0.5625rem] tracking-[0.18em] uppercase text-app-subtle/75 lg:block">
@@ -307,6 +321,18 @@ export function GalleryRoomShell({
                 onStatusChange: handleStatusChange,
               })}
             </div>
+
+            {artwork.embed ? (
+              <div className="mt-4 flex items-center justify-center lg:hidden">
+                <button
+                  type="button"
+                  onClick={() => setInspectOpen(true)}
+                  className="cursor-pointer rounded-full border border-app-border/80 bg-app-bg/80 px-3 py-1 font-display text-[0.5625rem] tracking-[0.15em] uppercase text-app-muted backdrop-blur-sm transition-colors hover:border-app-accent-dim hover:text-app-ink"
+                >
+                  Open interactive view
+                </button>
+              </div>
+            ) : null}
           </div>
 
           {/* Curator's Note: below mount on mobile & portrait iPad, beside mount on landscape tablet & desktop */}
@@ -335,6 +361,13 @@ export function GalleryRoomShell({
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-20 bg-gradient-to-t from-app-bg via-app-bg/45 to-transparent"
+      />
+
+      <ArtworkInspectModal
+        artwork={artwork}
+        open={inspectOpen}
+        initialMode="live"
+        onClose={() => setInspectOpen(false)}
       />
     </section>
   );

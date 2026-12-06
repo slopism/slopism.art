@@ -1,16 +1,17 @@
 import type { Polygon } from "@layoutit/polycss";
 import { box, buildMiteredFrame, cylinder } from "../geometry";
-import type { PolyCostumeSpec } from "../types";
+import type { CostumeInteractivePart, PolyCostumeSpec } from "../types";
 
 export const id = "gallery-puppet";
 
+const DRAWER_LABELS = ["01", "02", "03", "04", "05"];
+const DRAWER_TAB_Y = [-2.35, -1.15, 0.05, 1.25, 2.35];
+
 /**
- * Sentient Muppet Factory: Museum Print-Room Flat-File & Matted Archival Inkjet Print.
- * Five-drawer charcoal-steel archival flat-file cabinet with top drawer pulled open
- * showing cotton rag print sheets and a yellow accession divider tab, brushed chrome
- * bar handles and brass-framed index cards, a matte-black optical 8x loupe resting
- * on the stainless top deck (replay hotspot), and an 8-ply bone-matted framed inkjet
- * print standing cleanly above on blackened-steel gallery rails.
+ * Sentient Muppet Factory: Interactive Museum Print-Room Flat-File & Matted Archival Inkjet Print.
+ * Five separate charcoal-steel flat-file drawers (01 to 05) slide out in real 3D when tapped,
+ * revealing cotton rag print sheets and a yellow accession divider tab while loading that
+ * drawer's archival plate into the 8-ply bone-matted print frame above.
  */
 export function build(): PolyCostumeSpec {
   const polygons: Polygon[] = [];
@@ -66,12 +67,17 @@ export function build(): PolyCostumeSpec {
       color: "#d4a82a",
       center: [0.46, 3.55, cabTopZ + 0.04],
     }),
-    // Five-drawer charcoal-steel archival flat-file cabinet + recessed black kick base
-    ...box([cabBackX, cabLeftY, floorZ + 0.24], [cabFrontX, cabRightY, cabTopZ], "#2d323c", {
+    // Five-drawer charcoal-steel archival flat-file cabinet shell + recessed black kick base
+    ...box([cabBackX, cabLeftY, floorZ + 0.24], [cabFrontX - 0.04, cabRightY, cabTopZ], "#2d323c", {
       top: { color: "#d7dce4" },
       left: { color: "#252a33" },
-      front: { color: "#20242c" },
+      front: { color: "#151820" },
     }),
+    // Outer top/bottom/side frame lips around the recessed drawer bay
+    ...box([cabFrontX - 0.06, cabLeftY, cabTopZ - 0.12], [cabFrontX + 0.02, cabRightY, cabTopZ], "#323844"),
+    ...box([cabFrontX - 0.06, cabLeftY, floorZ + 0.24], [cabFrontX + 0.02, cabRightY, floorZ + 0.34], "#262b35"),
+    ...box([cabFrontX - 0.06, cabLeftY, floorZ + 0.24], [cabFrontX + 0.02, cabLeftY + 0.13, cabTopZ], "#2c313b"),
+    ...box([cabFrontX - 0.06, cabRightY - 0.13, floorZ + 0.24], [cabFrontX + 0.02, cabRightY, cabTopZ], "#2c313b"),
     ...box(
       [cabBackX + 0.18, cabLeftY + 0.18, floorZ],
       [cabFrontX - 0.12, cabRightY - 0.18, floorZ + 0.24],
@@ -79,54 +85,77 @@ export function build(): PolyCostumeSpec {
     )
   );
 
-  // Five flat-file drawers (top drawer pulled open revealing rag print sheets + yellow accession tab)
+  // Build each of the 5 flat-file drawers as its own animated 3D PolyCSS mesh
   const drawerCount = 5;
   const drawersTop = cabTopZ - 0.12;
-  const drawersBot = floorZ + 0.32;
+  const drawersBot = floorZ + 0.34;
   const slotH = (drawersTop - drawersBot) / drawerCount;
+  const interactiveParts: CostumeInteractivePart[] = [];
 
   for (let i = 0; i < drawerCount; i += 1) {
     const z1 = drawersTop - i * slotH - 0.03;
     const z0 = z1 - slotH + 0.08;
     const zMid = (z0 + z1) / 2;
-    const pullOut = i === 0 ? 0.58 : 0.0;
-    const fx = cabFrontX + pullOut;
+    const fx = cabFrontX;
+    const tabY = DRAWER_TAB_Y[i] ?? 0;
+    const label = DRAWER_LABELS[i] ?? String(i + 1).padStart(2, "0");
 
-    if (i === 0) {
-      polygons.push(
-        ...box([cabFrontX - 0.1, cabLeftY + 0.18, z0], [fx, cabLeftY + 0.28, z1 - 0.06], "#8c94a3"),
-        ...box([cabFrontX - 0.1, cabRightY - 0.28, z0], [fx, cabRightY - 0.18, z1 - 0.06], "#8c94a3"),
-        ...box(
-          [cabFrontX - 0.1, cabLeftY + 0.34, z0 + 0.06],
-          [fx - 0.08, cabRightY - 0.34, z1 - 0.12],
-          "#f4f0e6"
-        ),
-        ...box([cabFrontX + 0.08, -2.4, z1 - 0.13], [fx - 0.06, -1.0, z1 - 0.04], "#f0c824")
-      );
-    }
-
-    polygons.push(
+    const drawerPolygons: Polygon[] = [
+      // Brushed-steel side rails + dark interior tray floor
+      ...box([fx - 0.98, cabLeftY + 0.18, z0], [fx - 0.04, cabLeftY + 0.28, z1 - 0.06], "#8c94a3"),
+      ...box([fx - 0.98, cabRightY - 0.28, z0], [fx - 0.04, cabRightY - 0.18, z1 - 0.06], "#8c94a3"),
+      ...box([fx - 0.98, cabLeftY + 0.28, z0], [fx - 0.04, cabRightY - 0.28, z0 + 0.05], "#232730"),
+      // Archival bone-white cotton rag print stack resting inside every drawer
       ...box(
-        [fx - 0.06, cabLeftY + 0.14, z0],
-        [fx + 0.06, cabRightY - 0.14, z1],
-        i === 0 ? "#474e5c" : "#3a404d",
-        { front: { color: i === 0 ? "#525a6a" : "#424957" } }
+        [fx - 0.94, cabLeftY + 0.34, z0 + 0.05],
+        [fx - 0.08, cabRightY - 0.34, z1 - 0.12],
+        "#f4f0e6"
+      ),
+      // Staggered signal-yellow archival divider tab peeking above the rag paper
+      ...box([fx - 0.72, tabY - 0.65, z1 - 0.13], [fx - 0.12, tabY + 0.65, z1 - 0.04], "#f0c824"),
+      // Steel drawer front face + twin brushed-chrome bar pulls + brass index card holder
+      ...box(
+        [fx - 0.06, cabLeftY + 0.15, z0],
+        [fx + 0.06, cabRightY - 0.15, z1],
+        "#424957",
+        { front: { color: "#4b5363" } }
       ),
       ...box([fx + 0.06, -2.85, zMid - 0.05], [fx + 0.18, -1.75, zMid + 0.05], "#cfd6e0"),
       ...box([fx + 0.06, 1.75, zMid - 0.05], [fx + 0.18, 2.85, zMid + 0.05], "#cfd6e0"),
       ...box([fx + 0.05, -0.58, zMid - 0.12], [fx + 0.11, 0.58, zMid + 0.12], "#b8bcc6"),
-      ...box(
-        [fx + 0.09, -0.48, zMid - 0.08],
-        [fx + 0.13, 0.48, zMid + 0.08],
-        i === 0 ? "#f0c824" : "#ece8dd"
-      )
-    );
+      ...box([fx + 0.09, -0.48, zMid - 0.08], [fx + 0.13, 0.48, zMid + 0.08], "#ece8dd"),
+    ];
+
+    interactiveParts.push({
+      id: `drawer-${i}`,
+      plateIndex: i,
+      label,
+      ariaLabel: `Open flat-file drawer ${label}`,
+      polygons: drawerPolygons,
+      activeOffset: [0.84, 0, 0],
+      hoverOffset: [0.18, 0, 0],
+      hitFace: {
+        cx: fx + 0.21,
+        cy: 0,
+        cz: zMid,
+        width: cabRightY - cabLeftY - 0.3,
+        height: slotH - 0.04,
+      },
+      badge: {
+        cx: fx + 0.16,
+        cy: 0,
+        cz: zMid,
+        width: 0.94,
+        height: 0.18,
+        text: label,
+      },
+    });
   }
 
   return {
     id,
-    mountLabel: "museum archival print flat-file cabinet and matted inkjet frame rendered with PolyCSS",
-    orbitCue: "Drag flat-file print mount to orbit",
+    mountLabel: "interactive museum archival print flat-file cabinet and matted inkjet frame rendered with PolyCSS",
+    orbitCue: "Drag to orbit · Tap any drawer (01 to 05)",
     roomPalette: {
       wall: [
         "radial-gradient(ellipse 48% 82% at 44% 0%, rgba(232, 212, 168, 0.14) 0%, rgba(130, 162, 194, 0.06) 42%, transparent 74%)",
@@ -143,6 +172,7 @@ export function build(): PolyCostumeSpec {
       ].join(", "),
     },
     polygons,
+    interactiveParts,
     opening: {
       cx: -0.25,
       cy,

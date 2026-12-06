@@ -12,6 +12,12 @@ const ArtworkVisualSchema = z.object({
   caption: z.string().min(1),
 });
 
+const ArtworkPlateSchema = z.object({
+  image: z.string().min(1),
+  label: z.string().min(1),
+  caption: z.string().min(1),
+});
+
 export const FoundingWorkSchema = z.object({
   order: z.number().int().positive(),
   slug: z.string().min(1),
@@ -49,6 +55,7 @@ export const ArtworkSchema = z.object({
   highlights: z.array(z.string().min(1)).default([]),
   relatedLinks: z.array(RelatedLinkSchema).default([]),
   visual: ArtworkVisualSchema,
+  plates: z.array(ArtworkPlateSchema).optional(),
 });
 
 export const GalleryCatalogSchema = z.object({

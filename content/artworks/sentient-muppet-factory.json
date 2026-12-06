@@ -41,5 +41,32 @@
   "visual": {
     "image": "/gallery/captures/sentient-muppet-factory.webp",
     "caption": "Beth Frey, Sentient Muppet Factory: uncanny 1970s puppet-show still generated from studio imagery"
-  }
+  },
+  "plates": [
+    {
+      "image": "/gallery/captures/sentient-muppet-factory.webp",
+      "label": "01",
+      "caption": "Subway commuter in bucket hat, 2022"
+    },
+    {
+      "image": "/gallery/captures/sentient-muppet-factory-02.webp",
+      "label": "02",
+      "caption": "One-eyed broadcast host in rose blazer, 2022"
+    },
+    {
+      "image": "/gallery/captures/sentient-muppet-factory-03.webp",
+      "label": "03",
+      "caption": "Classroom study in multi-eyed felt helmet, 2022"
+    },
+    {
+      "image": "/gallery/captures/sentient-muppet-factory-04.webp",
+      "label": "04",
+      "caption": "Hand-tipped nose and clown-painted child, 2022"
+    },
+    {
+      "image": "/gallery/captures/sentient-muppet-factory-05.webp",
+      "label": "05",
+      "caption": "Pinafore figure holding three dolls, 2022"
+    }
+  ]
 }

@@ -13,6 +13,8 @@ type DiffusionScreenProps = {
   surface?: "crt" | "canvas" | "vocal" | "led" | "film" | "mirror";
   noiseFloorRgb?: [number, number, number];
   hideOverlayWhenLive?: boolean;
+  convergeDurationMs?: number;
+  imageAlign?: "top" | "center";
   onStatusChange?: (status: { step: number; totalSteps: number; locked: boolean }) => void;
 };
 
@@ -32,6 +34,8 @@ export function DiffusionScreen({
   surface = "crt",
   noiseFloorRgb,
   hideOverlayWhenLive = false,
+  convergeDurationMs = CONVERGE_DURATION_MS,
+  imageAlign = "top",
   onStatusChange,
 }: DiffusionScreenProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -143,7 +147,7 @@ export function DiffusionScreen({
       const drawW = img.width * scale;
       const drawH = img.height * scale;
       const dx = (CANVAS_W - drawW) / 2;
-      const dy = 0;
+      const dy = imageAlign === "center" ? (CANVAS_H - drawH) * 0.24 : 0;
       sampleCtx.drawImage(img, dx, dy, drawW, drawH);
       targetPixels = sampleCtx.getImageData(0, 0, CANVAS_W, CANVAS_H).data;
       imageLoaded = true;
@@ -171,7 +175,7 @@ export function DiffusionScreen({
       }
 
       const elapsed = now - startTime;
-      const linearT = Math.min(1, elapsed / CONVERGE_DURATION_MS);
+      const linearT = Math.min(1, elapsed / convergeDurationMs);
       // Smooth ease-out curve so early frames linger in noise and final steps snap clean
       const t = 1 - Math.pow(1 - linearT, 1.85);
       const step = Math.min(TOTAL_STEPS, Math.max(1, Math.round(t * TOTAL_STEPS)));
@@ -264,7 +268,7 @@ export function DiffusionScreen({
       cancelled = true;
       window.cancelAnimationFrame(rafId);
     };
-  }, [targetSrc, tuneNonce, surface, noiseFloorRgb, onStatusChange]);
+  }, [targetSrc, tuneNonce, surface, noiseFloorRgb, convergeDurationMs, imageAlign, onStatusChange]);
 
   const virtualWidth = 1040;
   const scale = containerSize.width / virtualWidth;
@@ -280,7 +284,10 @@ export function DiffusionScreen({
       <img
         src={targetSrc}
         alt={title}
-        className="pointer-events-none absolute inset-0 z-[1] h-full w-full object-cover object-top"
+        className={[
+          "pointer-events-none absolute inset-0 z-[1] h-full w-full object-cover",
+          imageAlign === "center" ? "object-[50%_24%]" : "object-top",
+        ].join(" ")}
       />
 
       {/* Loop-video mode: muted autoplay YouTube with hidden chrome and click-only play/pause;
