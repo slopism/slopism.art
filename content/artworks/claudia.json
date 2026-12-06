@@ -1,5 +1,5 @@
 {
-  "order": 1,
+  "order": 7,
   "slug": "claudia",
   "title": "Claudia",
   "subtitle": "An open-IP AI pop singer built across music videos, character sheets, and shared workflows.",
@@ -11,7 +11,7 @@
   "externalUrl": "https://claudia.gallery/",
   "embed": true,
   "stage": "gallery-tv",
-  "featuredSlot": "hero",
+  "featuredSlot": null,
   "addedAt": "2026-12-05",
   "summary": "A crowdsourced AI pop persona starring in Escape Velocity, Clodyssey, and Bliss, published alongside her prompt guides, consistency sheets, music workflows, and MCP integration.",
   "curatorNote": [

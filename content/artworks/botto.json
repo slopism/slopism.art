@@ -1,5 +1,5 @@
 {
-  "order": 3,
+  "order": 5,
   "slug": "botto",
   "title": "Botto",
   "subtitle": "An autonomous image engine steered every week by thousands of human votes.",
@@ -11,7 +11,7 @@
   "externalUrl": "https://botto.com/",
   "embed": true,
   "stage": "gallery-frame",
-  "featuredSlot": "secondary",
+  "featuredSlot": null,
   "addedAt": "2026-12-05",
   "summary": "An autonomous generative engine producing thousands of candidate images every week while thousands of human participants vote to steer its aesthetic and select one surviving piece.",
   "curatorNote": [

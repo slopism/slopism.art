@@ -107,7 +107,7 @@ export default function HomePage() {
                     {artwork.title}
                   </h2>
                   <p className="mt-1 font-display text-[0.625rem] tracking-[0.12em] uppercase text-app-subtle">
-                    {artwork.artist} &middot; {artwork.year}
+                    No. {String(artwork.edition).padStart(2, "0")} &middot; {artwork.artist} &middot; {artwork.year}
                   </p>
                   <p className="mt-2 font-body text-[0.8125rem] leading-relaxed text-app-muted line-clamp-2">
                     {artwork.subtitle}

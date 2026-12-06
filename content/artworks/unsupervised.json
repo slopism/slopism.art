@@ -1,5 +1,5 @@
 {
-  "order": 2,
+  "order": 6,
   "slug": "unsupervised",
   "title": "Unsupervised",
   "subtitle": "A live lobby screen hallucinating across two centuries of MoMA's collection.",
@@ -11,7 +11,7 @@
   "externalUrl": "https://refikanadol.com/works/unsupervised/",
   "embed": true,
   "stage": "gallery-monolith",
-  "featuredSlot": "secondary",
+  "featuredSlot": null,
   "addedAt": "2026-12-05",
   "summary": "A monumental lobby installation at MoMA interpreting over 200 years of modern art into continuously evolving, sensor-responsive machine hallucinations.",
   "curatorNote": [

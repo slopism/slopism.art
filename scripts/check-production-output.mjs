@@ -58,7 +58,13 @@ export async function checkProductionOutput() {
     errors.push("dist/sitemap.xml must not index individual /le-vin-nouveau/<chainId>/ chain URLs.");
   }
 
-  for (const artwork of catalog.artworks) {
+  const galleryIndexRaw = await fs
+    .readFile(path.join(DIST_DIR, "gallery", "index.json"), "utf8")
+    .catch(() => "");
+  const galleryIndex = galleryIndexRaw ? JSON.parse(galleryIndexRaw) : null;
+
+  for (const [index, artwork] of catalog.artworks.entries()) {
+    const expectedEdition = index + 1;
     if (!BUILTIN_STAGES.has(artwork.stage) && !frameIds.has(artwork.stage)) {
       errors.push(
         `Artwork "${artwork.slug}" references unknown stage "${artwork.stage}" (no src/lib/polycss/frames/${artwork.stage}.ts found).`,
@@ -70,6 +76,25 @@ export async function checkProductionOutput() {
     await assertFileExists(`gallery/${artwork.slug}.json`, errors);
     await assertFileExists(`og/gallery/${artwork.slug}.jpg`, errors);
     await assertFileExists(artwork.visual.image.replace(/^\/+/, ""), errors);
+
+    const indexed = galleryIndex?.artworks?.[index];
+    if (!indexed || indexed.slug !== artwork.slug || indexed.edition !== expectedEdition) {
+      errors.push(
+        `dist/gallery/index.json mismatch at edition ${expectedEdition}: expected "${artwork.slug}", got "${indexed?.slug ?? "missing"}" (edition ${indexed?.edition ?? "missing"}).`,
+      );
+    }
+
+    const mirrorRaw = await fs
+      .readFile(path.join(DIST_DIR, "gallery", `${artwork.slug}.json`), "utf8")
+      .catch(() => "");
+    if (mirrorRaw) {
+      const mirror = JSON.parse(mirrorRaw);
+      if (mirror.edition !== expectedEdition || mirror.position !== expectedEdition) {
+        errors.push(
+          `dist/gallery/${artwork.slug}.json edition mismatch: expected ${expectedEdition}, got edition=${mirror.edition} position=${mirror.position}.`,
+        );
+      }
+    }
   }
 
   if (errors.length > 0) {

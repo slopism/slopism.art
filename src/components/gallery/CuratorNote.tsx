@@ -132,7 +132,7 @@ export function CuratorNote({
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
             <p className="font-display font-bold text-[0.625rem] tracking-[0.16em] uppercase text-app-accent md:text-[0.6875rem]">
-              Curator&apos;s Note
+              {`No. ${String(artwork.edition).padStart(2, "0")} · Curator's Note`}
             </p>
             <TitleTag className="mt-1.5 font-body text-[1.25rem] font-medium leading-tight text-app-ink md:text-[1.375rem]">
               {artwork.title}
