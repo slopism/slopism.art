@@ -15,11 +15,12 @@ export const id = "gallery-puppet";
 /**
  * Sentient Muppet Factory: 1970s Hand-Sewn Felt Puppet Booth (Mid-Production).
  * Gabled Punch-and-Judy variety proscenium in teal plywood and harvest-mustard
- * trim, scalloped triangular felt pennants with pom-poms, parted raspberry
- * velvet drapes, projecting teak-and-moss puppet playboard with brass
- * footlights, five-stripe 1970s felt skirt with oversized cream stitch seams,
- * sew-in toy maker's tag, and an unfinished three-eyed felt puppet head on a
- * wooden dowel stand front-left.
+ * trim, illuminated marquee header with brass bulbs and felt diamond crest,
+ * scalloped felt pennants with pom-poms, deeply pleated raspberry velvet drapes
+ * with gold tassels, projecting teak-and-moss puppet playboard with brass
+ * footlights, five-stripe 1970s felt skirt with cream stitch seams, sew-in
+ * maker tag, and a sculpted rounded three-eyed felt puppet head on a dowel
+ * stand front-left.
  */
 export function build(): PolyCostumeSpec {
   const polygons: Polygon[] = [];
@@ -40,13 +41,14 @@ export function build(): PolyCostumeSpec {
   const boothRightY = 4.65;
   const prosceniumTopZ = 3.56;
 
+  // Main booth side posts, dark interior box, mustard lintel, and mitered proscenium
   polygons.push(
-    ...box([boothBackX, boothLeftY, floorZ], [boothFrontX, boothLeftY + 0.34, prosceniumTopZ], "#25615c"),
-    ...box([boothBackX, boothRightY - 0.34, floorZ], [boothFrontX, boothRightY, prosceniumTopZ], "#25615c"),
-    ...box([boothBackX, boothLeftY + 0.34, floorZ], [-0.42, boothRightY - 0.34, prosceniumTopZ], "#181016", {
+    ...box([boothBackX, boothLeftY, floorZ], [boothFrontX, boothLeftY + 0.36, prosceniumTopZ], "#25615c"),
+    ...box([boothBackX, boothRightY - 0.36, floorZ], [boothFrontX, boothRightY, prosceniumTopZ], "#25615c"),
+    ...box([boothBackX, boothLeftY + 0.36, floorZ], [-0.42, boothRightY - 0.36, prosceniumTopZ], "#181016", {
       right: false,
     }),
-    ...box([boothBackX, boothLeftY + 0.34, openTopZ + 0.08], [boothFrontX, boothRightY - 0.34, prosceniumTopZ], "#d89b28"),
+    ...box([boothBackX, boothLeftY + 0.36, openTopZ + 0.08], [boothFrontX, boothRightY - 0.36, prosceniumTopZ], "#d89b28"),
     ...buildMiteredFrame({
       innerW: openW,
       innerH: openH,
@@ -59,29 +61,66 @@ export function build(): PolyCostumeSpec {
     })
   );
 
-  const peakZ = 4.74;
-  const gableLeftY = boothLeftY - 0.16;
-  const gableRightY = boothRightY + 0.16;
+  // Gabled plywood roof + richly layered 1970s variety marquee with warm glowing bulbs & felt crest
+  const peakZ = 4.78;
+  const gableLeftY = boothLeftY - 0.18;
+  const gableRightY = boothRightY + 0.18;
   polygons.push(
     tri([boothFrontX + 0.02, gableLeftY, prosceniumTopZ], [boothFrontX + 0.02, gableRightY, prosceniumTopZ], [boothFrontX + 0.02, cy, peakZ], "#25615c"),
     tri([boothBackX, gableRightY, prosceniumTopZ], [boothBackX, gableLeftY, prosceniumTopZ], [boothBackX, cy, peakZ], "#1b4945"),
     quad(
-      [boothFrontX + 0.06, gableLeftY, prosceniumTopZ],
-      [boothFrontX + 0.06, cy, peakZ + 0.04],
-      [boothBackX - 0.04, cy, peakZ + 0.04],
+      [boothFrontX + 0.08, gableLeftY, prosceniumTopZ],
+      [boothFrontX + 0.08, cy, peakZ + 0.05],
+      [boothBackX - 0.04, cy, peakZ + 0.05],
       [boothBackX - 0.04, gableLeftY, prosceniumTopZ],
-      "#2d736d"
+      "#2f7c76"
     ),
     quad(
-      [boothFrontX + 0.06, cy, peakZ + 0.04],
-      [boothFrontX + 0.06, gableRightY, prosceniumTopZ],
+      [boothFrontX + 0.08, cy, peakZ + 0.05],
+      [boothFrontX + 0.08, gableRightY, prosceniumTopZ],
       [boothBackX - 0.04, gableRightY, prosceniumTopZ],
-      [boothBackX - 0.04, cy, peakZ + 0.04],
-      "#1f524e"
+      [boothBackX - 0.04, cy, peakZ + 0.05],
+      "#205954"
     ),
-    ...box([boothFrontX + 0.02, cy - 2.35, prosceniumTopZ + 0.1], [boothFrontX + 0.1, cy + 2.35, prosceniumTopZ + 0.56], "#f1e4c8")
+    // Teak marquee backing board + recessed warm cream felt panel + terracotta stitch stripe
+    ...box([boothFrontX + 0.02, cy - 2.55, prosceniumTopZ + 0.06], [boothFrontX + 0.16, cy + 2.55, prosceniumTopZ + 0.62], "#4c2c1d"),
+    ...box([boothFrontX + 0.15, cy - 2.38, prosceniumTopZ + 0.14], [boothFrontX + 0.21, cy + 2.38, prosceniumTopZ + 0.54], "#f4e6c8"),
+    ...box([boothFrontX + 0.2, cy - 2.26, prosceniumTopZ + 0.28], [boothFrontX + 0.24, cy + 2.26, prosceniumTopZ + 0.4], "#c85228"),
+    // Peak stitched diamond emblem + gold center button
+    ...translatePolys(
+      rotatePolys(box([-0.03, -0.22, -0.22], [0.07, 0.22, 0.22], "#d9a321"), [45, 0, 0]),
+      [boothFrontX + 0.06, cy, peakZ - 0.36]
+    ),
+    ...translatePolys(
+      rotatePolys(box([-0.02, -0.11, -0.11], [0.09, 0.11, 0.11], "#b8325a"), [45, 0, 0]),
+      [boothFrontX + 0.08, cy, peakZ - 0.36]
+    )
   );
 
+  // 7 round miniature marquee bulbs with brass sockets across the roof header
+  const bulbYs = [-2.05, -1.36, -0.68, 0, 0.68, 1.36, 2.05];
+  for (const offset of bulbYs) {
+    const by = cy + offset;
+    const bz = prosceniumTopZ + 0.34;
+    polygons.push(
+      ...translatePolys(
+        rotatePolys(
+          cylinder({ radius: 0.1, height: 0.08, radialSegments: 8, color: "#d9a321", center: [0, 0, 0] }),
+          [0, 90, 0]
+        ),
+        [boothFrontX + 0.23, by, bz]
+      ),
+      ...translatePolys(
+        rotatePolys(
+          cylinder({ radius: 0.075, height: 0.09, radialSegments: 8, color: "#fff2bd", center: [0, 0, 0] }),
+          [0, 90, 0]
+        ),
+        [boothFrontX + 0.28, by, bz]
+      )
+    );
+  }
+
+  // Scalloped triangular felt pennant valance with hanging pom-poms
   const pennantCount = 7;
   const valLeftY = openLeftY - 0.25;
   const valRightY = openRightY + 0.25;
@@ -90,26 +129,29 @@ export function build(): PolyCostumeSpec {
     const py0 = valLeftY + i * penW;
     const py1 = py0 + penW;
     const pyMid = (py0 + py1) / 2;
-    const penColor = i % 2 === 0 ? "#c85228" : "#f1e4c8";
+    const penColor = i % 2 === 0 ? "#c85228" : "#f4e6c8";
     const pomColor = i % 2 === 0 ? "#e58fa8" : "#d9a321";
     polygons.push(
-      tri([0.62, pyMid, 3.17], [0.62, py1 - 0.03, 3.55], [0.62, py0 + 0.03, 3.55], penColor),
+      tri([0.62, pyMid, 3.16], [0.62, py1 - 0.03, 3.55], [0.62, py0 + 0.03, 3.55], penColor),
       ...translatePolys(
-        rotatePolys(box([-0.06, -0.075, -0.075], [0.06, 0.075, 0.075], pomColor), [45, 0, 0]),
-        [0.64, pyMid, 3.15]
+        rotatePolys(box([-0.065, -0.08, -0.08], [0.065, 0.08, 0.08], pomColor), [45, 0, 0]),
+        [0.65, pyMid, 3.13]
       )
     );
   }
 
+  // Deeply pleated raspberry velvet curtains (4 ridges per side + gold tiebacks + tassel drops)
   const leftPleats: Array<[number, number, number, string]> = [
-    [-3.92, -3.66, 0.52, "#8c2446"],
-    [-3.68, -3.42, 0.62, "#b8325a"],
-    [-3.44, -3.22, 0.56, "#9c284e"],
+    [-3.94, -3.72, 0.52, "#781c3b"],
+    [-3.74, -3.54, 0.66, "#bd355e"],
+    [-3.56, -3.36, 0.56, "#8e2246"],
+    [-3.38, -3.19, 0.64, "#c93f6a"],
   ];
   const rightPleats: Array<[number, number, number, string]> = [
-    [3.62, 3.84, 0.56, "#9c284e"],
-    [3.82, 4.08, 0.62, "#b8325a"],
-    [4.06, 4.32, 0.52, "#8c2446"],
+    [3.59, 3.78, 0.64, "#c93f6a"],
+    [3.76, 3.96, 0.56, "#8e2246"],
+    [3.94, 4.14, 0.66, "#bd355e"],
+    [4.12, 4.34, 0.52, "#781c3b"],
   ];
   for (const [y0, y1, px, color] of [...leftPleats, ...rightPleats]) {
     polygons.push(
@@ -117,15 +159,18 @@ export function build(): PolyCostumeSpec {
     );
   }
   polygons.push(
-    ...box([0.46, -3.96, -0.58], [0.66, -3.19, -0.4], "#d9a321"),
-    ...box([0.46, 3.59, -0.58], [0.66, 4.36, -0.4], "#d9a321")
+    ...box([0.46, -3.98, -0.58], [0.7, -3.17, -0.4], "#d9a321"),
+    ...box([0.46, 3.57, -0.58], [0.7, 4.38, -0.4], "#d9a321"),
+    ...cylinder({ radius: 0.09, radiusTop: 0.05, height: 0.34, radialSegments: 6, color: "#e5b537", center: [0.68, -3.22, -0.74] }),
+    ...cylinder({ radius: 0.09, radiusTop: 0.05, height: 0.34, radialSegments: 6, color: "#e5b537", center: [0.68, 3.62, -0.74] })
   );
 
+  // Projecting teak & moss felt puppet playboard + 3 brass footlights
   polygons.push(
     ...box([-0.3, boothLeftY - 0.14, playboardBotZ], [1.24, boothRightY + 0.14, playboardTopZ], "#5a3a26", {
-      top: { color: "#68783d" },
+      top: { color: "#6c7f3f" },
     }),
-    ...box([1.22, boothLeftY - 0.14, playboardBotZ], [1.29, boothRightY + 0.14, playboardTopZ - 0.04], "#764c32")
+    ...box([1.22, boothLeftY - 0.14, playboardBotZ], [1.3, boothRightY + 0.14, playboardTopZ - 0.04], "#7c5035")
   );
   for (const flY of [-2.0, 0.2, 2.4]) {
     polygons.push(
@@ -135,15 +180,16 @@ export function build(): PolyCostumeSpec {
         [0.95, flY + 0.16, playboardTopZ + 0.12],
         [1.16, flY + 0.16, playboardTopZ + 0.12],
         [1.16, flY - 0.16, playboardTopZ + 0.12],
-        "#ffe8a6"
+        "#ffeca8"
       )
     );
   }
 
+  // Five-stripe 1970s felt skirt with oversized cream whip-stitch seams + crooked felt patch + sew-in tag
   const skirtColors = ["#d9a321", "#d2622a", "#7d8c3a", "#e58fa8", "#2f8f8a"];
-  const skirtSpanY = boothRightY - boothLeftY - 0.68;
+  const skirtSpanY = boothRightY - boothLeftY - 0.72;
   const stripeW = skirtSpanY / skirtColors.length;
-  const skirtStartY = boothLeftY + 0.34;
+  const skirtStartY = boothLeftY + 0.36;
 
   skirtColors.forEach((color, idx) => {
     const sy0 = skirtStartY + idx * stripeW;
@@ -157,7 +203,7 @@ export function build(): PolyCostumeSpec {
     if (idx > 0) {
       for (const sz of [-1.92, -2.38, -2.84]) {
         polygons.push(
-          ...box([0.58, sy0 - 0.11, sz - 0.035], [0.62, sy0 + 0.11, sz + 0.035], "#f5ebd6")
+          ...box([0.58, sy0 - 0.11, sz - 0.035], [0.63, sy0 + 0.11, sz + 0.035], "#f7eedb")
         );
       }
     }
@@ -165,67 +211,140 @@ export function build(): PolyCostumeSpec {
 
   polygons.push(
     ...translatePolys(
-      rotatePolys(box([0, -0.44, -0.34], [0.05, 0.44, 0.34], "#f1e4c8"), [8, 0, 0]),
+      rotatePolys(box([0, -0.44, -0.34], [0.05, 0.44, 0.34], "#f4e6c8"), [8, 0, 0]),
       [0.58, -1.35, -2.42]
     ),
-    ...box([0.58, 2.32, -2.96], [0.63, 3.82, -2.66], "#f1e4c8"),
+    ...box([0.58, 2.32, -2.96], [0.63, 3.82, -2.66], "#f4e6c8"),
     ...box([-0.9, boothLeftY + 0.05, floorZ - 0.12], [0.68, boothLeftY + 0.45, floorZ + 0.12], "#2b2024"),
     ...box([-0.9, boothRightY - 0.45, floorZ - 0.12], [0.68, boothRightY - 0.05, floorZ + 0.12], "#2b2024")
   );
 
+  // Sculpted rounded three-eyed plush felt puppet head on wooden dowel stand + teal yarn spool
   const pupX = 1.62;
   const pupY = -4.92;
-  const headZ = -0.78;
+  const headZ = -0.74;
+
+  const makeButtonEye = (ex: number, ey: number, ez: number, rWhite: number, rPupil: number) => [
+    ...translatePolys(
+      rotatePolys(
+        cylinder({ radius: rWhite, height: 0.14, radialSegments: 10, color: "#fbf7ef", center: [0, 0, 0] }),
+        [0, 90, 0]
+      ),
+      [ex, ey, ez]
+    ),
+    ...translatePolys(
+      rotatePolys(
+        cylinder({ radius: rPupil, height: 0.08, radialSegments: 8, color: "#17131a", center: [0, 0, 0] }),
+        [0, 90, 0]
+      ),
+      [ex + 0.08, ey + 0.015, ez - 0.01]
+    ),
+  ];
+
   polygons.push(
+    // Turned oak stand base & wooden dowel
     ...cylinder({
-      radius: 0.5,
-      radiusTop: 0.44,
-      height: 0.14,
-      radialSegments: 8,
+      radius: 0.52,
+      radiusTop: 0.42,
+      height: 0.15,
+      radialSegments: 10,
       color: "#8c6138",
-      center: [pupX, pupY, floorZ + 0.07],
+      center: [pupX, pupY, floorZ + 0.075],
     }),
     ...cylinder({
-      radius: 0.065,
-      height: 2.05,
-      radialSegments: 6,
-      color: "#c6a278",
-      center: [pupX, pupY, floorZ + 1.12],
+      radius: 0.07,
+      height: 1.96,
+      radialSegments: 8,
+      color: "#c8a378",
+      center: [pupX, pupY, floorZ + 1.08],
     }),
-    ...box([pupX - 0.42, pupY - 0.46, headZ - 0.48], [pupX + 0.44, pupY + 0.46, headZ + 0.46], "#e07b8a"),
-    ...box([pupX + 0.42, pupY - 0.28, headZ - 0.32], [pupX + 0.5, pupY + 0.28, headZ - 0.12], "#b83b22"),
-    ...box([pupX + 0.42, pupY - 0.34, headZ + 0.04], [pupX + 0.58, pupY - 0.12, headZ + 0.26], "#f7f3eb"),
-    ...box([pupX + 0.58, pupY - 0.27, headZ + 0.11], [pupX + 0.62, pupY - 0.17, headZ + 0.21], "#17131a"),
-    ...box([pupX + 0.42, pupY + 0.1, headZ - 0.01], [pupX + 0.58, pupY + 0.34, headZ + 0.23], "#f7f3eb"),
-    ...box([pupX + 0.58, pupY + 0.19, headZ + 0.07], [pupX + 0.62, pupY + 0.29, headZ + 0.17], "#17131a"),
-    ...box([pupX + 0.42, pupY - 0.1, headZ + 0.26], [pupX + 0.56, pupY + 0.12, headZ + 0.48], "#f7f3eb"),
-    ...box([pupX + 0.56, pupY - 0.04, headZ + 0.33], [pupX + 0.6, pupY + 0.06, headZ + 0.43], "#17131a"),
+    // Scalloped sage-green felt collar ruffle under the puppet neck
+    ...cylinder({
+      radius: 0.34,
+      radiusTop: 0.24,
+      height: 0.16,
+      radialSegments: 8,
+      color: "#7d8c3a",
+      center: [pupX, pupY, headZ - 0.52],
+    }),
+    // Rounded 10-sided plush coral-pink felt puppet head (lower cheek bulge + main head + soft crown cap)
+    ...cylinder({
+      radius: 0.52,
+      radiusTop: 0.48,
+      height: 0.42,
+      radialSegments: 10,
+      color: "#e67e90",
+      center: [pupX, pupY, headZ - 0.24],
+    }),
+    ...cylinder({
+      radius: 0.48,
+      radiusTop: 0.42,
+      height: 0.48,
+      radialSegments: 10,
+      color: "#eb8798",
+      center: [pupX, pupY, headZ + 0.18],
+    }),
+    ...cylinder({
+      radius: 0.42,
+      radiusTop: 0.28,
+      height: 0.16,
+      radialSegments: 10,
+      color: "#ef95a5",
+      center: [pupX, pupY, headZ + 0.48],
+    }),
+    // Soft plush button nose
     ...translatePolys(
-      rotatePolys(box([-0.14, -0.1, -0.18], [0.14, 0.1, 0.18], "#e2b032"), [18, 0, -14]),
-      [pupX, pupY - 0.22, headZ + 0.56]
+      rotatePolys(
+        cylinder({ radius: 0.13, radiusTop: 0.1, height: 0.18, radialSegments: 8, color: "#d45d4a", center: [0, 0, 0] }),
+        [0, 90, 0]
+      ),
+      [pupX + 0.48, pupY + 0.02, headZ - 0.04]
+    ),
+    // Expressive crooked open puppet mouth (dark interior + bright felt tongue)
+    ...translatePolys(
+      rotatePolys(box([-0.08, -0.26, -0.11], [0.09, 0.26, 0.11], "#3b1218"), [-6, 0, 0]),
+      [pupX + 0.46, pupY, headZ - 0.26]
     ),
     ...translatePolys(
-      rotatePolys(box([-0.14, -0.1, -0.2], [0.14, 0.1, 0.2], "#e8bd46"), [-16, 0, 12]),
-      [pupX + 0.04, pupY + 0.2, headZ + 0.58]
+      rotatePolys(box([-0.04, -0.16, -0.05], [0.09, 0.16, 0.04], "#d94a38"), [-6, 0, 0]),
+      [pupX + 0.49, pupY + 0.02, headZ - 0.31]
     ),
+    // Three round staggered button eyes (two main eyes + higher third eye)
+    ...makeButtonEye(pupX + 0.47, pupY - 0.21, headZ + 0.16, 0.145, 0.072),
+    ...makeButtonEye(pupX + 0.47, pupY + 0.22, headZ + 0.11, 0.155, 0.076),
+    ...makeButtonEye(pupX + 0.44, pupY + 0.01, headZ + 0.36, 0.13, 0.064),
+    // Messy layered mustard & tangerine yarn hair tufts fanning off the crown
+    ...translatePolys(
+      rotatePolys(box([-0.09, -0.08, -0.2], [0.09, 0.08, 0.22], "#e2b032"), [28, 12, -16]),
+      [pupX - 0.02, pupY - 0.24, headZ + 0.64]
+    ),
+    ...translatePolys(
+      rotatePolys(box([-0.09, -0.08, -0.22], [0.09, 0.08, 0.24], "#d97a2b"), [-8, -10, 6]),
+      [pupX + 0.04, pupY - 0.02, headZ + 0.68]
+    ),
+    ...translatePolys(
+      rotatePolys(box([-0.09, -0.08, -0.2], [0.09, 0.08, 0.22], "#edc047"), [-26, 8, 14]),
+      [pupX + 0.02, pupY + 0.22, headZ + 0.63]
+    ),
+    // Teal yarn spool resting beside the dowel stand
     ...cylinder({
       radius: 0.34,
       height: 0.66,
-      radialSegments: 8,
+      radialSegments: 10,
       color: "#2f8f8a",
       center: [pupX + 0.34, pupY + 1.05, floorZ + 0.41],
     }),
     ...cylinder({
       radius: 0.42,
       height: 0.08,
-      radialSegments: 8,
+      radialSegments: 10,
       color: "#b88d60",
       center: [pupX + 0.34, pupY + 1.05, floorZ + 0.04],
     }),
     ...cylinder({
       radius: 0.42,
       height: 0.08,
-      radialSegments: 8,
+      radialSegments: 10,
       color: "#b88d60",
       center: [pupX + 0.34, pupY + 1.05, floorZ + 0.78],
     })
@@ -273,17 +392,17 @@ export function build(): PolyCostumeSpec {
       maxRotX: 92,
     },
     directionalLight: {
-      direction: [0.78, -0.42, 0.92],
-      color: "#ffeed4",
-      intensity: 0.9,
+      direction: [0.78, -0.38, 0.92],
+      color: "#fff2dc",
+      intensity: 0.96,
     },
     pointLights: [
-      { position: [1.6, 0.2, -1.2], color: "#ffc266", intensity: 0.78 },
-      { position: [2.2, -4.4, 0.1], color: "#ff9ab8", intensity: 0.48 },
+      { position: [1.6, 0.2, -1.2], color: "#ffc266", intensity: 0.8 },
+      { position: [2.2, -4.4, 0.1], color: "#ff9ab8", intensity: 0.56 },
     ],
     ambientLight: {
-      color: "#c6b0a6",
-      intensity: 0.62,
+      color: "#d4c0b6",
+      intensity: 0.68,
     },
     makerMark: {
       cx: 0.65,
@@ -297,8 +416,8 @@ export function build(): PolyCostumeSpec {
       cx: pupX + 0.64,
       cy: pupY,
       cz: headZ + 0.05,
-      width: 1.1,
-      height: 1.25,
+      width: 1.15,
+      height: 1.35,
       ariaLabel: "Poke the unfinished three-eyed puppet to replay convergence",
     },
     showFloorShadow: true,

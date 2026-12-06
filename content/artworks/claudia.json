@@ -2,7 +2,7 @@
   "order": 1,
   "slug": "claudia",
   "title": "Claudia",
-  "subtitle": "An open-IP AI pop singer carried across music videos, character sheets, and shared agent workflows.",
+  "subtitle": "An open-IP AI pop singer built across music videos, character sheets, and shared workflows.",
   "artist": "anabology & open contributors",
   "artistUrl": "https://claudia.gallery/",
   "year": "2026",
@@ -15,8 +15,8 @@
   "addedAt": "2026-12-05",
   "summary": "A crowdsourced AI pop persona starring in Escape Velocity, Clodyssey, and Bliss, published alongside her prompt guides, consistency sheets, music workflows, and MCP integration.",
   "curatorNote": [
-    "Most AI characters dissolve after a single viral clip. Claudia does the opposite: she turns generative drift into an open-source pop persona that holds across music videos like Escape Velocity, Clodyssey, and Bliss.",
-    "Instead of hiding the stack behind polish, the site lays out the consistency sheets, prompt recipes, audio pipelines, and agent skills so anyone can direct the next scene. Shaped slop becomes a shared studio."
+    "Claudia holds one recognizable face and voice across full music videos like Escape Velocity, Clodyssey, and Bliss, built with Midjourney, Seedance, Wan, Suno, and Claude.",
+    "Every reference sheet, prompt recipe, audio chain, and agent skill sits out in the open on the site so anyone can direct her next scene. One fictional pop star turns into an open studio."
   ],
   "highlights": [
     "Series of AI-directed music videos built across Midjourney, Seedance, Wan, Suno, and Claude.",

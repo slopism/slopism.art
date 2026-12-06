@@ -2,7 +2,7 @@
   "order": 2,
   "slug": "unsupervised",
   "title": "Unsupervised",
-  "subtitle": "A real-time machine dream trained on two centuries of MoMA's collection.",
+  "subtitle": "A live lobby screen hallucinating across two centuries of MoMA's collection.",
   "artist": "Refik Anadol",
   "artistUrl": "https://refikanadol.com/",
   "year": "2022",
@@ -15,8 +15,8 @@
   "addedAt": "2026-12-05",
   "summary": "A monumental lobby installation at MoMA interpreting over 200 years of modern art into continuously evolving, sensor-responsive machine hallucinations.",
   "curatorNote": [
-    "Trained on the metadata and visual archive of the Museum of Modern Art, Unsupervised refuses to imitate any single painting. It lets the model hallucinate in the seams between two centuries of art history.",
-    "Responding live to light, sound, weather, and visitor movement in the Gund Lobby, Anadol treats latent space itself as liquid pigment and frames raw statistical abundance at architectural scale."
+    "Refik Anadol fed over 200 years of MoMA's catalog into StyleGAN2 and hung a towering live screen in the museum's Gund Lobby. No painting gets copied; the model drifts in the gaps between them.",
+    "Sensors feed lobby foot traffic, sound, and Manhattan weather straight back into the churning swirl. Critics called it a lava lamp; crowds sat on the floor watching it for hours."
   ],
   "highlights": [
     "Real-time software display generating never-repeating visual and sonic forms rather than a prerecorded loop.",
