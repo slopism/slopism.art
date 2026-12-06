@@ -12,14 +12,14 @@ import {
 import type { Artwork } from "@/lib/gallery";
 import { trackEvent } from "@/lib/analytics";
 import { withReferal } from "@/lib/links";
-import { getPolyCostume, type CostumeId } from "@/lib/polycss/costumes";
+import { getPolyCostume } from "@/lib/polycss/costumes";
 import { CuratorNote } from "./CuratorNote";
 import { DiffusionScreen } from "./DiffusionScreen";
-import { ROOM_PALETTES, type DiffusionSignal } from "./GalleryRoomShell";
+import type { DiffusionSignal } from "./GalleryRoomShell";
 
 type PolyCostumeStageProps = {
   artwork: Artwork;
-  costumeId: CostumeId;
+  costumeId: string;
   showScrollCue?: boolean;
   headingLevel?: "h1" | "h2";
 };
@@ -224,7 +224,7 @@ export function PolyCostumeStage({
     setDragging(false);
   };
 
-  const palette = ROOM_PALETTES[spec.roomTheme];
+  const palette = spec.roomPalette;
   const openWpx = spec.opening.width * BASE_TILE;
   const openHpx = spec.opening.height * BASE_TILE;
   const openTransform = `translate3d(${spec.opening.cy * BASE_TILE}px, ${spec.opening.cx * BASE_TILE}px, ${spec.opening.cz * BASE_TILE}px) rotateX(-90deg) translate(${-openWpx / 2}px, ${-openHpx / 2}px)`;
@@ -233,21 +233,10 @@ export function PolyCostumeStage({
   const markHpx = spec.makerMark.height * BASE_TILE;
   const markTransform = `translate3d(${spec.makerMark.cy * BASE_TILE}px, ${spec.makerMark.cx * BASE_TILE}px, ${spec.makerMark.cz * BASE_TILE}px) rotateX(-90deg) translate(${-markWpx / 2}px, ${-markHpx / 2}px)`;
 
-  const markVisual =
-    spec.makerMark.style === "embossed-gold"
-      ? {
-          color: "rgba(44, 28, 6, 0.56)",
-          textShadow: "0 0.5px 0 rgba(255, 240, 180, 0.28)",
-        }
-      : spec.makerMark.style === "etched-slate"
-        ? {
-            color: "rgba(210, 218, 232, 0.3)",
-            textShadow: "none",
-          }
-        : {
-            color: "rgba(235, 200, 160, 0.3)",
-            textShadow: "none",
-          };
+  const markVisual = {
+    color: spec.makerMark.color,
+    textShadow: spec.makerMark.textShadow ?? "none",
+  };
 
   const replayWpx = spec.replayHotspot.width * BASE_TILE;
   const replayHpx = spec.replayHotspot.height * BASE_TILE;
@@ -368,12 +357,15 @@ export function PolyCostumeStage({
                       >
                         <DiffusionScreen
                           targetSrc={artwork.visual.image}
-                          embedUrl={artwork.externalUrl}
+                          embedUrl={artwork.embedUrl ?? artwork.externalUrl}
                           embed={artwork.embed}
+                          embedFit={artwork.embedFit}
                           title={`${artwork.title} by ${artwork.artist}`}
                           interactive={artwork.embed}
                           tuneNonce={tuneNonce}
                           surface={spec.opening.surface}
+                          noiseFloorRgb={spec.opening.noiseFloorRgb}
+                          hideOverlayWhenLive={spec.opening.hideOverlayWhenLive}
                           onStatusChange={handleStatusChange}
                         />
                       </div>

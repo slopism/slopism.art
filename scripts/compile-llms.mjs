@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { loadGalleryCatalog } from "./catalog.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
@@ -289,16 +290,13 @@ function buildGalleryIndexJson(catalog) {
 export async function compileLlms(options = {}) {
   const root = options.root ?? ROOT;
   const publicDir = path.join(root, "public");
-  const galleryOutDir = path.join(publicDir, "gallery");
-  const catalogPath = path.join(root, "content", "artworks.json");
+  const outDir = options.outDir ?? path.join(root, "dist");
+  const galleryOutDir = path.join(outDir, "gallery");
   const manifestoPath = path.join(publicDir, "manifesto.md");
   const skillPath = path.join(publicDir, "skill.md");
   const processPath = path.join(publicDir, "data", "process", "manifesto-process.json");
 
-  const catalog = await readJson(catalogPath);
-  if (!catalog) {
-    throw new Error(`Missing gallery catalog at ${catalogPath}`);
-  }
+  const catalog = await loadGalleryCatalog(root);
 
   const manifestoMarkdown = await fs.readFile(manifestoPath, "utf8");
   const manifestoPlain = stripMarkdown(manifestoMarkdown);
@@ -309,7 +307,7 @@ export async function compileLlms(options = {}) {
 
   await fs.mkdir(galleryOutDir, { recursive: true });
 
-  // Clean stale generated .md / .json mirrors inside public/gallery/
+  // Clean stale generated .md / .json mirrors inside dist/gallery/
   const existingGalleryFiles = await fs.readdir(galleryOutDir).catch(() => []);
   for (const fileName of existingGalleryFiles) {
     if (fileName.endsWith(".md") || fileName.endsWith(".json")) {
@@ -317,7 +315,7 @@ export async function compileLlms(options = {}) {
     }
   }
 
-  // Write gallery index mirrors and per-artwork mirrors
+  // Write gallery index mirrors and per-artwork mirrors directly to dist/
   const galleryIndexMd = renderGalleryIndexMarkdown(catalog);
   const galleryIndexJson = buildGalleryIndexJson(catalog);
   await fs.writeFile(path.join(galleryOutDir, "index.md"), `${galleryIndexMd.trim()}\n`, "utf8");
@@ -340,9 +338,9 @@ export async function compileLlms(options = {}) {
     );
   }
 
-  // Write plain-text fallback mirror for skill.md
+  // Write plain-text fallback mirror for skill.md directly to dist/
   if (skillMarkdown) {
-    await fs.writeFile(path.join(publicDir, "skill.txt"), `${skillMarkdown.trim()}\n`, "utf8");
+    await fs.writeFile(path.join(outDir, "skill.txt"), `${skillMarkdown.trim()}\n`, "utf8");
   }
 
   const foundingWorks = [...(catalog.foundingWorks ?? [])].sort((a, b) => a.order - b.order);
@@ -479,11 +477,11 @@ export async function compileLlms(options = {}) {
     "",
   ];
 
-  await fs.writeFile(path.join(publicDir, "llms.txt"), `${llmsLines.join("\n").trim()}\n`, "utf8");
-  await fs.writeFile(path.join(publicDir, "llms-full.txt"), `${llmsFullLines.join("\n").trim()}\n`, "utf8");
+  await fs.writeFile(path.join(outDir, "llms.txt"), `${llmsLines.join("\n").trim()}\n`, "utf8");
+  await fs.writeFile(path.join(outDir, "llms-full.txt"), `${llmsFullLines.join("\n").trim()}\n`, "utf8");
 
   console.log(
-    `Compiled llms.txt, llms-full.txt, skill.txt, gallery/index.{md,json}, and ${artworks.length} per-artwork .{md,json} mirrors.`,
+    `Compiled dist/llms.txt, dist/llms-full.txt, dist/skill.txt, dist/gallery/index.{md,json}, and ${artworks.length} per-artwork .{md,json} mirrors.`,
   );
 }
 

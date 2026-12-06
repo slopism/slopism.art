@@ -2,11 +2,10 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
+import { loadGalleryCatalog } from "./catalog.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
-const CATALOG_PATH = path.join(ROOT, "content", "artworks.json");
-const OUTPUT_DIR = path.join(ROOT, "public", "og", "gallery");
 
 function escapeXml(value) {
   return String(value ?? "")
@@ -33,21 +32,22 @@ function renderCaptionOverlaySvg(title, subtitle) {
 </svg>`;
 }
 
-export async function buildGalleryCards() {
-  const catalog = JSON.parse(await fs.readFile(CATALOG_PATH, "utf8"));
-  await fs.mkdir(OUTPUT_DIR, { recursive: true });
+export async function buildGalleryCards(options = {}) {
+  const root = options.root ?? ROOT;
+  const outDir = options.outDir ?? path.join(root, "dist", "og", "gallery");
+  const catalog = await loadGalleryCatalog(root);
+  await fs.mkdir(outDir, { recursive: true });
 
-  // Clean any old SVG or PNG artifacts
-  const existing = await fs.readdir(OUTPUT_DIR).catch(() => []);
+  const existing = await fs.readdir(outDir).catch(() => []);
   for (const name of existing) {
-    if (name.endsWith(".svg") || name.endsWith(".png")) {
-      await fs.rm(path.join(OUTPUT_DIR, name), { force: true });
+    if (name.endsWith(".svg") || name.endsWith(".png") || name.endsWith(".jpg")) {
+      await fs.rm(path.join(outDir, name), { force: true });
     }
   }
 
   for (const artwork of catalog.artworks) {
     const captureRel = artwork.visual.image.replace(/^\/+/, "");
-    const capturePath = path.join(ROOT, "public", captureRel);
+    const capturePath = path.join(root, "public", captureRel);
     const overlay = Buffer.from(
       renderCaptionOverlaySvg(artwork.title, `${artwork.artist} / ${artwork.year}`),
     );
@@ -55,13 +55,12 @@ export async function buildGalleryCards() {
       .resize(1200, 630, { fit: "cover", position: "top" })
       .composite([{ input: overlay }])
       .jpeg({ quality: 84, mozjpeg: true, progressive: true })
-      .toFile(path.join(OUTPUT_DIR, `${artwork.slug}.jpg`));
+      .toFile(path.join(outDir, `${artwork.slug}.jpg`));
   }
 
-  // Gallery index OG uses hero capture with gallery title
   const hero = catalog.artworks.find((a) => a.featuredSlot === "hero") ?? catalog.artworks[0];
   if (hero) {
-    const heroCapture = path.join(ROOT, "public", hero.visual.image.replace(/^\/+/, ""));
+    const heroCapture = path.join(root, "public", hero.visual.image.replace(/^\/+/, ""));
     const overlay = Buffer.from(
       renderCaptionOverlaySvg("The Slopism Gallery", "slopism.art/gallery"),
     );
@@ -69,10 +68,10 @@ export async function buildGalleryCards() {
       .resize(1200, 630, { fit: "cover", position: "top" })
       .composite([{ input: overlay }])
       .jpeg({ quality: 84, mozjpeg: true, progressive: true })
-      .toFile(path.join(OUTPUT_DIR, "index.jpg"));
+      .toFile(path.join(outDir, "index.jpg"));
   }
 
-  console.log(`Compiled ${catalog.artworks.length + 1} capture-based gallery OG JPGs.`);
+  console.log(`Compiled ${catalog.artworks.length + 1} capture-based gallery OG JPGs into dist/og/gallery/.`);
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

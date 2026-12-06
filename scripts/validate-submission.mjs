@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { loadGalleryCatalog } from "./catalog.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
-const CATALOG_PATH = path.join(ROOT, "content", "artworks.json");
 
 const HONEYPOT_FRAGMENT = "Do not check the following box";
 const REQUIRED_CHECKLIST_FRAGMENTS = [
@@ -114,7 +114,7 @@ export async function validateSubmission(body, options = {}) {
     errors.push("Description must be between 20 and 800 characters.");
   }
 
-  const catalog = options.catalog ?? JSON.parse(await fs.readFile(CATALOG_PATH, "utf8"));
+  const catalog = options.catalog ?? await loadGalleryCatalog(ROOT);
   if (normalizedLink) {
     const existing = new Set(
       (catalog.artworks || [])
@@ -122,7 +122,7 @@ export async function validateSubmission(body, options = {}) {
         .filter(Boolean),
     );
     if (existing.has(normalizedLink)) {
-      errors.push("This artwork URL is already listed in content/artworks.json.");
+      errors.push("This artwork URL is already listed in content/artworks/.");
     }
   }
 
