@@ -21,14 +21,14 @@ function renderCaptionOverlaySvg(eyebrow, title, subtitle) {
   <defs>
     <linearGradient id="scrim" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0%" stop-color="#0a0a0f" stop-opacity="0" />
-      <stop offset="58%" stop-color="#0a0a0f" stop-opacity="0.15" />
-      <stop offset="100%" stop-color="#0a0a0f" stop-opacity="0.88" />
+      <stop offset="48%" stop-color="#0a0a0f" stop-opacity="0.18" />
+      <stop offset="100%" stop-color="#0a0a0f" stop-opacity="0.92" />
     </linearGradient>
   </defs>
   <rect width="1200" height="630" fill="url(#scrim)" />
-  <text x="56" y="534" fill="#d4a82a" font-family="monospace" font-size="18" letter-spacing="3">${escapeXml(eyebrow)}</text>
-  <text x="56" y="582" fill="#e8e4dc" font-family="sans-serif" font-size="44" font-weight="600">${escapeXml(title)}</text>
-  <text x="1144" y="582" text-anchor="end" fill="#c9c3b8" font-family="monospace" font-size="18">${escapeXml(subtitle)}</text>
+  <text x="56" y="478" fill="#d4a82a" font-family="monospace" font-size="18" letter-spacing="3">${escapeXml(eyebrow)}</text>
+  <text x="56" y="528" fill="#e8e4dc" font-family="sans-serif" font-size="44" font-weight="600">${escapeXml(title)}</text>
+  <text x="1144" y="528" text-anchor="end" fill="#c9c3b8" font-family="monospace" font-size="18">${escapeXml(subtitle)}</text>
 </svg>`;
 }
 
