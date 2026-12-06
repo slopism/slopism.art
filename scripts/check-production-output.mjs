@@ -50,6 +50,14 @@ export async function checkProductionOutput() {
     await assertFileExists(rel, errors);
   }
 
+  const sitemapXml = await fs.readFile(path.join(DIST_DIR, "sitemap.xml"), "utf8").catch(() => "");
+  if (!sitemapXml.includes("<loc>https://slopism.art/le-vin-nouveau/</loc>")) {
+    errors.push("dist/sitemap.xml is missing canonical /le-vin-nouveau/ entry.");
+  }
+  if (/\/le-vin-nouveau\/[^<]+\//.test(sitemapXml)) {
+    errors.push("dist/sitemap.xml must not index individual /le-vin-nouveau/<chainId>/ chain URLs.");
+  }
+
   for (const artwork of catalog.artworks) {
     if (!BUILTIN_STAGES.has(artwork.stage) && !frameIds.has(artwork.stage)) {
       errors.push(

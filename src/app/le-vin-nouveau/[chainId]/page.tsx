@@ -26,13 +26,17 @@ export async function generateMetadata({ params }: ChainPageProps): Promise<Meta
   const entry = getFrozenChainBySlug(chainId);
   if (!entry) return {};
 
-  const title = `${entry.title} — Le Vin Nouveau`;
+  const title = `${entry.title} | Le Vin Nouveau`;
   const path = `/le-vin-nouveau/${entry.slug}`;
   const image = `/og/chains/${entry.slug}.png`;
 
   return {
     title,
     description: entry.description,
+    robots: {
+      index: false,
+      follow: true,
+    },
     alternates: {
       canonical: path,
     },
