@@ -1,5 +1,4 @@
 import type { MetadataRoute } from "next";
-import { getFrozenChainEntries } from "@/lib/frozenChains";
 import {
   getArtworkHref,
   getArtworkJsonHref,
@@ -12,7 +11,6 @@ export const dynamic = "force-static";
 export default function sitemap(): MetadataRoute.Sitemap {
   const base = "https://slopism.art";
   const now = new Date().toISOString();
-  const chainEntries = getFrozenChainEntries();
   const artworks = getArtworks();
 
   return [
@@ -103,12 +101,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: "monthly",
       priority: 0.7,
     },
-    ...chainEntries.map((entry) => ({
-      url: `${base}/le-vin-nouveau/${entry.slug}/`,
-      lastModified: now,
-      changeFrequency: "yearly" as const,
-      priority: 0.65,
-    })),
     {
       url: `${base}/.well-known/security.txt`,
       lastModified: now,
