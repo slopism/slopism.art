@@ -57,7 +57,7 @@ npm run build            # Export static site to dist/
 
 ## Links
 
-- Bluesky: [@slopism.bsky.social](https://bsky.app/profile/slopism.bsky.social)
+- Bluesky: [@slopism.art](https://bsky.app/profile/slopism.art)
 - X: [@slopism_art](https://x.com/slopism_art)
 - Instagram: [@slopism.art](https://www.instagram.com/slopism.art)
 - GitHub: [github.com/slopism](https://github.com/slopism)

@@ -9,7 +9,7 @@ export const API_BASE_URL =
 
 export const SOCIAL_LINKS = {
   twitter: "https://x.com/slopism_art",
-  bluesky: "https://bsky.app/profile/slopism.bsky.social",
+  bluesky: "https://bsky.app/profile/slopism.art",
   github: "https://github.com/slopism",
   author: "https://ledeluge.me",
 } as const;

@@ -76,7 +76,7 @@ export default function ManifestoPage() {
               url: "https://slopism.art",
               sameAs: [
                 "https://x.com/slopism_art",
-                "https://bsky.app/profile/slopism.bsky.social",
+                "https://bsky.app/profile/slopism.art",
                 "https://github.com/slopism",
                 "https://github.com/slopism/manifesto",
                 "https://www.instagram.com/slopism.art",
