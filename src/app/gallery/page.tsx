@@ -8,6 +8,7 @@ import {
   getArtworkHref,
   getArtworks,
   getFoundingWorks,
+  type FoundingWork,
 } from "@/lib/gallery";
 
 const SITE_URL = "https://slopism.art";
@@ -53,31 +54,36 @@ export default function GalleryPage() {
   const foundingWorks = getFoundingWorks();
   const artworks = getArtworks();
 
+  const toFoundingItem = (work: FoundingWork) => ({
+    slug: work.slug,
+    eyebrow: "Founding",
+    title: work.title,
+    artist: work.artist,
+    year: work.year,
+    medium: work.medium,
+    subtitle: work.subtitle,
+    href: work.href,
+    image: work.image,
+    externalUrl: undefined as string | undefined,
+  });
+
   const items = [
-    ...foundingWorks.map((work) => ({
-      slug: work.slug,
-      eyebrow: "Founding",
-      title: work.title,
-      artist: work.artist,
-      year: work.year,
-      medium: work.medium,
-      subtitle: work.subtitle,
-      href: work.href,
-      image: work.image,
-      externalUrl: undefined as string | undefined,
-    })),
-    ...artworks.map((artwork) => ({
-      slug: artwork.slug,
-      eyebrow: `No. ${String(artwork.edition).padStart(2, "0")}`,
-      title: artwork.title,
-      artist: artwork.artist,
-      year: artwork.year,
-      medium: artwork.medium,
-      subtitle: artwork.subtitle,
-      href: getArtworkHref(artwork.slug),
-      image: artwork.visual.image,
-      externalUrl: artwork.externalUrl,
-    })),
+    ...foundingWorks.filter((work) => !work.after).map(toFoundingItem),
+    ...artworks.flatMap((artwork) => [
+      {
+        slug: artwork.slug,
+        eyebrow: `No. ${String(artwork.edition).padStart(2, "0")}`,
+        title: artwork.title,
+        artist: artwork.artist,
+        year: artwork.year,
+        medium: artwork.medium,
+        subtitle: artwork.subtitle,
+        href: getArtworkHref(artwork.slug),
+        image: artwork.visual.image,
+        externalUrl: artwork.externalUrl as string | undefined,
+      },
+      ...foundingWorks.filter((work) => work.after === artwork.slug).map(toFoundingItem),
+    ]),
   ];
 
   const jsonLd = {

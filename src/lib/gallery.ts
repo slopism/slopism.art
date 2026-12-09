@@ -31,6 +31,8 @@ export const FoundingWorkSchema = z.object({
   markdownHref: z.string().min(1),
   image: z.string().min(1),
   curatorNote: z.string().min(1),
+  /** Unnumbered placement: list this work right after the artwork with this slug. */
+  after: z.string().min(1).optional(),
 });
 
 export const ArtworkSchema = z.object({
@@ -123,6 +125,13 @@ export function getGalleryCatalog(): GalleryCatalog {
   });
 
   parsedCatalog.artworks.sort(compareArtworks);
+  for (const work of parsedCatalog.foundingWorks) {
+    if (work.after && !parsedCatalog.artworks.some((artwork) => artwork.slug === work.after)) {
+      throw new Error(
+        `Founding work "${work.slug}" is placed after unknown artwork "${work.after}".`,
+      );
+    }
+  }
   cachedCatalog = {
     ...parsedCatalog,
     artworks: parsedCatalog.artworks.map((artwork, index) => ({

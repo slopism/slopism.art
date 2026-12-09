@@ -6,6 +6,7 @@ import { Footer } from "@/layout/Footer";
 import { PageShell } from "@/layout/PageShell";
 import { DeepField } from "@/components/ambient/DeepField";
 import { ArtworkStage } from "@/components/gallery/ArtworkStage";
+import { ArtworkCard } from "@/components/gallery/ArtworkCard";
 import { SlopismAboutSection } from "@/components/manifesto/SlopismAboutSection";
 import {
   getAdjacentArtworks,
@@ -169,33 +170,22 @@ export default async function ArtworkPage({ params }: ArtworkPageProps) {
         {(prev || next) ? (
           <nav
             aria-label="Adjacent works"
-            className="mx-auto grid max-w-[44rem] grid-cols-3 items-center gap-4 px-6 pt-12 font-display text-[0.6875rem] tracking-[0.12em] uppercase sm:px-8"
+            className="mx-auto max-w-[68rem] px-6 pt-16 sm:px-8"
           >
-            <div className="justify-self-start">
-              {prev ? (
-                <Link
-                  href={getArtworkHref(prev.slug)}
-                  className="text-app-muted transition-colors hover:text-app-accent"
-                >
-                  &larr; {prev.title}
-                </Link>
-              ) : null}
+            <div className="mb-10 flex items-baseline justify-between gap-4">
+              <p className="font-display text-[0.6875rem] tracking-[0.16em] uppercase text-app-subtle">
+                More Works
+              </p>
+              <Link
+                href="/gallery/"
+                className="font-display text-[0.6875rem] tracking-[0.14em] uppercase text-app-accent transition-colors hover:text-app-ink"
+              >
+                Full Gallery &rarr;
+              </Link>
             </div>
-            <Link
-              href="/gallery/"
-              className="justify-self-center text-app-subtle transition-colors hover:text-app-ink"
-            >
-              All works
-            </Link>
-            <div className="justify-self-end">
-              {next ? (
-                <Link
-                  href={getArtworkHref(next.slug)}
-                  className="text-app-muted transition-colors hover:text-app-accent"
-                >
-                  {next.title} &rarr;
-                </Link>
-              ) : null}
+            <div className="grid gap-10 md:grid-cols-2 md:gap-8">
+              <div>{prev ? <ArtworkCard artwork={prev} eyebrow="← Previous" /> : null}</div>
+              <div>{next ? <ArtworkCard artwork={next} eyebrow="Next →" /> : null}</div>
             </div>
           </nav>
         ) : null}

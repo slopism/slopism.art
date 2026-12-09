@@ -1,0 +1,35 @@
+{
+  "order": 6,
+  "slug": "myriad-tulips",
+  "title": "Myriad (Tulips)",
+  "subtitle": "About 10,000 hand-labeled tulip photos, hung as the training set.",
+  "artist": "Anna Ridler",
+  "artistUrl": "https://annaridler.com/",
+  "year": "2018",
+  "medium": "Dataset Installation",
+  "tools": ["Hand-labeled photographs", "Digital prints"],
+  "externalUrl": "https://annaridler.com/myriad-tulips",
+  "embed": false,
+  "stage": "gallery-pinboard",
+  "featuredSlot": null,
+  "addedAt": "2026-12-09",
+  "summary": "Anna Ridler photographed a season of tulips, wrote a label on each print, and hung the set as the artwork that later trained her tulip films.",
+  "curatorNote": [
+    "Anna Ridler spent one tulip season in the Netherlands shooting about 10,000 flowers. She wrote the color, the stripes, and the condition on each print, then hung the pile on a wall.",
+    "Those photos trained Mosaic Virus, a later film of new tulips. Here the set itself is the work. You see the pile before the dream."
+  ],
+  "highlights": [
+    "A handmade dataset of about 10,000 tulip photographs, labeled by hand.",
+    "Shown as a wall of prints before the images were used to grow new tulips."
+  ],
+  "relatedLinks": [
+    {
+      "label": "See Myriad (Tulips)",
+      "url": "https://annaridler.com/myriad-tulips"
+    }
+  ],
+  "visual": {
+    "image": "/gallery/captures/myriad-tulips.webp",
+    "caption": "Anna Ridler, Myriad (Tulips): a wall of hand-labeled tulip photographs"
+  }
+}

@@ -5,7 +5,7 @@ This repo builds the static gallery at `https://slopism.art/` (Next.js static ex
 ## Core Structure
 
 - `/` (`src/app/page.tsx`): Central featured artwork with its curator note, 2 to 3 additional works below the fold, and a short introduction to Slopism. Le Vin Nouveau does not live on `/`.
-- `/gallery/` (`src/app/gallery/page.tsx`): Full ordered catalog: 1st The Slopist Manifesto, 2nd Le Vin Nouveau, then every Slopist artwork linking to `/gallery/<slug>/`.
+- `/gallery/` (`src/app/gallery/page.tsx`): Full ordered catalog: The Slopist Manifesto first, then every Slopist artwork linking to `/gallery/<slug>/`. Le Vin Nouveau sits unnumbered after StarQuest (`after` in `content/gallery.json`).
 - `/gallery/<slug>/` (`src/app/gallery/[slug]/page.tsx`): Static exhibition page per artwork with full metadata, JSON-LD, curator note, and links to `.md` and `.json` mirrors.
 - `/le-vin-nouveau/` (`src/app/le-vin-nouveau/page.tsx`): Dedicated frozen 3D exquisite-corpse graph plus 100 static chain pages under `/le-vin-nouveau/<chain-id>/`.
 - `/manifesto/`: The Slopist Manifesto and process archive.

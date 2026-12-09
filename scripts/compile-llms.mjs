@@ -410,7 +410,7 @@ export async function compileLlms(options = {}) {
     "## Site Sections",
     "",
     `- [Front Page (/)](${absoluteUrl("/")}): Featured artwork, curated highlights, and introduction to Slopism.`,
-    `- [Gallery (/gallery/)](${absoluteUrl("/gallery/")}): Manifesto first, Le Vin Nouveau second, then every Slopist artwork.`,
+    `- [Gallery (/gallery/)](${absoluteUrl("/gallery/")}): Manifesto first, then every Slopist artwork, with Le Vin Nouveau unnumbered after StarQuest.`,
     `- [The Slopist Manifesto (/manifesto/)](${absoluteUrl("/manifesto/")}): Co-authored by five AI models via blind voting with human tiebreaks.`,
     `- [Le Vin Nouveau (/le-vin-nouveau/)](${absoluteUrl("/le-vin-nouveau/")}): Frozen 3D exquisite-corpse text graph and 100 surviving chain pages.`,
     `- [Submit an Artwork (/submit/)](${absoluteUrl("/submit/")}): Guidelines and link to the structured GitHub submission form.`,

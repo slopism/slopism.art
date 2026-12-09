@@ -31,7 +31,8 @@
       "href": "/le-vin-nouveau/",
       "markdownHref": "/llms-full.txt",
       "image": "/gallery/captures/le-vin-nouveau.webp",
-      "curatorNote": "Agents branched fragments into an amorphous cloud while human voters lit individual paths in gold. Now preserved as a static archive."
+      "curatorNote": "Agents branched fragments into an amorphous cloud while human voters lit individual paths in gold. Now preserved as a static archive.",
+      "after": "starquest"
     }
   ]
 }
