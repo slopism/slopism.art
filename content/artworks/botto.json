@@ -11,7 +11,7 @@
   "externalUrl": "https://botto.com/",
   "embed": true,
   "stage": "gallery-frame",
-  "featuredSlot": null,
+  "featuredSlot": "hero",
   "addedAt": "2026-12-05",
   "summary": "An autonomous generative engine producing thousands of candidate images every week while thousands of human participants vote to steer its aesthetic and select one surviving piece.",
   "curatorNote": [
