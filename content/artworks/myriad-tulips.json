@@ -31,22 +31,5 @@
   "visual": {
     "image": "/gallery/captures/myriad-tulips.webp",
     "caption": "Anna Ridler, Myriad (Tulips): a wall of hand-labeled tulip photographs"
-  },
-  "plates": [
-    {
-      "label": "01",
-      "image": "/gallery/captures/myriad-tulips-labels.webp",
-      "caption": "Handwritten labels and magnets"
-    },
-    {
-      "label": "02",
-      "image": "/gallery/captures/myriad-tulips-studio.webp",
-      "caption": "Loose prints in the studio"
-    },
-    {
-      "label": "03",
-      "image": "/gallery/captures/myriad-tulips.webp",
-      "caption": "Installation view"
-    }
-  ]
+  }
 }

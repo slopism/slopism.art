@@ -7,6 +7,7 @@ type DiffusionScreenProps = {
   embedUrl?: string;
   embed?: boolean;
   embedFit?: "page" | "native" | "loop-video";
+  pageOffsetY?: number;
   title: string;
   interactive: boolean;
   tuneNonce: number;
@@ -28,6 +29,7 @@ export function DiffusionScreen({
   embedUrl,
   embed = false,
   embedFit = "page",
+  pageOffsetY = 0,
   title,
   interactive,
   tuneNonce,
@@ -272,8 +274,13 @@ export function DiffusionScreen({
 
   const virtualWidth = 1040;
   const scale = containerSize.width / virtualWidth;
-  const virtualHeight = Math.max(640, Math.round(containerSize.height / scale));
+  const virtualHeight = Math.max(pageOffsetY ? 1 : 640, Math.round(containerSize.height / scale));
   const revealLive = converged && iframeReady;
+
+  useEffect(() => {
+    const viewport = iframeRef.current?.parentElement;
+    if (viewport && pageOffsetY) viewport.scrollTop = pageOffsetY;
+  }, [pageOffsetY, embedUrl]);
 
   return (
     <div
@@ -365,6 +372,8 @@ export function DiffusionScreen({
               height: `${virtualHeight}px`,
               transform: `scale(${scale})`,
               transformOrigin: "0 0",
+              overflowY: pageOffsetY ? "auto" : undefined,
+              scrollbarWidth: pageOffsetY ? "none" : undefined,
             }}
             className={[
               "absolute top-0 left-0 z-[2] transition-opacity duration-500",
@@ -380,6 +389,7 @@ export function DiffusionScreen({
               onLoad={() => setIframeReady(true)}
               allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
               sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-forms allow-presentation"
+              style={pageOffsetY ? { height: virtualHeight + pageOffsetY } : undefined}
               className="block h-full w-full border-0 bg-[#06060a]"
             />
           </div>

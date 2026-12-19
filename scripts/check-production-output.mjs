@@ -7,7 +7,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
 const DIST_DIR = path.join(ROOT, "dist");
 const FRAMES_DIR = path.join(ROOT, "src", "lib", "polycss", "frames");
-const BUILTIN_STAGES = new Set(["gallery-tv", "gallery-pinboard", "fullscreen"]);
+const BUILTIN_STAGES = new Set(["gallery-tv", "fullscreen"]);
 
 async function assertFileExists(relPath, errors) {
   const fullPath = path.join(DIST_DIR, relPath);
@@ -72,6 +72,18 @@ export async function checkProductionOutput() {
     }
 
     await assertFileExists(`gallery/${artwork.slug}/index.html`, errors);
+    if (frameIds.has(artwork.stage)) {
+      const pages = [`gallery/${artwork.slug}/index.html`];
+      if (artwork.featuredSlot === "hero") pages.push("index.html");
+      for (const page of pages) {
+        const html = await fs.readFile(path.join(DIST_DIR, page), "utf8").catch(() => "");
+        const stage = html.match(/<section\b[^>]*>[\s\S]*?<\/section>/g)
+          ?.find((section) => section.includes(`data-costume="${artwork.stage}"`));
+        if (!stage || /<img\b/.test(stage)) {
+          errors.push(`dist/${page} must start with the shared ${artwork.stage} frame and no standalone photo.`);
+        }
+      }
+    }
     await assertFileExists(`gallery/${artwork.slug}.md`, errors);
     await assertFileExists(`gallery/${artwork.slug}.json`, errors);
     await assertFileExists(`og/gallery/${artwork.slug}.jpg`, errors);

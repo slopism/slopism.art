@@ -161,5 +161,9 @@ export function flowerLayer(perspective: number) {
     }
     context.putImageData(image, 0, 0);
   }
-  return { mount, resize, paint };
+  function destroy() {
+    for (const tile of tiles) tile.canvas.remove();
+    tiles = [];
+  }
+  return { mount, resize, paint, destroy };
 }

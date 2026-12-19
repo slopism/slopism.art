@@ -2,9 +2,11 @@ import type {
   PolyAmbientLight,
   PolyDirectionalLight,
   PolyPointLight,
+  PolySceneHandle,
   Polygon,
   Vec3,
 } from "@layoutit/polycss";
+import type { Artwork } from "@/lib/gallery";
 
 export type RoomPalette = {
   wall: string;
@@ -30,6 +32,8 @@ export interface CostumeOpening {
   hideOverlayWhenLive?: boolean;
   /** Optional subtle border radius in px (0 for canvas/alcove). */
   borderRadiusPx?: number;
+  /** Initial scroll in the scaled page viewport, in unscaled CSS pixels. */
+  pageOffsetY?: number;
 }
 
 export interface CostumeSignOverlay {
@@ -98,6 +102,12 @@ export interface PolyCostumeSpec {
   orbitCue: string;
   roomPalette: RoomPalette;
   polygons: Polygon[];
+  /** Detail layers that follow this frame's camera. */
+  mountDetails?: (host: HTMLElement, scene: PolySceneHandle, artwork: Artwork) => {
+    resize: (width: number, height: number) => void;
+    paint: (scene: PolySceneHandle) => void;
+    destroy: () => void;
+  };
   /** Optional interactive sub-meshes (e.g. pull-out flat-file drawers) that animate in 3D when tapped. */
   interactiveParts?: CostumeInteractivePart[];
   opening: CostumeOpening;
@@ -115,6 +125,7 @@ export interface PolyCostumeSpec {
     /** World span used to compute responsive zoom cleanly across viewports. */
     fitWidth: number;
     fitHeight: number;
+    minZoom?: number;
     /** Clamp range around default camera angles. */
     minRotY: number;
     maxRotY: number;

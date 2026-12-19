@@ -93,39 +93,8 @@ export const flowers = [
     curve: -0.17,
     twist: -0.14,
   },
-  {
-    name: "white, opening",
-    note: "no stripe",
-    root: "9f9e48",
-    main: "ffefdc",
-    edge: "fffde7",
-    light: "ffffff",
-    open: 0.24,
-    tilt: 15,
-    lean: -17,
-    turn: 66,
-    size: 1.42,
-    curve: 0.3,
-    twist: 0.24,
-  },
-  {
-    name: "orange, open",
-    note: "striped",
-    root: "7d2314",
-    main: "ff7725",
-    edge: "ffcf3d",
-    light: "ffdf97",
-    stripe: "d6191c",
-    open: 0.82,
-    tilt: 52,
-    lean: -12,
-    turn: -52,
-    size: 1.06,
-    curve: 0.13,
-    twist: 0.25,
-  },
 ];
-export function bloom(f: (typeof flowers)[number], detail = false) {
+export function bloom(f: (typeof flowers)[number]) {
   const polys: Triangle[] = [];
   const { size, open, tilt, lean, turn, curve, twist } = f;
   const a = tilt * rad,
@@ -230,8 +199,8 @@ export function bloom(f: (typeof flowers)[number], detail = false) {
         1,
       );
   }
-  const segments = detail ? 13 : 8,
-    columns = detail ? 12 : 7;
+  const segments = 8,
+    columns = 7;
   for (let k = 0; k < 6; k++) {
     const outer = k % 2,
       theta = (k * PI) / 3 + turn * rad,
