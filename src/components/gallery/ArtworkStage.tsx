@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import type { Artwork } from "@/lib/gallery";
 import { withReferal } from "@/lib/links";
 import { hasPolyCostume } from "@/lib/polycss/costumes";
@@ -7,6 +8,8 @@ import { CuratorNote } from "./CuratorNote";
 import { DiffusionScreen } from "./DiffusionScreen";
 import { GalleryTvStage } from "./GalleryTvStage";
 import { PolyCostumeStage } from "./PolyCostumeStage";
+
+const TulipStage = dynamic(() => import("./tulips/TulipStage"));
 
 type ArtworkStageProps = {
   artwork: Artwork;
@@ -19,6 +22,10 @@ export function ArtworkStage({
   showScrollCue = false,
   headingLevel = "h2",
 }: ArtworkStageProps) {
+  if (artwork.stage === "gallery-pinboard") {
+    return <TulipStage artwork={artwork} showScrollCue={showScrollCue} headingLevel={headingLevel} />;
+  }
+
   if (artwork.stage === "gallery-tv") {
     return (
       <GalleryTvStage

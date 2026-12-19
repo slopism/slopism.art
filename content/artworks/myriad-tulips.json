@@ -8,10 +8,10 @@
   "year": "2018",
   "medium": "Dataset Installation",
   "tools": ["Hand-labeled photographs", "Digital prints"],
-  "externalUrl": "https://annaridler.com/myriad-tulips",
-  "embed": false,
+  "externalUrl": "https://annaridler.com/works/myriad-tulips",
+  "embed": true,
   "stage": "gallery-pinboard",
-  "featuredSlot": null,
+  "featuredSlot": "hero",
   "addedAt": "2026-12-09",
   "summary": "Anna Ridler photographed a season of tulips, wrote a label on each print, and hung the set as the artwork that later trained her tulip films.",
   "curatorNote": [
@@ -25,11 +25,28 @@
   "relatedLinks": [
     {
       "label": "See Myriad (Tulips)",
-      "url": "https://annaridler.com/myriad-tulips"
+      "url": "https://annaridler.com/works/myriad-tulips"
     }
   ],
   "visual": {
     "image": "/gallery/captures/myriad-tulips.webp",
     "caption": "Anna Ridler, Myriad (Tulips): a wall of hand-labeled tulip photographs"
-  }
+  },
+  "plates": [
+    {
+      "label": "01",
+      "image": "/gallery/captures/myriad-tulips-labels.webp",
+      "caption": "Handwritten labels and magnets"
+    },
+    {
+      "label": "02",
+      "image": "/gallery/captures/myriad-tulips-studio.webp",
+      "caption": "Loose prints in the studio"
+    },
+    {
+      "label": "03",
+      "image": "/gallery/captures/myriad-tulips.webp",
+      "caption": "Installation view"
+    }
+  ]
 }

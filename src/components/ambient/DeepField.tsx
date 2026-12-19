@@ -103,7 +103,7 @@ export function DeepField() {
       {/* Noise field — slow drift via CSS */}
       <canvas
         ref={canvasRef}
-        className="absolute inset-0 w-full h-full"
+        className="deep-field absolute inset-0 w-full h-full"
         style={{
           animation: "deep-drift 180s linear infinite alternate",
           transform: "scale(1.08)",

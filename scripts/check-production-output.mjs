@@ -7,7 +7,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
 const DIST_DIR = path.join(ROOT, "dist");
 const FRAMES_DIR = path.join(ROOT, "src", "lib", "polycss", "frames");
-const BUILTIN_STAGES = new Set(["gallery-tv", "fullscreen"]);
+const BUILTIN_STAGES = new Set(["gallery-tv", "gallery-pinboard", "fullscreen"]);
 
 async function assertFileExists(relPath, errors) {
   const fullPath = path.join(DIST_DIR, relPath);
@@ -76,6 +76,9 @@ export async function checkProductionOutput() {
     await assertFileExists(`gallery/${artwork.slug}.json`, errors);
     await assertFileExists(`og/gallery/${artwork.slug}.jpg`, errors);
     await assertFileExists(artwork.visual.image.replace(/^\/+/, ""), errors);
+    for (const plate of artwork.plates ?? []) {
+      await assertFileExists(plate.image.replace(/^\/+/, ""), errors);
+    }
 
     const indexed = galleryIndex?.artworks?.[index];
     if (!indexed || indexed.slug !== artwork.slug || indexed.edition !== expectedEdition) {
